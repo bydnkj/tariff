@@ -669,6 +669,104 @@ def stat_section(sec, base=None):
     return j, items, dict(dist)
 
 
+QW_MERGE_SECTIONS = [s.strip() for s in
+                       (os.getenv("QW_MERGE_SECTIONS") or "beijing").split(",") if s.strip()]
+CLASSIFY_GRACE_DAYS = int(os.getenv("CLASSIFY_GRACE_DAYS") or 3)
+
+
+def _item_pid(it):
+    f = it.get("fields") or {}
+    return str(f.get("方案编号") or it.get("name") or "").strip()
+
+
+def _dist_of(items):
+    dist = collections.defaultdict(collections.Counter)
+    for it in items:
+        f = it.get("fields") or {}
+        dist[f.get("归属") or "未知"][f.get("资费类型") or "未知"] += 1
+    return {k: dict(v) for k, v in dist.items()}
+
+
+def merge_qw_into_section(sec, items, q_items, log=True):
+    """把「全网资费」中适用地区含本省的条目并入本省视图。
+
+    官网资费公示按「个人/政企」+「全网资费/本省资费」两维展示：北京用户看到的
+    是「全网适用北京 + 北京专属」的合集，只抓本省板块会缺一大截。
+    仅在配置的板块（默认 beijing）生效，按方案编号/名称去重，不改字段结构。
+    """
+    if sec not in QW_MERGE_SECTIONS or not q_items:
+        return items
+    pname = sec_name(sec)
+    if not pname:
+        return items
+    pids, names = set(), set()
+    for it in items:
+        pids.add(_item_pid(it))
+        names.add((it.get("name") or "").strip())
+    out = list(items)
+    added = 0
+    for it in q_items:
+        area = str((it.get("fields") or {}).get("适用地区") or "").strip()
+        # 官网「全网资费」tab 对本省用户是全量展示的：适用地区写明含本省的照入，
+        # 适用地区为空的（源站记作 000，多为全国统一的集团类套餐）同样在架，
+        # 不并入就会出现「官网能查到、本站搜不到」。限定只到其他省的条目才排除。
+        if pname not in area and area not in ("", "0", "000"):
+            continue
+        pid, nm = _item_pid(it), (it.get("name") or "").strip()
+        if pid in pids or nm in names:
+            continue
+        out.append(it)
+        pids.add(pid)
+        names.add(nm)
+        added += 1
+    if added and log:
+        print("  [全网并入] 板块 %s 并入全网适用本省 %d 条（%d → %d）"
+              % (sec, added, len(items), len(out)))
+    return out
+
+
+def _parse_ymd(val):
+    """官方日期（2025年5月15日 / 2025-05-15 / 20250515）→ YYYY-MM-DD。"""
+    s = str(val or "").strip()
+    m = re.match(r"(\d{4})年(\d{1,2})月(\d{1,2})日", s)
+    if m:
+        return "%s-%02d-%02d" % (m.group(1), int(m.group(2)), int(m.group(3)))
+    m = re.match(r"(\d{4})[-/.]?(\d{1,2})[-/.]?(\d{1,2})", s)
+    if m:
+        try:
+            return "%s-%02d-%02d" % (m.group(1), int(m.group(2)), int(m.group(3)))
+        except Exception:
+            return ""
+    return ""
+
+
+def split_added_by_launch(added, ts):
+    """按业务真实上线日期拆分新出现的条目。
+
+    上线日期早于本轮抓取日（超过 CLASSIFY_GRACE_DAYS 天）→ 是「以前就已上线、
+    本地缺失」的存量业务，记入补录(restored)；否则才是真实新增(added)。
+    官网公示有发布延迟，故留几天缓冲，避免把刚上线但公示晚到的业务误判成补录。
+    """
+    fresh, back = [], []
+    tday = str(ts or "")[:10]
+    try:
+        tdt = datetime.date.fromisoformat(tday)
+    except Exception:
+        tdt = None
+    for it in (added or []):
+        ld = _parse_ymd((it.get("fields") or {}).get("上线日期"))
+        if not ld:
+            fresh.append(it)
+            continue
+        try:
+            lag = (tdt - datetime.date.fromisoformat(ld)).days if tdt else 0
+        except Exception:
+            fresh.append(it)
+            continue
+        (back if lag > CLASSIFY_GRACE_DAYS else fresh).append(it)
+    return fresh, back
+
+
 def union_prov_dist(st, sections):
     """31 省专区并集（不含全网），按业务名去重，返回 (条数, 归属x类型分布)"""
     names = {}
@@ -757,6 +855,25 @@ def main():
             shutil.copy(src, os.path.join(DATA, sec + ".json"))
         st[sec] = stat_section(sec)
 
+    # 1.5) 全网资费并入指定省份视图（默认北京）：
+    #      官网公示按「个人/政企 × 全网资费/本省资费」两维展示，北京用户看到的
+    #      是「全网适用北京 + 北京专属」合集；只统计本省板块会缺一大截，
+    #      表现为「北京资费不全、搜不到」。并入后回写数据文件，保证页面=基线。
+    _qw_items = st.get("quanguo", (None, [], {}))[1] if "quanguo" in st else []
+    for sec in list(st.keys()):
+        if sec not in QW_MERGE_SECTIONS:
+            continue
+        _j, _items, _d = st[sec]
+        _merged = merge_qw_into_section(sec, _items, _qw_items)
+        if _merged is _items or len(_merged) == len(_items):
+            continue
+        st[sec] = (_j, _merged, _dist_of(_merged))
+        _p = os.path.join(DATA, sec + ".json")
+        _out = dict(_j or {})
+        _out["items"] = _merged
+        with open(_p, "w", encoding="utf-8") as f:
+            json.dump(_out, f, ensure_ascii=False, separators=(",", ":"))
+
     # 2) latest.json（仪表盘统计：sections 索引 + 全网/31省/各省分布）
     def_sec = DEFAULT_PROV if DEFAULT_PROV in sections else (sections[0] if sections else "quanguo")
     updated = ""
@@ -831,6 +948,9 @@ def main():
         j, items, _dist = st[sec]
         old = load(os.path.join(PREV, sec + ".json"))
         old_items = (old or {}).get("items") if old else None
+        if old_items:
+            # 基线同样并入全网适用条目，否则每轮都会把并入的这批判成新增
+            old_items = merge_qw_into_section(sec, old_items, _qw_items, log=False)
         if old_items is None:
             rec[sec] = {"note": "baseline"}
             continue
@@ -846,24 +966,43 @@ def main():
             _noise = len(_field_noise(old_items, items))
             print(f"  [升级] 板块 {sec} 字段结构变化：抑制 {_noise} 条字段噪音 modified，"
                   f"保留改名 {len(_m)} / 新增 {len(_a)} / 下架 {len(_r)}")
-            if _a or _r or _m:
+            _fresh, _back = split_added_by_launch(_a, now)
+            if _fresh or _back or _r or _m:
                 has_change = True
                 rec[sec] = {
-                    "added": len(_a),
+                    "added": len(_fresh),
                     "removed": len(_r),
                     "modified": len(_m),
-                    "added_names": [name_of(x) for x in _a],
+                    "restored": len(_back),
+                    "added_names": [name_of(x) for x in _fresh],
                     "removed_names": [name_of(x) for x in _r],
                     "modified_names": [name_of(x) for x in _m],
+                    "restored_names": [name_of(x) for x in _back],
                     "note": "structure_upgraded",
                 }
-                if _a:
+                if _fresh:
                     rec[sec]["added_details"] = {
-                        name_of(x): clean_fields(x.get("fields") or {}) for x in _a
+                        name_of(x): clean_fields(x.get("fields") or {}) for x in _fresh
+                    }
+                    rec[sec]["added_dates"] = {
+                        name_of(x): _parse_ymd((x.get("fields") or {}).get("上线日期"))
+                        for x in _fresh
+                    }
+                if _back:
+                    rec[sec]["restored_details"] = {
+                        name_of(x): clean_fields(x.get("fields") or {}) for x in _back
+                    }
+                    rec[sec]["restored_dates"] = {
+                        name_of(x): _parse_ymd((x.get("fields") or {}).get("上线日期"))
+                        for x in _back
                     }
                 if _r:
                     rec[sec]["removed_details"] = {
                         name_of(x): clean_fields(x.get("fields") or {}) for x in _r
+                    }
+                    rec[sec]["removed_dates"] = {
+                        name_of(x): _parse_ymd((x.get("fields") or {}).get("下线日期"))
+                        for x in _r
                     }
                 if _m:
                     rec[sec]["modified_details"] = _md
@@ -873,24 +1012,44 @@ def main():
                 rec[sec] = {"note": "baseline"}
             continue
         added, removed, modified, modified_details, mod_before, mod_after = diff_items(old_items, items)
-        # 抓取结果全部生效：不按下线/上线日期回退或改判任何条目
-        if added or removed or modified:
+        # 按业务真实上线日期拆分：上线日期早于本轮窗口的条目 = 本地以前缺、现在补到的
+        # 存量业务，记「补录(restored)」而不是「新增」；只有真正新上线的才算新增。
+        fresh_added, back_added = split_added_by_launch(added, now)
+        if fresh_added or back_added or removed or modified:
             has_change = True
         rec[sec] = {
-            "added": len(added),
+            "added": len(fresh_added),
             "removed": len(removed),
             "modified": len(modified),
-            "added_names": [name_of(a) for a in added],
+            "restored": len(back_added),
+            "added_names": [name_of(a) for a in fresh_added],
             "removed_names": [name_of(r) for r in removed],
             "modified_names": [name_of(m) for m in modified],
+            "restored_names": [name_of(b) for b in back_added],
         }
-        if added:
+        if fresh_added:
             rec[sec]["added_details"] = {
-                name_of(a): clean_fields(a.get("fields") or {}) for a in added
+                name_of(a): clean_fields(a.get("fields") or {}) for a in fresh_added
+            }
+            rec[sec]["added_dates"] = {
+                name_of(a): _parse_ymd((a.get("fields") or {}).get("上线日期"))
+                for a in fresh_added
+            }
+        if back_added:
+            rec[sec]["restored_details"] = {
+                name_of(b): clean_fields(b.get("fields") or {}) for b in back_added
+            }
+            rec[sec]["restored_dates"] = {
+                name_of(b): _parse_ymd((b.get("fields") or {}).get("上线日期"))
+                for b in back_added
             }
         if removed:
             rec[sec]["removed_details"] = {
                 name_of(r): clean_fields(r.get("fields") or {}) for r in removed
+            }
+            rec[sec]["removed_dates"] = {
+                name_of(r): _parse_ymd((r.get("fields") or {}).get("下线日期"))
+                for r in removed
             }
         if modified_details:
             diff_details[sec] = modified_details

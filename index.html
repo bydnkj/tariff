@@ -2273,7 +2273,7 @@ function renderList(scope){
 
 /* ---------- 历史 / 公告 ---------- */
 var HIST_LIMIT = 8;
-function secHtml(hi, ci, type, arr, diffs){
+function secHtml(hi, ci, type, arr, diffs, dates, dlabel){
   if(!arr || !arr.length){ return ""; }
   var cls = type === "add" ? "c-add" : (type === "del" ? "c-del" : (type === "rst" ? "c-rst" : "c-mod"));
   var ic  = type === "add" ? "\uff0b" : (type === "del" ? "\uff0d" : (type === "rst" ? "\u21ba" : "\u270e"));
@@ -2282,7 +2282,7 @@ function secHtml(hi, ci, type, arr, diffs){
     return '<button class="chip ' + cls + (nd ? " has-diff" : "") + (bi >= HIST_LIMIT ? " x" : "") + '"' +
       ' data-hi="' + hi + '" data-ci="' + ci + '" data-t="' + type + '" data-bi="' + bi + '">' +
       '<span class="cic">' + ic + '</span><span class="cn">' + esc(n) + "</span>" +
-      '<span class="cd">' + (nd ? nd + "\u9879" : "") + "</span></button>";
+      '<span class="cd">' + (nd ? nd + "\u9879" : (dates && dates[n] ? esc((dlabel || "\u4e0a\u7ebf") + " " + String(dates[n])) : "")) + "</span></button>";
   }).join("");
   var more = "";
   if(arr.length > HIST_LIMIT){
@@ -2393,9 +2393,9 @@ function provBlock(hi, ci, c, lazy){
 function provBody(hi, ci, c){
   var md = c.modified_details || {}, body = "";
   body += secHtml(hi, ci, "mod", c.modified_names || [], md);
-  body += secHtml(hi, ci, "add", c.added_names || [], md);
-  body += secHtml(hi, ci, "del", c.removed_names || [], md);
-  body += secHtml(hi, ci, "rst", c.restored_names || [], md);
+  body += secHtml(hi, ci, "add", c.added_names || [], md, c.added_dates || {}, "\u4e0a\u7ebf");
+  body += secHtml(hi, ci, "del", c.removed_names || [], md, c.removed_dates || {}, "\u4e0b\u7ebf");
+  body += secHtml(hi, ci, "rst", c.restored_names || [], md, c.restored_dates || {}, "\u4e0a\u7ebf");
   if(!body){ body = '<div style="font-size:11.5px;color:var(--tx3)">本次无明细业务</div>'; }
   return body;
 }

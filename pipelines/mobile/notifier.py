@@ -9,6 +9,7 @@ import time
 import urllib.parse
 import urllib.request
 import json
+import re
 
 from province_table import section_name
 
@@ -127,6 +128,36 @@ def _render_modified(name: str, changed: dict, indent: str = "") -> list:
     return lines
 
 
+_GRACE_DAYS = 3
+
+
+def _ymd(val):
+    m = re.match(r"(\d{4})[\u5e74\-/](\d{1,2})[\u6708\-/](\d{1,2})", str(val or "").strip())
+    return "%s-%02d-%02d" % (m.group(1), int(m.group(2)), int(m.group(3))) if m else ""
+
+
+def _split_backfill(items, ts):
+    """新增里混着「早就上线、本轮才被抓到」的补录，按上线日期分出来，避免误报新增。
+
+    判定同站点构建：上线日期早于本轮时间 3 天以上 = 补录（以前上线过、本地没记录）。
+    """
+    import datetime as _dt
+    try:
+        d0 = _dt.date.fromisoformat(str(ts or "")[:10])
+    except Exception:
+        return list(items), []
+    fresh, back = [], []
+    for it in items:
+        f = (it.get("fields") or {}) if isinstance(it, dict) else {}
+        ld = _ymd(f.get("\u4e0a\u7ebf\u65e5\u671f"))
+        try:
+            lag = (d0 - _dt.date.fromisoformat(ld)).days if ld else 0
+        except Exception:
+            lag = 0
+        (back if lag > _GRACE_DAYS else fresh).append(it)
+    return fresh, back
+
+
 def _build_content(reports: list) -> str:
     """把变化报告按新模板拼成钉钉消息正文（分组+空行+图标+分类标签，重点突出）。
     加装包/营销活动条目多，变化量大时自动切换精简渲染，并对超长消息截断，避免超限。"""
@@ -144,6 +175,7 @@ def _build_content(reports: list) -> str:
         added = r.get("added") or []
         removed = r.get("removed") or []
         modified = r.get("modified") or []
+        added, backfill = _split_backfill(added, r.get("timestamp"))
 
         if added:
             lines.append(f"### 🆕 新增 {len(added)} 条")
@@ -165,6 +197,16 @@ def _build_content(reports: list) -> str:
                 else:
                     lines.append(f"- **【{it}】**")
                 lines.append("")
+        if backfill:
+            # 补录量大且是历史业务，只列名称，避免把「补录」渲染成整屏新增
+            lines.append(f"### 🧾 补录 {len(backfill)} 条（早于本轮上线，本次才同步到库）")
+            for it in backfill[:15]:
+                nm = it.get("name", "") if isinstance(it, dict) else str(it)
+                ld = _ymd(((it.get("fields") or {}) if isinstance(it, dict) else {}).get("\u4e0a\u7ebf\u65e5\u671f"))
+                lines.append(f"- 【{nm}】上线 {ld}" if ld else f"- 【{nm}】")
+            if len(backfill) > 15:
+                lines.append(f"- …另有 {len(backfill) - 15} 条补录")
+            lines.append("")
         if modified:
             lines.append(f"### 📝 修改 {len(modified)} 条")
             for m in modified:
@@ -235,12 +277,15 @@ def _build_summary(reports: list) -> str:
     for r in reports:
         sec = r.get("section") or ""
         name = "全网资费(全国)" if sec == "quanguo" else f"{section_name(sec)}资费"
-        added = len(r.get("added") or [])
+        _add, _back = _split_backfill(r.get("added") or [], r.get("timestamp"))
+        added = len(_add)
         removed = len(r.get("removed") or [])
         modified = len(r.get("modified") or [])
         cnt = []
         if added:
             cnt.append(f"新增 {added}")
+        if _back:
+            cnt.append(f"补录 {len(_back)}")
         if removed:
             cnt.append(f"下架 {removed}")
         if modified:
