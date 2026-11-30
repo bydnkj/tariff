@@ -160,6 +160,9 @@ FETCH_ROUNDS = max(1, int(os.getenv("FETCH_ROUNDS") or "1"))          # 常规�
 CONVERGE_IDLE = max(1, int(os.getenv("CONVERGE_IDLE") or "1"))
 # 多轮之间条数差异超过该比例时告警（源站确实在返回不同子集，仅日志、不拦截）
 ROUND_DIFF_WARN = float(os.getenv("ROUND_DIFF_WARN") or "0.05")
+# 全网资费：源站按省返回不同子集且单轮必漏（实测同一分类两次 2828/2959），
+# 只有全网这一块多抓几轮取并集，其余省份仍单轮，整体耗时只多几分钟。
+QW_ROUNDS = max(1, int(os.getenv("QW_ROUNDS") or "3"))
 
 
 def _s(v):
@@ -363,14 +366,22 @@ def _pick_ua():
 
 
 def _section_map() -> dict:
-    """板块 -> (tariffAttr, prov_code)。quanguo=全网(a1)；其余省份 a2 + prov_code。"""
-    m = {"quanguo": ("1", "731")}
+    """板块 -> (tariffAttr, prov_code)。quanguo=全网(a1)；其余省份 a2 + prov_code。
+
+    ★ 全网资费按省份返回不同子集（同一个套餐在不同省的「适用地区」不同，例如
+      全球通5GA尊享套餐799档 只在 prov=100 的返回里带「适用地区 北京」）。
+      此前 quanguo 用 731（湖南）抓，导致拿到的其实是「湖南口径的全网资费」，
+      北京用户因此在全网资费里查不到本省在售的 5GA/宽带等套餐。
+      改为按 100（北京）抓，全网口径与北京官网页签一致；其余省的全网资费
+      交集是 000（全国统一）那批，不影响全国页展示。
+    """
+    m = {"quanguo": ("1", "100")}
     for sec, (code, _name) in SECTION_INFO.items():
         m.setdefault(sec, ("2", code))
     return m
 
 
-def _fetch_board(sec: str, attr: str, code: str, opener) -> tuple:
+def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> tuple:
     """抓取单个板块六大分类并合并（fetch_all / fetch_section 共用）。
 
     并发度 FETCH_WORKERS：同一板块内并行发起多个分类请求，每个分类用独立 UA 指纹。
@@ -388,8 +399,8 @@ def _fetch_board(sec: str, attr: str, code: str, opener) -> tuple:
         round_sizes = []
         cell_items = {}
         last_err = None
-        # 目标轮数：常规 FETCH_ROUNDS
-        max_rounds = FETCH_ROUNDS
+        # 目标轮数：常规 FETCH_ROUNDS；全网资费按省取子集、单轮必漏，单独多抓几轮
+        max_rounds = rounds or FETCH_ROUNDS
         idle = 0
         r = 0
         while r < max_rounds:
@@ -475,11 +486,12 @@ def _pack(sec: str, items: list, errors: list, failed_keys=None, empty_keys=None
 def fetch_section(sec: str, prov_code: str = "731") -> dict:
     """抓取单个板块(section)的全量资费。供初始化收录/单省刷新调用。"""
     if sec == "quanguo":
-        attr, code = "1", "731"
+        attr, code = "1", "100"
     else:
         attr, code = "2", prov_code
     opener = _build_opener()
-    items, errors, failed, empty = _fetch_board(sec, attr, code, opener)
+    _rounds = QW_ROUNDS if sec == "quanguo" else None
+    items, errors, failed, empty = _fetch_board(sec, attr, code, opener, _rounds)
     return _pack(sec, items, errors, failed, empty)
 
 
@@ -498,8 +510,9 @@ def fetch_all() -> dict:
         opener = _build_opener()
         for sec in SECTIONS:
             attr, code = SECTIONS_MAP.get(sec, ("1", "731"))
+            _rounds = QW_ROUNDS if sec == "quanguo" else None
             items, errors, failed_keys, empty_keys = _fetch_board(
-                sec, attr, code, opener)
+                sec, attr, code, opener, _rounds)
 
             # 板块之间休息降温（无论是否降级都要休眠：降级时源站压力大，更该缓一缓）
             if sec != SECTIONS[-1]:

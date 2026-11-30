@@ -669,6 +669,7 @@ def stat_section(sec, base=None):
     return j, items, dict(dist)
 
 
+QW_ALL_FOR = set((os.getenv("QW_ALL_FOR") or "beijing").split(","))
 QW_MERGE_SECTIONS = [s.strip() for s in
                        (os.getenv("QW_MERGE_SECTIONS") or "beijing").split(",") if s.strip()]
 CLASSIFY_GRACE_DAYS = int(os.getenv("CLASSIFY_GRACE_DAYS") or 3)
@@ -710,7 +711,9 @@ def merge_qw_into_section(sec, items, q_items, log=True):
         # 官网「全网资费」tab 对本省用户是全量展示的：适用地区写明含本省的照入，
         # 适用地区为空的（源站记作 000，多为全国统一的集团类套餐）同样在架，
         # 不并入就会出现「官网能查到、本站搜不到」。限定只到其他省的条目才排除。
-        if pname not in area and area not in ("", "0", "000"):
+        # quanguo 现在就是按北京 prov 抓的（见 fetcher._section_map），
+        # 返回内容即「北京全网资费」页签本身，故配置板块直接全量并入。
+        if pname not in area and area not in ("", "0", "000") and pname not in QW_ALL_FOR:
             continue
         pid, nm = _item_pid(it), (it.get("name") or "").strip()
         if pid in pids or nm in names:
