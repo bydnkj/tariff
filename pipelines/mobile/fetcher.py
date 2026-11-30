@@ -329,10 +329,15 @@ def _fetch_cell(opener, tariff_attr: str, type1: str, type2: str,
 
     def _collect(nm):
         name = _s(nm.get("name"))
-        if not name or name in items_by_name:
+        if not name:
             return
         mapped = _nm_to_fields(nm)
-        items_by_name[name] = {
+        # ★ 去重键用方案编号：同名不同编号（如「XX包-20元」「XX包-30元」）是不同资费，
+        #   按名称去重会把它们合并成一条，官网能查到的档位在站内就搜不到。
+        key = _s(mapped.get("方案编号")) or name
+        if key in items_by_name:
+            return
+        items_by_name[key] = {
             "name": name,
             "fields": {k: (mapped.get(k) or "") for k in FIELD_KEYS},
         }
@@ -410,8 +415,9 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
                 items = _fetch_cell(opener, attr, t1, t2, code, ua)
                 round_sizes.append(len(items))
                 for it in items:
-                    # 板块内跨分类业务名不重复；重复时保留首个
-                    cell_items.setdefault(it["name"], it)
+                    # 跨分类同编号只留首个；同名但编号不同都要保留
+                    cell_items.setdefault(
+                        _s((it.get("fields") or {}).get("方案编号")) or it["name"], it)
                 last_err = None
             except Exception as e:
                 last_err = e
@@ -441,7 +447,8 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
             return
         with lock:
             for it in cell_items.values():
-                merged.setdefault(it["name"], it)
+                merged.setdefault(
+                    _s((it.get("fields") or {}).get("方案编号")) or it["name"], it)
         # 覆盖度自检：多轮条数不一致 => 源站在返回不同的子集
         if len(round_sizes) > 1:
             lo, hi = min(round_sizes), max(round_sizes)

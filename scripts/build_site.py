@@ -700,10 +700,14 @@ def merge_qw_into_section(sec, items, q_items, log=True):
     pname = sec_name(sec)
     if not pname:
         return items
+    # 去重键用方案编号：同名不同档（如 XX包-20元/30元）是不同资费，
+    # 按名称去重会把官网在售的档位吞掉，表现为「官网有、站内搜不到」。
     pids, names = set(), set()
     for it in items:
-        pids.add(_item_pid(it))
-        names.add((it.get("name") or "").strip())
+        pid = _item_pid(it)
+        pids.add(pid)
+        if pid == (it.get("name") or "").strip():
+            names.add(pid)
     out = list(items)
     added = 0
     for it in q_items:
@@ -716,11 +720,12 @@ def merge_qw_into_section(sec, items, q_items, log=True):
         if pname not in area and area not in ("", "0", "000") and pname not in QW_ALL_FOR:
             continue
         pid, nm = _item_pid(it), (it.get("name") or "").strip()
-        if pid in pids or nm in names:
+        if pid in pids or (pid == nm and nm in names):
             continue
         out.append(it)
         pids.add(pid)
-        names.add(nm)
+        if pid == nm:
+            names.add(nm)
         added += 1
     if added and log:
         print("  [全网并入] 板块 %s 并入全网适用本省 %d 条（%d → %d）"
