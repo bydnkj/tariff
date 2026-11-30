@@ -97,4 +97,7 @@ fork 本项目后，填入**你自己的**凭据，资费变化就能推送到**
 - 各工作流的提交步骤一律使用带路径限定的 `git add`，不用 `git add -A`；
 - 提交前跑 `python3 scripts/guard_ui.py`，一旦发现界面文件被改动就还原并打日志；
 - `history.json` 用 `scripts/merge_history.py` 做并集，只增不减；
+- 构建同时产出 `data/history_recent.json`（最近 7 天，不足 30 条取最近 30 条）：
+  前端「变化历史」默认只拉这份轻量文件，7 天以前的记录由用户点「加载更早记录」再拉全量 `history.json`，
+  避免手机端一次下载 3MB+；
 - 人工改动界面时先 `git pull --rebase`，不要强制推送。

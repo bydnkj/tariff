@@ -164,7 +164,39 @@ def _write_history_split(data_dir, history):
         pass
     sz = os.path.getsize(os.path.join(data_dir, "history.json"))
     print("  history 摘要 %.2f MB（详情分片按需加载）" % (sz / 1048576.0))
+    _write_history_recent(data_dir, slim_all)
     return sz
+
+
+HIST_RECENT_DAYS = int(os.getenv("HIST_RECENT_DAYS") or 7)
+HIST_RECENT_MIN = int(os.getenv("HIST_RECENT_MIN") or 30)
+
+
+def _write_history_recent(data_dir, slim_all):
+    """写 history_recent.json：只含最近 7 天的变更记录（不足 30 条时取最近 30 条）。
+
+    前端「变化历史」首屏只拉这份轻量文件，7 天以前的记录由用户点
+    「加载更早记录」时再拉全量 history.json，避免手机端一次下 3MB+。
+    """
+    if not slim_all:
+        return
+    newest = str(slim_all[-1].get("ts") or "")
+    cutoff = ""
+    try:
+        dt = datetime.datetime.strptime(newest[:19], "%Y-%m-%d %H:%M:%S")
+        cutoff = (dt - datetime.timedelta(days=HIST_RECENT_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        cutoff = ""
+    recent = [r for r in slim_all if cutoff and str(r.get("ts") or "") >= cutoff]
+    if len(recent) < HIST_RECENT_MIN:
+        recent = slim_all[-HIST_RECENT_MIN:]
+    p = os.path.join(data_dir, "history_recent.json")
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(recent, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, p)
+    print("  history_recent %d 条 / %.2f MB（默认只展示近 %d 天）"
+          % (len(recent), os.path.getsize(p) / 1048576.0, HIST_RECENT_DAYS))
 
 
 def _q_price(fields):

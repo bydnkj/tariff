@@ -2294,6 +2294,10 @@ var HIST_OPEN = {}, HIST_POPEN = {}, HIST_INIT = false, HIST_ALL = false, HIST_S
 var HIST_LOADED = false;
 var HIST_LOADING = false;   // 防止空闲预载与「打开历史页」同时触发重复下载
 var HIST_P = null;          // 「自定义」也要用这份历史，统一挂同一个 Promise
+var HIST_RECENT = false;    // 当前只加载了「近 7 天」轻量历史
+var HIST_FULL_P = null;     // 用户点「加载更早」时才拉全量 history.json
+var HIST_FULL_N = 0;        // 全量历史条数（用于按钮文案）
+var HIST_RECENT_DAYS = 7;   // 默认展示最近 7 天的变更历史
 function updNavChg(){
   var nx = document.getElementById("navChg");
   if(!nx){ return; }
@@ -2309,19 +2313,53 @@ function loadHistory(){
   if(HIST_P){ return HIST_P; }
   if(HIST_LOADED){ return Promise.resolve(D.history); }
   HIST_LOADING = true;
-  HIST_P = __j(DATA_BASE + "history.json").then(function(hist){
+  /* 默认只拉 history_recent.json（近 7 天，约 1/4 体积）：首屏够用、手机端不再卡在 3MB 下载；
+     7 天以前的记录由用户点「加载更早记录」时再拉全量 history.json。 */
+  HIST_P = __j(DATA_BASE + "history_recent.json").then(function(hist){
     D.history = __normHist(hist || []);
-    HIST_LOADED = true; HIST_INIT = false;
+    HIST_LOADED = true; HIST_INIT = false; HIST_RECENT = true;
     updNavChg();
     renderHistory();
     return D.history;
   }).catch(function(){
-    HIST_LOADED = true;
-    var b = document.getElementById("tlBox");
-    if(b){ b.innerHTML = '<div class="ti-none">变更记录加载失败</div>'; }
-    return D.history;
+    /* 轻量文件缺失（如旧部署）时退回全量，行为与以前一致 */
+    return __j(DATA_BASE + "history.json").then(function(hist){
+      D.history = __normHist(hist || []);
+      HIST_LOADED = true; HIST_INIT = false; HIST_RECENT = false;
+      updNavChg();
+      renderHistory();
+      return D.history;
+    }).catch(function(){
+      HIST_LOADED = true;
+      var b = document.getElementById("tlBox");
+      if(b){ b.innerHTML = '<div class="ti-none">变更记录加载失败</div>'; }
+      return D.history;
+    });
   }).then(function(h){ HIST_LOADING = false; return h; });
   return HIST_P;
+}
+/* 拉全量历史（仅用户主动点「加载更早记录」时触发） */
+function histLoadFull(){
+  if(HIST_FULL_P){ return HIST_FULL_P; }
+  var box = document.getElementById("tlBox");
+  var btn = document.getElementById("histOlder");
+  if(btn){ btn.disabled = true; btn.textContent = "正在加载更早记录…"; }
+  void box;
+  HIST_FULL_P = __j(DATA_BASE + "history.json").then(function(hist){
+    HIST_FULL_N = (hist || []).length;
+    D.history = __normHist(hist || []);
+    HIST_RECENT = false; HIST_INIT = false; HIST_ALL = false;
+    HIST_SHOW = 200;
+    updNavChg();
+    renderHistory();
+    return D.history;
+  }).catch(function(){
+    var b = document.getElementById("tlBox");
+    if(b){ b.innerHTML = '<div class="ti-none">更早记录加载失败，请稍后重试</div>'; }
+    HIST_FULL_P = null;
+    return D.history;
+  });
+  return HIST_FULL_P;
 }
 function histBars(cs){
   var a = 0, r = 0, m = 0, s = 0;
@@ -2423,9 +2461,18 @@ function renderHistory(){
     }
     list.push({ h:h, hi:hi });
   });
-  hint.textContent = "共 " + list.length + " 次变更记录（全部展示" +
-    (list.length ? " · 最早 " + String(list[list.length - 1].h.ts || "").slice(0, 10) : "") + "）";
-  if(!list.length){ box.innerHTML = '<div style="color:var(--tx3);font-size:13px">暂无变更记录</div>'; return; }
+  hint.textContent = HIST_RECENT
+    ? ("近 " + HIST_RECENT_DAYS + " 天 " + list.length + " 次变更（更早记录按需加载）")
+    : ("共 " + list.length + " 次变更记录（全部展示" +
+       (list.length ? " · 最早 " + String(list[list.length - 1].h.ts || "").slice(0, 10) : "") + "）");
+  var olderBtn = HIST_RECENT
+    ? '<button class="ti-more" id="histOlder">加载更早记录（' + HIST_RECENT_DAYS + ' 天以前）</button>'
+    : "";
+  if(!list.length){
+    box.innerHTML = '<div style="color:var(--tx3);font-size:13px">近 ' + HIST_RECENT_DAYS +
+      ' 天暂无变更记录</div>' + olderBtn;
+    return;
+  }
   if(!HIST_INIT){
     HIST_INIT = true; HIST_ALL = false; HIST_SHOW = list.length;
     HIST_OPEN = {}; HIST_POPEN = {};
@@ -2436,6 +2483,7 @@ function renderHistory(){
   if(list.length > show.length){
     html += '<button class="ti-more" id="histMore">加载更早 ' + (list.length - show.length) + " 条</button>";
   }
+  html += olderBtn;
   box.innerHTML = html;
   if(tg){ tg.textContent = HIST_ALL ? "全部收起" : "全部展开"; }
 }
@@ -3937,7 +3985,9 @@ function cuHist(op, cb){
   if(CU.hist[op]){ if(cb){ cb(CU.hist[op]); } return Promise.resolve(CU.hist[op]); }
   if(!CU.histP[op]){
     /* 移动历史主站本来就会拉，复用 loadHistory 的同一份，不再重复下载 2.7MB */
-    var p = (op === "mobile") ? loadHistory() : __j(CU_MAP[op].base + "history.json");
+    /* 自定义对比的「变化次数」需要全量口径：移动在只加载了近 7 天时补拉全量，
+       否则各省次数不可比；联通/电信/广电仍读各自 history.json */
+    var p = (op === "mobile") ? (HIST_RECENT ? histLoadFull() : loadHistory()) : __j(CU_MAP[op].base + "history.json");
     CU.histP[op] = Promise.resolve(p).then(function(raw){
       var mp = (CU.meta[op] && CU.meta[op].map) || NAME_MAP;
       var arr = cuNormHist(raw || [], mp), st = {};
@@ -4831,6 +4881,7 @@ document.addEventListener("click", function(e){
   if(el.id === "mx" || el.id === "mOk"){ closeModal(); return; }
   if(el.id === "hTogAll"){ histToggleAll(); return; }
   if(el.id === "histMore"){ histShowMore(); return; }
+  if(el.id === "histOlder"){ histLoadFull(); return; }
   var togEl = el.closest ? el.closest("[data-tog]") : null;
   if(togEl){
     var kind = togEl.getAttribute("data-tog");
