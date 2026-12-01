@@ -1,9 +1,13 @@
-/* 资费监控 · 本地缓存 Service Worker
-   仅缓存本站 HTML 框架，不缓存 data/ 数据与任何跨域请求。 */
-var VERSION = 'v1';
+/* 资费监控 · 主站本地缓存 Service Worker
+   仅缓存本站 HTML 框架，不缓存 data/ 数据与任何跨域请求。
+   三个子站各有独立 Service Worker 与独立缓存，这里不接管子站路径。 */
+var VERSION = 'v2';
 var PREFIX = 'tariff-cache-';
 var CACHE = PREFIX + VERSION;
 var ROOT = new URL('./', self.location).href;
+var SUB_PATHS = ['telecom/', 'unicom/', 'gb/'].map(function (dir) {
+  return new URL(dir, self.location).pathname;
+});
 
 function isVersionUrl(url) {
   try { return new URL(url).searchParams.has('_v'); } catch (e) { return false; }
@@ -73,6 +77,9 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === new URL('./sw.js', self.location).pathname) return;
+  for (var i = 0; i < SUB_PATHS.length; i++) {
+    if (url.pathname.indexOf(SUB_PATHS[i]) === 0) return;
+  }
 
   var versionBust = isVersionUrl(request.url);
   var network = fetch(request, { cache: 'no-cache' }).then(function (response) {
