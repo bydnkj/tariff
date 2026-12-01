@@ -691,7 +691,11 @@ $('importGo').addEventListener('click',function(){if($('importText').value.trim(
 /* 离线缓存（无安装引导，装不装由用户在浏览器菜单里决定） */
 if('serviceWorker' in navigator){
  window.addEventListener('load',function(){
-  navigator.serviceWorker.register('./sw.js').catch(function(){/* 不支持则忽略 */});
+  navigator.serviceWorker.register('./sw.js').then(function(){
+   return navigator.serviceWorker.ready;
+  }).then(function(reg){
+   if(reg && reg.active) reg.active.postMessage({type:'cache-page',url:location.href});
+  }).catch(function(){/* 不支持则忽略 */});
  });
 }
 })();
