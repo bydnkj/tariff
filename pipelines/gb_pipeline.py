@@ -262,9 +262,9 @@ def _brief(it):
 def diff_scope(prev, cur):
     r = diff_items(prev.get("items") or [], cur.get("items") or [], detail_limit=60)
     added, removed, modified = r["added_items"], r["removed_items"], r["modified_items"]
-    # 下架唯一判据：条目自带下线日期已到期。本轮没采到但未到期（或无日期）的
-    # 存量业务不算下架，过滤掉，避免采样轮换制造伪下架。
-    removed = [x for x in removed if is_off_expired(x)]
+    # 下架判定已统一收敛到 preserve_missing：下线日期已到期，或连续 MISS_ROUNDS
+    # 轮未检索到，都会从本轮快照里剔除；这里不能再按日期二次过滤，否则「两轮
+    # 未采到」的条目会在这里被丢掉，永远记不成下线停售。
     # 原 shifted 分支已移除：raw_added = len(added)，故 not added/removed 成立时
     # raw_n 必为 0，0/total_n > 0.5 恒假 —— 该分支永不可达，ID 漂移检测从未生效。
     # 真正防 ID 漂移的是 diff_items 的 stable_business_key 匹配，此处无需额外处理。
@@ -425,6 +425,8 @@ def main():
     prev_data = {sc: clean_scope(prev_data_raw[sc]) for sc in scopes}
     history = load(hp) if os.path.exists(hp) else []
     changes = {}
+    miss_path = os.path.join(out_dir, "_miss.json")
+    miss_all = load(miss_path) if os.path.exists(miss_path) else {}
     for sc in scopes:
         p = os.path.join(out_dir, sc + ".json")
         if not os.path.exists(p):
@@ -441,7 +443,9 @@ def main():
         # 并集保留：本轮没采到但未到期的存量业务并回本轮快照继续在架，
         # 只有下线日期已到期的条目才不再保留（下架唯一依据是下线日期）。
         merged, kept_missing, expired = preserve_missing(
-            (prev_use or {}).get("items") or [], cur_use.get("items") or [])
+            (prev_use or {}).get("items") or [], cur_use.get("items") or [],
+            miss_state=miss_all.setdefault(sc, {}))
+        save(miss_path, miss_all)
         if kept_missing:
             cur_use = dict(cur_use, items=merged)
             save(p, cur_use)
