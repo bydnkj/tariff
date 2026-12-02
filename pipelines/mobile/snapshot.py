@@ -197,6 +197,28 @@ def merge_failed_categories(prev_items, new_items, failed_keys):
     return kept + list(new_items or []), len(kept)
 
 
+MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "2"))
+_MISS_PATH = os.path.join(SNAPSHOT_DIR, "_miss.json")
+
+
+def _miss_load():
+    try:
+        with open(_MISS_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _miss_save(state):
+    try:
+        tmp = _MISS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, _MISS_PATH)
+    except Exception as e:
+        print(f"  [state] 缺失轮次写入失败: {e}")
+
+
 def _seen_load():
     try:
         with open(_SEEN_PATH, encoding="utf-8") as f:
@@ -218,15 +240,17 @@ def _seen_save(state):
 def union_with_baseline(section, prev_items, new_items):
     """把本轮结果与基线做并集，仅按「业务下线日期」回收。
 
-    - 本轮采到的条目：更新内容、刷新 last_seen
-    - 本轮没采到的条目：原样保留（源站子集波动，不代表下架）；
-      不再因「超过保留期仍未出现」判下架
-    - 仅当「下线日期」已到期：丢弃（视为下架）；无下线日期或日期在未来一律保留
+    - 本轮采到的条目：更新内容、刷新 last_seen，缺失计数归零
+    - 本轮没采到的条目：再等一轮（源站子集波动）；连续 MISS_ROUNDS 轮未检索到
+      则回收，判为下线停售
+    - 「下线日期」已到期：立即丢弃（视为下架）；无下线日期或日期在未来则按缺失计数处理
 
     返回 (合并后的列表, 保留条数, 回收条数)。采集时间戳存在 snapshots/_seen.json。
     """
     state = _seen_load()
+    miss_all = _miss_load()
     sec_seen = state.setdefault(section, {})
+    sec_miss = miss_all.setdefault(section, {})
     now = time.time()
     today = time.strftime("%Y-%m-%d")
 
@@ -247,15 +271,26 @@ def union_with_baseline(section, prev_items, new_items):
         off = _off_date(it)
         if off and off <= today:
             sec_seen.pop(k, None)
+            sec_miss.pop(k, None)
             dropped += 1
             continue
-        # 未到期（含无下线日期）：本轮没采到也继续保留，不判下架
-        if k not in fresh:
+        if k in fresh:
+            sec_miss[k] = 0
+        else:
+            # 连续 MISS_ROUNDS 轮未检索到 → 判为下线停售
+            sec_miss[k] = int(sec_miss.get(k) or 0) + 1
+            if sec_miss[k] >= MISS_ROUNDS:
+                sec_seen.pop(k, None)
+                sec_miss.pop(k, None)
+                dropped += 1
+                continue
             held += 1
         out.append(it)
 
     state[section] = {k: v for k, v in sec_seen.items() if k in merged}
     _seen_save(state)
+    miss_all[section] = {k: v for k, v in sec_miss.items() if k in merged}
+    _miss_save(miss_all)
     return out, held, dropped
 
 
