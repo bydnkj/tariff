@@ -13,7 +13,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261201b";
+var BUILD_VER = "20261202a";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -1334,22 +1334,13 @@ function bjTime(s){
 var CK_WF = "unicom-build.yml";
 var REAL_OK = false;
 function __j(u){
-  // 2026-10-19 分级缓存（此前一刀切加时间戳，导致每次切省份都重下 2~5MB，页面卡顿）
-  //   小文件（latest/announce/version，几十 KB 内）→ _t=时间戳 + no-store，保证实时
-  //   大文件（省份快照、历史分片，1~5MB）        → _d=按天版本号 + 允许浏览器缓存，
-  //     当天内复用缓存（秒开），跨天自动取新，不再每次重下几 MB
-  var small = /latest\.json|announce\.json|version\.json/.test(u);
+  // 统一按天版本号请求，允许浏览器与 Service Worker 缓存：
+  //   老用户先读本地缓存秒开，SW 后台静默回源比对，服务端有更新则覆盖缓存（增量更新）。
+  //   跨天版本号变化自动取新；实时性由 SW 的后台更新保证，不再对小文件 no-store 强制回源。
   var sep = (u.indexOf("?") >= 0) ? "&" : "?";
-  var q, opt;
-  if(small){
-    q = "_t=" + Date.now();
-    opt = {cache:"no-store"};
-  }else{
-    var d = new Date();
-    q = "_d=" + d.getFullYear() + (d.getMonth() + 1) + d.getDate();
-    opt = {};
-  }
-  return fetch(u + sep + q, opt).then(function(r){
+  var d = new Date();
+  var q = "_d=" + d.getFullYear() + (d.getMonth() + 1) + d.getDate();
+  return fetch(u + sep + q, {cache:"default"}).then(function(r){
     if(!r.ok){ throw new Error(u + " HTTP " + r.status); }
     return r.json();
   });
@@ -1547,9 +1538,7 @@ function __bootReal(){
     REAL_OK = true;
     /* 单处渲染异常不应阻断后续流程，尤其是历史记录的异步加载 */
     try { boot(); } catch(e) { if(window.console){ console.error(e); } }
-    /* history.json 体积较大（近 9MB），改为首屏渲染完成后异步加载，
-       避免与资费列表争抢主线程，导致点开页面长时间卡顿 */
-    setTimeout(function(){ loadHistory(); }, 40);
+    /* 历史记录不首屏预载：进入「变化历史」页时再按需全量加载，不抢首屏带宽 */
   }).catch(__fail);
 }
 
@@ -1936,17 +1925,23 @@ function updNavChg(){
   }
   nx.textContent = t ? (t + " 条") : "\u2014";
 }
+var HIST_P = null;
 function loadHistory(){
-  __j(DATA_BASE + "history.json").then(function(hist){
+  if(HIST_P){ return HIST_P; }
+  if(HIST_LOADED){ return Promise.resolve(D.history); }
+  HIST_P = __j(DATA_BASE + "history.json").then(function(hist){
     D.history = __normHist(hist || []);
     HIST_LOADED = true; HIST_INIT = false;
     updNavChg();
     renderHistory();
+    return D.history;
   }).catch(function(){
     HIST_LOADED = true;
     var b = document.getElementById("tlBox");
     if(b){ b.innerHTML = '<div class="ti-none">变更记录加载失败</div>'; }
+    return D.history;
   });
+  return HIST_P;
 }
 function histBars(cs){
   var a = 0, r = 0, m = 0, s = 0;
@@ -2130,7 +2125,10 @@ function setView(v){
   var vs = document.querySelectorAll(".view");
   for(var j=0;j<vs.length;j++){ vs[j].classList.toggle("on", vs[j].id === "v-" + v); }
   if(v === "overview"){ renderOverview(); }
-  if(v === "history"){ HIST_INIT = false; renderHistory(); }
+  if(v === "history"){
+    HIST_INIT = false;
+    if(!HIST_LOADED){ loadHistory(); } else { renderHistory(); }
+  }
   window.scrollTo({ top:0, behavior:"smooth" });
 }
 /* 仅在切换 tab / 尺寸变化时居中；滚动时不再回拉，避免滑动被锁死 */
