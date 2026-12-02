@@ -193,6 +193,9 @@ def clean_html(raw):
                lambda m: m.group(1) + '"' + _safe_proto(m.group(2)) + '"', h, flags=re.I)
     h = re.sub(r'(<img[^>]*?src=)["\']([^"\']*)["\']',
                lambda m: m.group(1) + '"' + _safe_proto(m.group(2)) + '"', h, flags=re.I)
+    # 资费公告链接归一：10086 自有域统一升级为 https；纠正常见被错误编码的 b2b 采购站链接
+    h = re.sub(r'http://([A-Za-z0-9.\-]*10086\.cn)', r'https://\1', h)
+    h = re.sub(r'http://b2b\.10086\.xn--cn[^"]*', 'https://b2b.10086.cn/', h)
     return h.strip()
 
 
