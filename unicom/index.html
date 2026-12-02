@@ -1397,6 +1397,37 @@ function __j(u){
 function __loadSec(sec){
   return __j(DATA_BASE + sec + ".json").then(function(j){ return (j && j.items) ? j.items : []; });
 }
+var __provP = {}, __qP = null;
+function __ensureProv(sec){
+  sec = sec || state.prov;
+  if(__provP[sec]){ return __provP[sec]; }
+  __provP[sec] = __loadSec(sec).then(function(pi){
+    var items = __normItems(pi || []); __tag(items);
+    if(sec === state.prov){
+      D.items = items; D._provReady = true;
+      if(!D.stats.hunan_total){ D.stats.hunan_total = D.items.length; }
+      var e1 = true;
+      for(var kk in D.hunan_dist){ if(D.hunan_dist.hasOwnProperty(kk)){ e1 = false; break; } }
+      if(e1){ D.hunan_dist = __distOf(D.items); }
+      try{ renderOverview(); renderList("p"); }catch(e){}
+    }
+    return items;
+  }).catch(function(){ if(sec === state.prov){ D._provReady = true; try{ renderList("p"); }catch(e){} } __provP[sec] = null; return []; });
+  return __provP[sec];
+}
+function __ensureQuan(){
+  if(__qP){ return __qP; }
+  __qP = __loadSec("quanguo").then(function(qi){
+    D.qitems = __normItems(qi || []); __tag(D.qitems); D._qReady = true;
+    if(!D.stats.quanguo_total && D.qitems){ D.stats.quanguo_total = D.qitems.length; }
+    var e2 = true;
+    for(var k2 in D.quanguo_dist){ if(D.quanguo_dist.hasOwnProperty(k2)){ e2 = false; break; } }
+    if(e2 && D.qitems){ D.quanguo_dist = __distOf(D.qitems); }
+    try{ renderList("q"); }catch(e){}
+    return D.qitems;
+  }).catch(function(){ D._qReady = true; D.qitems = null; __qP = null; return []; });
+  return __qP;
+}
 function __tag(arr){
   if(!arr){ return; }
   for(var i=0;i<arr.length;i++){ arr[i].__i = i; }
@@ -1514,10 +1545,8 @@ function __fail(e){
   if(t){ t.textContent = msg; t.classList.add("on"); }
 }
 function __bootReal(){
-  return Promise.all([
-    __j(DATA_BASE + "latest.json")
-  ]).then(function(rs){
-    var latest = rs[0] || {}, hist = [];
+  return __j(DATA_BASE + "latest.json").then(function(latest){
+    latest = latest || {};
     D.updated = latest.updated || "";
     var ps = latest.prov_stats || {};
     var def = latest.default || "beijing";
@@ -1541,9 +1570,7 @@ function __bootReal(){
     D.prov_stats = ps;
     D.hunan_dist = hd;
     D.quanguo_dist = latest.prov_dist || {};
-    D.history = hist || [];
-    /* 部分站点(联通/电信/广电) 只有 onsale+total，无 personal/gq；dist 为一级结构。
-       这里在内存中补齐，保证统计卡与分布图有数据，不改动任何原始数据文件 */
+    D.history = D.history || [];
     (function(){
       Object.keys(ps).forEach(function(k){
         var v = ps[k] || {};
@@ -1564,30 +1591,11 @@ function __bootReal(){
     })();
     rebuildProv();
     state.prov = def;
-    // 全国资费单独一份
-    var qp = __loadSec("quanguo").then(function(qi){ D.qitems = qi || []; __tag(D.qitems); })
-              .catch(function(){ D.qitems = null; });
-    var pp = __loadSec(def).then(function(pi){ D.items = pi || []; __tag(D.items); });
-    return Promise.all([qp, pp]);
-  }).then(function(){
-    // 归一化：非移动站点结构(title/fee/detail) -> 统一结构(name/fields)
-    D.items = __normItems(D.items); __tag(D.items);
-    if(D.qitems){ D.qitems = __normItems(D.qitems); __tag(D.qitems); }
-    // 历史：{ts, 省名:{...}} -> {ts, changes:[...]}
+    D.items = [];
+    D.qitems = null;
     D.history = __normHist(D.history);
-    // 统计兜底（部分站点 latest 无 hunan_total / dist）
-    if(!D.stats.hunan_total){ D.stats.hunan_total = D.items.length; }
-    if(!D.stats.quanguo_total && D.qitems){ D.stats.quanguo_total = D.qitems.length; }
-    var emptyD = true;
-    for(var kk in D.hunan_dist){ if(D.hunan_dist.hasOwnProperty(kk)){ emptyD = false; break; } }
-    if(emptyD){ D.hunan_dist = __distOf(D.items); }
-    emptyD = true;
-    for(var k2 in D.quanguo_dist){ if(D.quanguo_dist.hasOwnProperty(k2)){ emptyD = false; break; } }
-    if(emptyD && D.qitems){ D.quanguo_dist = __distOf(D.qitems); }
     REAL_OK = true;
-    /* 单处渲染异常不应阻断后续流程，尤其是历史记录的异步加载 */
     try { boot(); } catch(e) { if(window.console){ console.error(e); } }
-    /* 历史记录不首屏预载：进入「变化历史」页时再按需全量加载，不抢首屏带宽 */
   }).catch(__fail);
 }
 
@@ -1878,6 +1886,8 @@ function renderList(scope){
     pager.innerHTML = ""; hint.textContent = "";
     return;
   }
+  if(scope === "p" && !D._provReady){ box.innerHTML = '<div class="empty">正在加载本省资费…</div>'; pager.innerHTML = ""; hint.textContent = ""; return; }
+  if(scope === "q" && !D._qReady){ box.innerHTML = '<div class="empty">正在加载全国资费…</div>'; pager.innerHTML = ""; hint.textContent = ""; return; }
   var arr = filtered(scope), per = 12;
   var pages = Math.max(1, Math.ceil(arr.length / per));
   if(s.page > pages){ s.page = pages; }
@@ -2178,6 +2188,8 @@ function setView(v){
   var vs = document.querySelectorAll(".view");
   for(var j=0;j<vs.length;j++){ vs[j].classList.toggle("on", vs[j].id === "v-" + v); }
   if(v === "overview"){ renderOverview(); }
+  if(v === "prov"){ renderList("p"); if(!D._provReady){ __ensureProv(state.prov); } }
+  if(v === "quanguo"){ renderList("q"); if(!D._qReady){ __ensureQuan(); } }
   if(v === "history"){
     HIST_INIT = false;
     if(!HIST_LOADED){ loadHistory(); } else { renderHistory(); }
@@ -3365,7 +3377,7 @@ document.addEventListener("click", function(e){
         renderOverview();
         toast("正在加载 " + (NAME_MAP[v] || v) + " 数据…");
         __loadSec(v).then(function(it){
-          D.items = __normItems(it);
+          D.items = __normItems(it); D._provReady = true;
           __tag(D.items);
           state.p.search = ""; state.p.own = ""; state.p.type = ""; state.p.page = 1;
           var _ps = document.getElementById("pSearch"); if(_ps){ _ps.value = ""; }
