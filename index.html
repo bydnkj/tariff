@@ -1706,6 +1706,37 @@ function __loadQIndex(){
     return out;
   });
 }
+var __provP = {}, __qP = null;
+function __ensureProv(sec){
+  sec = sec || state.prov;
+  if(__provP[sec]){ return __provP[sec]; }
+  __provP[sec] = __loadSec(sec).then(function(pi){
+    var items = __normItems(pi || []);
+    if(sec === state.prov){
+      D.items = items; __tag(D.items); D._provReady = true;
+      if(!D.stats.hunan_total){ D.stats.hunan_total = D.items.length; }
+      var e1 = true;
+      for(var kk in D.hunan_dist){ if(D.hunan_dist.hasOwnProperty(kk)){ e1 = false; break; } }
+      if(e1){ D.hunan_dist = __distOf(D.items); }
+      try{ renderOverview(); renderList("p"); }catch(e){}
+    }
+    return items;
+  }).catch(function(){ if(sec === state.prov){ D._provReady = true; try{ renderList("p"); }catch(e){} } __provP[sec] = null; return []; });
+  return __provP[sec];
+}
+function __ensureQuan(){
+  if(__qP){ return __qP; }
+  __qP = __loadQIndex().then(function(qi){
+    D.qitems = __normItems(qi || []); __tag(D.qitems); D._qReady = true;
+    if(!D.stats.quanguo_total && D.qitems){ D.stats.quanguo_total = D.qitems.length; }
+    var e2 = true;
+    for(var k2 in D.quanguo_dist){ if(D.quanguo_dist.hasOwnProperty(k2)){ e2 = false; break; } }
+    if(e2 && D.qitems){ D.quanguo_dist = __distOf(D.qitems); }
+    try{ renderList("q"); }catch(e){}
+    return D.qitems;
+  }).catch(function(){ D._qReady = true; D.qitems = null; __qP = null; return []; });
+  return __qP;
+}
 function __tag(arr){
   if(!arr){ return; }
   for(var i=0;i<arr.length;i++){ arr[i].__i = i; }
@@ -1922,33 +1953,11 @@ function __bootReal(){
     /* 框架先渲染：概览/排行/省份栏立即可见，列表区显示加载态，不再等 6MB 省份快照 */
     try{ bootShell(); }catch(e){ if(window.console){ console.error(e); } }
 
-    /* ① 默认省份快照：首屏体积最大的一块，到达后再填省份列表，不阻塞框架 */
-    var pp = __loadSec(def).then(function(pi){
-      D.items = __normItems(pi || []); __tag(D.items);
-      D._provReady = true;
-      if(!D.stats.hunan_total){ D.stats.hunan_total = D.items.length; }
-      var emptyD = true;
-      for(var kk in D.hunan_dist){ if(D.hunan_dist.hasOwnProperty(kk)){ emptyD = false; break; } }
-      if(emptyD){ D.hunan_dist = __distOf(D.items); }
-      try{ renderOverview(); renderList("p"); }catch(e){}
-    }).catch(function(){ D._provReady = true; });
-
-    /* ② 全国索引：默认不在全国 tab，延后加载；切到全国时 renderList 仍会兜底等待 */
-    var qp = __loadQIndex().then(function(qi){
-      D.qitems = qi || []; __tag(D.qitems);
-      D.qitems = __normItems(D.qitems); __tag(D.qitems);
-      D._qReady = true;
-      if(!D.stats.quanguo_total && D.qitems){ D.stats.quanguo_total = D.qitems.length; }
-      var emptyD2 = true;
-      for(var k2 in D.quanguo_dist){ if(D.quanguo_dist.hasOwnProperty(k2)){ emptyD2 = false; break; } }
-      if(emptyD2 && D.qitems){ D.quanguo_dist = __distOf(D.qitems); }
-      try{ renderList("q"); }catch(e){}
-    }).catch(function(){ D._qReady = true; D.qitems = null; });
-
-    /* ③ 公告：空闲再取，不抢首屏带宽；进公告 tab 时由 renderAnnounce 兜底触发 */
+    /* 首屏不再拉省份快照(约6MB)与全国索引(约8MB)：切到「省份资费/全国资费」标签页时再按需加载 */
     __idle(loadAnnounce, 1500);
 
-    return Promise.all([pp, qp]);
+    return Promise.resolve();
+
   }).catch(__fail);
 }
 
@@ -2691,6 +2700,8 @@ function setView(v){
   var vs = document.querySelectorAll(".view");
   for(var j=0;j<vs.length;j++){ vs[j].classList.toggle("on", vs[j].id === "v-" + v); }
   if(v === "overview"){ renderOverview(); }
+  if(v === "prov"){ renderList("p"); if(!D._provReady){ __ensureProv(state.prov); } }
+  if(v === "quanguo"){ renderList("q"); if(!D._qReady){ __ensureQuan(); } }
   if(v === "history"){
     HIST_INIT = false;
     if(!HIST_LOADED){ loadHistory(); }   // 首次打开才拉 history.json
@@ -5063,7 +5074,7 @@ document.addEventListener("click", function(e){
         renderOverview();
         toast("正在加载 " + (NAME_MAP[v] || v) + " 数据…");
         __loadSec(v).then(function(it){
-          D.items = __normItems(it);
+          D.items = __normItems(it); D._provReady = true;
           __tag(D.items);
           state.p.search = ""; state.p.own = ""; state.p.type = ""; state.p.page = 1; state.p.__sig = null;
           var _ps = document.getElementById("pSearch"); if(_ps){ _ps.value = ""; }
