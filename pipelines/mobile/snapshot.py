@@ -9,8 +9,8 @@ os.makedirs(SNAPSHOT_DIR, exist_ok=True)
 
 # 源站按「IP + UA 配额」返回**波动的子集**：同一分类不同时刻可能返回 1,480 或 1,567 条。
 # 每轮直接用单次结果覆盖快照，就会「这轮少 87 条、下轮又多 87 条」，站点看起来永远不齐。
-# 因此快照改为**跨轮累积并集**：没再采到的条目继续保留 POOL_TTL_DAYS 天，
-# 超过保留期仍未出现才视为下架（同时尊重业务自己的下线日期）。
+# 因此快照改为**跨轮累积并集**：没再采到的条目继续原样保留。下架唯一依据是业务自带的
+# 「下线日期」——只有下线日期已到期才回收；不再因「本轮 / 多轮没采到」强制判下架。
 POOL_TTL_DAYS = float(os.getenv("POOL_TTL_DAYS") or "2")
 _SEEN_PATH = os.path.join(SNAPSHOT_DIR, "_seen.json")
 
@@ -216,18 +216,18 @@ def _seen_save(state):
 
 
 def union_with_baseline(section, prev_items, new_items):
-    """把本轮结果与基线做并集，按「保留期」与「业务下线日期」回收。
+    """把本轮结果与基线做并集，仅按「业务下线日期」回收。
 
     - 本轮采到的条目：更新内容、刷新 last_seen
-    - 本轮没采到、但仍在 POOL_TTL_DAYS 内的：原样保留（源站子集波动，不代表下架）
-    - 超过保留期仍未再出现，或「下线日期」已过：丢弃（视为下架）
+    - 本轮没采到的条目：原样保留（源站子集波动，不代表下架）；
+      不再因「超过保留期仍未出现」判下架
+    - 仅当「下线日期」已到期：丢弃（视为下架）；无下线日期或日期在未来一律保留
 
     返回 (合并后的列表, 保留条数, 回收条数)。采集时间戳存在 snapshots/_seen.json。
     """
     state = _seen_load()
     sec_seen = state.setdefault(section, {})
     now = time.time()
-    ttl = POOL_TTL_DAYS * 86400
     today = time.strftime("%Y-%m-%d")
 
     merged = {}
@@ -249,10 +249,7 @@ def union_with_baseline(section, prev_items, new_items):
             sec_seen.pop(k, None)
             dropped += 1
             continue
-        if k not in fresh and (now - sec_seen.get(k, now)) > ttl:
-            sec_seen.pop(k, None)
-            dropped += 1
-            continue
+        # 未到期（含无下线日期）：本轮没采到也继续保留，不判下架
         if k not in fresh:
             held += 1
         out.append(it)
@@ -269,8 +266,8 @@ def check_section(section: str, new_data: dict, failed_categories=None):
 
       1) failed_categories 里的分类本轮彻底抓空 → 用基线补齐该分类的条目。
       2) 快照改为**跨轮累积并集**：源站每次只返回一个波动的子集，本轮没采到
-         但仍在 POOL_TTL_DAYS 内的条目原样保留；超过保留期或「下线日期」已过
-         才回收（回收的那部分就是真正的下架）。
+         的条目原样保留；只有「下线日期」已到期才回收（回收的那部分才是真正
+         的下架），不再因多轮缺失判下架。
       3) 空扫描（整板块 0 条）直接保留旧快照，不记变化。
 
     这样每次采集都会把新看到的条目并进快照，覆盖面逐轮扩大，站点不再

@@ -13,7 +13,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261202a";
+var BUILD_VER = "20261202b";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -1642,15 +1642,16 @@ function __idle(fn, timeout){
 function __loadSec(sec){
   return __j(DATA_BASE + sec + ".json").then(function(j){ return (j && j.items) ? j.items : []; });
 }
-/* 全国资费：列表只需要名称/方案编号/归属/类型/价格/日期，完整字段拆在
-   data/qd/<方案编号>.json，点开某条时才拉取。索引约 300KB，整份快照 4MB。 */
+/* 全国资费：索引行携带名称/方案编号/归属/类型/价格/日期 + 完整字段快照，
+   列表全量加载、全文检索可命中任意字段；旧索引缺字段时再按需从 qd 分片兜底。 */
 function __loadQIndex(){
   return __j(DATA_BASE + "qindex.json").then(function(j){
     var rows = (j && j.items) || [], out = [];
     for(var i = 0; i < rows.length; i++){
       var r = rows[i];
-      out.push({ name:r[0], __f:r[6], __p:(typeof r[4] === "number") ? r[4] : null, __d:r[5] || "",
-        fields:{ "方案编号":r[1] || "", "归属":r[2] || "", "资费类型":r[3] || "" } });
+      var deep = (r[7] && typeof r[7] === "object") ? r[7] : {};
+      var fields = Object.assign({ "方案编号":r[1] || "", "归属":r[2] || "", "资费类型":r[3] || "" }, deep);
+      out.push({ name:r[0], __f:r[6], __p:(typeof r[4] === "number") ? r[4] : null, __d:r[5] || "", fields:fields });
     }
     D.quanguo_updated = (j && j.u) || "";
     return out;
@@ -2073,11 +2074,21 @@ function __hay(it){
             (o["归属"] || "") + " " + (o["资费类型"] || "")).toLowerCase();
   return it.__h;
 }
+function __valText(v){
+  if(v === null || v === undefined){ return ""; }
+  if(typeof v === "object"){ try{ return JSON.stringify(v); }catch(e){ return String(v); } }
+  return String(v);
+}
 function __hayDeep(it){
+  /* 全文检索文本：业务名称 + 全部字段名与字段值（含资费标准、方案编号、归属、
+     资费类型、适用范围、适用地区、上线/下线日期、有效期限、在网要求、销售渠道、
+     退订方式、违约责任、通信资源、其他服务内容、其他说明等），任意数字 / 字符均可命中。 */
   if(it.__hd !== undefined){ return it.__hd; }
-  var o = it.fields || {}, s = __hay(it);
-  for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k)){ s += " " + o[k]; } }
-  it.__hd = s.toLowerCase();
+  var o = it.fields || {}, parts = [it.name || ""];
+  for(var k in o){
+    if(Object.prototype.hasOwnProperty.call(o,k)){ parts.push(k, __valText(o[k])); }
+  }
+  it.__hd = parts.join(" ").toLowerCase();
   return it.__hd;
 }
 function filtered(scope){
@@ -2087,6 +2098,7 @@ function filtered(scope){
   if(s.__sig === sig && s.__out){ return s.__out; }
   var src = (scope === "q") ? (D.qitems || []) : (D.items || []);
   var kw = s.search.trim().toLowerCase();
+  var terms = kw ? kw.split(/\s+/) : [];
   var own = (s.own === "全部归属") ? "" : s.own;
   var typ = (s.type === "全部类型") ? "" : s.type;
   var out = [];
@@ -2094,7 +2106,11 @@ function filtered(scope){
     var it = src[i];
     if(own && f(it,"归属") !== own){ continue; }
     if(typ && f(it,"资费类型") !== typ){ continue; }
-    if(kw && __hay(it).indexOf(kw) < 0 && (scope === "q" || __hayDeep(it).indexOf(kw) < 0)){ continue; }
+    if(terms.length){
+      var hay = __hayDeep(it), ok = true;
+      for(var t = 0; t < terms.length; t++){ if(hay.indexOf(terms[t]) < 0){ ok = false; break; } }
+      if(!ok){ continue; }
+    }
     out.push(it);
   }
   var dir = s.dir === "asc" ? 1 : -1, mode = s.sort;
@@ -2712,7 +2728,8 @@ function openDetail(idx, scope){
   var body = document.getElementById("mBody");
   document.getElementById("mask").classList.add("on");
   if(scope !== "q"){ body.innerHTML = dvHtml(it); return; }
-  /* 全国列表只有名称与方案编号，完整字段按需从仓库拉取 */
+  /* 全国索引已携带完整字段：直接渲染；旧索引缺字段时再按需从 qd 分片兜底拉取 */
+  if(it.fields && Object.keys(it.fields).length){ body.innerHTML = dvHtml(it); return; }
   var hit = QD_CACHE[it.__f];
   if(hit){ body.innerHTML = dvHtml(hit); return; }
   body.innerHTML = '<div class="dv-none">正在加载详情…</div>';

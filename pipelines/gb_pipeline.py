@@ -18,7 +18,8 @@
 import json, time, os, sys, urllib.request, ssl, hashlib, argparse
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
-                             modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot)
+                             modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot,
+                             preserve_missing, is_off_expired)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 API = "https://m.10099.com.cn/contact-web/api/goods/"
@@ -261,6 +262,9 @@ def _brief(it):
 def diff_scope(prev, cur):
     r = diff_items(prev.get("items") or [], cur.get("items") or [], detail_limit=60)
     added, removed, modified = r["added_items"], r["removed_items"], r["modified_items"]
+    # 下架唯一判据：条目自带下线日期已到期。本轮没采到但未到期（或无日期）的
+    # 存量业务不算下架，过滤掉，避免采样轮换制造伪下架。
+    removed = [x for x in removed if is_off_expired(x)]
     # 原 shifted 分支已移除：raw_added = len(added)，故 not added/removed 成立时
     # raw_n 必为 0，0/total_n > 0.5 恒假 —— 该分支永不可达，ID 漂移检测从未生效。
     # 真正防 ID 漂移的是 diff_items 的 stable_business_key 匹配，此处无需额外处理。
@@ -434,6 +438,14 @@ def main():
             kept = filter_test_items(prev_use["items"], verbose=False)
             if len(kept) != len(prev_use["items"]):
                 prev_use = dict(prev_use, items=kept)
+        # 并集保留：本轮没采到但未到期的存量业务并回本轮快照继续在架，
+        # 只有下线日期已到期的条目才不再保留（下架唯一依据是下线日期）。
+        merged, kept_missing, expired = preserve_missing(
+            (prev_use or {}).get("items") or [], cur_use.get("items") or [])
+        if kept_missing:
+            cur_use = dict(cur_use, items=merged)
+            save(p, cur_use)
+            print("  保留本轮未采到的在架业务 %d 条，到期剔除 %d 条" % (kept_missing, expired))
         r = diff_scope(prev_use, cur_use)
         _bt = len((prev_use or {}).get("items") or [])
         if is_sampling_noise(r, _bt):

@@ -13,7 +13,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261202a";
+var BUILD_VER = "20261202b";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -1696,16 +1696,20 @@ function emptyBox(txt){
 function filtered(scope){
   var s = state[scope], arr = ((scope === "q" && D.qitems) ? D.qitems : D.items).slice();
   var kw = s.search.trim().toLowerCase();
-  if(kw){
+  var terms = kw ? kw.split(/\s+/) : [];
+  if(terms.length){
     arr = arr.filter(function(it){
-      var hit = String(it.name || "").toLowerCase().indexOf(kw) >= 0;
-      if(!hit){
-        var o = it.fields || {};
-        for(var k in o){
-          if(Object.prototype.hasOwnProperty.call(o,k) && String(o[k]).toLowerCase().indexOf(kw) >= 0){ hit = true; break; }
+      var parts = [String(it.name || "")];
+      var o = it.fields || {};
+      for(var k in o){
+        if(Object.prototype.hasOwnProperty.call(o,k)){
+          var v = o[k];
+          parts.push(k, (v && typeof v === "object") ? JSON.stringify(v) : String(v == null ? "" : v));
         }
       }
-      return hit;
+      var hay = parts.join(" ").toLowerCase();
+      for(var t = 0; t < terms.length; t++){ if(hay.indexOf(terms[t]) < 0){ return false; } }
+      return true;
     });
   }
   var own = (s.own === "全部归属") ? "" : s.own;

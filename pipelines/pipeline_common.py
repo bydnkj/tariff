@@ -8,6 +8,7 @@
 import os
 import re
 import json
+import time
 
 # 标题命中任一关键词即判定为测试/作废数据。
 #
@@ -264,6 +265,81 @@ def diff_items(prev_items, cur_items, detail_limit=60):
         "raw_added": raw_added, "raw_removed": raw_removed,
         "matched": len(pairs),
     }
+
+# ── 下架判定：唯一依据是业务检索到的「下线日期」 ──────────────────────
+# 规则：只有条目自带明确下线日期且已到期（<= 今天）才判为下架；
+# 无下线日期、日期在未来或无法解析，一律视为仍在架——绝不再因
+# 「本轮 / 连续多轮没采到」就把存量业务强制下架。
+_DATE_RE = re.compile(r"(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})")
+
+
+def off_date_of(it):
+    """解析业务下线日期，返回 YYYY-MM-DD；无 / 不可解析返回空串。"""
+    if not isinstance(it, dict):
+        return ""
+    d = it.get("detail") if isinstance(it.get("detail"), dict) else {}
+    raw = _norm_txt(d.get("offDate") or it.get("offDate") or "")
+    m = _DATE_RE.search(raw)
+    if not m:
+        return ""
+    y, mo, dd = m.groups()
+    try:
+        return "%04d-%02d-%02d" % (int(y), int(mo), int(dd))
+    except ValueError:
+        return ""
+
+
+def is_off_expired(it, today=None):
+    """下线是否已到期。无日期 / 未来日期 / 解析失败均返回 False（仍在架）。"""
+    off = off_date_of(it)
+    if not off:
+        return False
+    today = today or time.strftime("%Y-%m-%d")
+    return off <= today
+
+
+def _preserve_key(it):
+    """并集匹配键：ID → 稳定业务身份 → reportNo → 标题。"""
+    if isinstance(it, dict):
+        i = _item_id(it)
+        if i:
+            return "id:" + i
+        sk = stable_business_key(it)
+        if sk:
+            return "sk:" + sk
+        d = it.get("detail") if isinstance(it.get("detail"), dict) else {}
+        r = _norm_txt(d.get("reportNo") or it.get("reportNo") or "")
+        if r:
+            return "rp:" + r
+        return "ti:" + _norm_txt(it.get("title") or it.get("name") or "")
+    return "ti:" + _norm_txt(str(it))
+
+
+def preserve_missing(prev_items, cur_items, today=None):
+    """把本轮没采到、但未到期的存量业务并回本轮结果继续保留。
+
+    下架唯一判据是下线日期：到期条目不再保留；未到期（含无日期）条目
+    原样并入 merged，避免下一轮快照把它们丢掉、再被误判成新增。
+
+    返回 (merged_items, kept_count, expired_count)。
+    """
+    today = today or time.strftime("%Y-%m-%d")
+    prev_map, cur_map = {}, {}
+    for x in prev_items or []:
+        prev_map.setdefault(_preserve_key(x), x)
+    for x in cur_items or []:
+        k = _preserve_key(x)
+        prev_map.pop(k, None)
+        cur_map[k] = x
+    merged, kept, expired = list(cur_map.values()), 0, 0
+    for x in prev_map.values():
+        if is_off_expired(x, today):
+            expired += 1
+        else:
+            merged.append(x)
+            kept += 1
+    return merged, kept, expired
+
 
 def item_fields(it):
     """把一个条目展平为 {字段名: 值}（顶层字段 + detail 内部字段）。"""

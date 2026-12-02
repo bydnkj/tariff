@@ -13,7 +13,8 @@
 import json, time, os, sys, urllib.request, http.cookiejar, hashlib, argparse, math
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
-                             modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key)
+                             modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key,
+                             is_off_expired)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_API = "https://m.client.10010.com/servicequerybusiness/queryTariffNew/"
@@ -346,7 +347,9 @@ def filter_sampling_fakes(added, removed, now, grace_days=30):
             real_a.append(x)
     for x in removed or []:
         off = _item_date(x, "offDate")
-        if len(off) == 10 and off[:4].isdigit() and off > now_d:
+        has_off = len(off) == 10 and off[:4].isdigit()
+        # 无下线日期、或下线日期在未来：不能证明已下架，按伪下架保留在池内
+        if not has_off or off > now_d:
             fr += 1
         else:
             real_r.append(x)
@@ -392,7 +395,8 @@ def save(path, obj):
 # 因基线反复被残缺数据污染而被重复计入新增。
 #
 # 根治办法是维护「累积池」：所有见过的业务按稳定指纹去重留存，
-# 只有「从未见过」才算新增，「连续多轮消失」才算下架。
+# 只有「从未见过」才算新增；下架唯一依据是业务自带下线日期已到期，
+# 不再因「连续多轮没采到」判下架。
 # 展示数据（{板块}.json）改由池构建，页面数字单调收敛、不再忽大忽小。
 #
 # ★ 不要用「噪声判据 + 归零」替代本方案：仿真显示真实新增5/下架3 与
@@ -570,7 +574,7 @@ def pool_update(scope, cur_items, pool, meta=None, now=None):
 
     返回 (added_items, removed_items, is_coldstart, is_warmup)
       added       —— 首次见到的业务（真新增候选）
-      removed     —— 连续 MISS_CONFIRM 轮未再采到（确认真下架）
+      removed     —— 下线日期已到期的业务（唯一下架判据；未采到但未到期留池）
       is_coldstart—— 本板块首次建池，本轮只建基线、不记任何变化
       is_warmup   —— 池仍在补齐（增长率未收敛），本轮同样不记变化
     """
@@ -652,16 +656,18 @@ def pool_update(scope, cur_items, pool, meta=None, now=None):
         true_plateau = False
 
     # ── 下架判定：收集候选 → 剥离陈年停售清理 → 限流释放 ──
+    # 下架唯一依据是条目自带下线日期已到期；本轮没采到但未到期（含无下线日期）
+    # 的存量业务一律留池，不再按连续缺失轮数 / 采样阈值判下架。
     candidates = []
     for fp, rec in list(recs.items()):
         if fp in cur_fps:
             continue
-        miss = int(rec.get("miss") or 0) + 1
-        # 预热期池不完整，miss 计数不可信，此时绝不判下架
-        if (not warmup) and miss >= need:
+        it = rec.get("item") or {}
+        if is_off_expired(it):
             candidates.append((fp, rec))
         else:
-            rec["miss"] = miss
+            # 未到期：保留池中；miss 仅作统计，不再触发移除
+            rec["miss"] = int(rec.get("miss") or 0) + 1
 
     # ① 剥离「陈年停售清理」：早已不在售、只是从公示列表被清出，非业务下架
     sweep, real_cands, cleared = [], [], 0

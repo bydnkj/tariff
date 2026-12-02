@@ -228,12 +228,12 @@ def _qid(code, name, used):
 
 
 def _write_quanguo_index(data_dir, quanguo_json, items, extra_items=None):
-    """全国资费拆成轻量索引 + 每条业务一个详情分片。
+    """全国资费索引（全量字段）+ 每条业务一个详情分片兜底。
 
     列表 = 全网板块全部业务 + 各省政企资费。全网接口的政企只有个位数，政企业务
     实际上都在省板块里，而用户要求「全国资费」能查到全部政企，所以在索引层合并。
-    索引只带列表与筛选要用的短字段（名称/方案编号/归属/类型/价格/上线日期/
-    分片文件名），data/qd/<方案编号>.json 才是完整字段，点开某条时才拉取。
+    索引行第 8 项携带完整字段快照，列表全量加载、全文检索可命中任意字段；
+    data/qd/<方案编号>.json 仅作为旧索引缺字段时的按需兜底分片。
     """
     if not items:
         print("  [qindex] 本轮无全国数据，跳过索引生成")
@@ -262,8 +262,10 @@ def _write_quanguo_index(data_dir, quanguo_json, items, extra_items=None):
             json.dump({"name": name, "fields": fields}, f, ensure_ascii=False,
                       separators=(",", ":"))
         os.replace(p + ".tmp", p)
+        # 索引行第 8 项携带完整字段快照：全国列表全量加载，搜索可命中任意
+        # 字段（适用范围 / 地区 / 日期 / 其他服务内容等），详情不再按需分片拉取。
         rows.append([name, code, fields.get("归属") or "", fields.get("资费类型") or "",
-                     _q_price(fields), _q_date(fields), stem])
+                     _q_price(fields), _q_date(fields), stem, fields])
     idx = {"u": (quanguo_json or {}).get("timestamp") or "", "n": len(rows), "items": rows}
     tmp = os.path.join(data_dir, "qindex.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
@@ -914,7 +916,7 @@ def main():
     with open(os.path.join(DATA, "latest.json"), "w", encoding="utf-8") as f:
         json.dump(latest, f, ensure_ascii=False, indent=2)
 
-    # 2.5) 全国资费轻量索引 + 逐条详情分片（列表只下索引，点开某条才拉详情）
+    # 2.5) 全国资费全量索引（携带完整字段）+ 逐条详情分片兜底
     #      全国板块里的政企只有个位数，政企业务实际分布在各省板块：
     #      这里把各省政企并进全国索引，用户才能在「全国资费」查到全部政企。
     if "quanguo" in st:
