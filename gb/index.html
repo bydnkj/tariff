@@ -2,6 +2,55 @@
 <html lang="zh-CN" data-theme="light" data-op="broadnet">
 <head>
 <script>
+/* 多线路跳线守卫：优先级 EdgeOne > Cloudflare Pages > GitHub Pages。
+   进入页面时探测“比当前线路优先级更高”的线路，健康则自动跳过去；都不可用则留在当前线路。
+   部署新线路后，把下面对应项的 base 改成真实域名、enabled 改为 true 即可（base 需以 / 结尾）。
+   四个页面（根/unicom/telecom/gb）内嵌同一份脚本，改域名请同步修改四处。 */
+(function(){
+  "use strict";
+  var LINES=[
+    {name:"edgeone", base:"https://YOUR-EDGEONE-DOMAIN/",   enabled:false, prio:1},
+    {name:"cfpages", base:"https://YOUR-PROJECT.pages.dev/", enabled:false, prio:2},
+    {name:"github",  base:"https://rdtscx.github.io/tariff/",enabled:true,  prio:3}
+  ];
+  var now=function(){return Date.now();};
+  var i,b;
+  for(i=0;i<LINES.length;i++){ b=LINES[i].base; if(b.charAt(b.length-1)!=="/"){LINES[i].base=b+"/";} }
+  var K="__ln_guard__";
+  try{ if(now()-parseInt(sessionStorage.getItem(K+"t")||"0",10)<8000){ return; } }catch(e){}
+  var href=location.href, cur=null;
+  for(i=0;i<LINES.length;i++){ if(LINES[i].enabled && href.indexOf(LINES[i].base)===0){ cur=LINES[i]; break; } }
+  if(!cur){ return; }
+  var basePath=cur.base.replace(/^https?:\/\/[^\/]+/,"");
+  var rel=location.pathname.slice(basePath.length)+location.search+location.hash;
+  if(rel.charAt(0)==="/"){ rel=rel.slice(1); }
+  var higher=[];
+  for(i=0;i<LINES.length;i++){ if(LINES[i].enabled && LINES[i].prio<cur.prio){ higher.push(LINES[i]); } }
+  higher.sort(function(a,c){ return a.prio-c.prio; });
+  if(!higher.length){ return; }
+  var idx=0;
+  function probe(line,cb){
+    var img=new Image(),done=false;
+    var tm=setTimeout(function(){ if(!done){done=true;cb(false);} },3000);
+    img.onload=function(){ if(!done){done=true;clearTimeout(tm);cb(true);} };
+    img.onerror=function(){ if(!done){done=true;clearTimeout(tm);cb(false);} };
+    img.src=line.base+"icons/favicon-32.png?g="+now();
+  }
+  function step(){
+    if(idx>=higher.length){ return; }
+    var line=higher[idx++];
+    probe(line,function(ok){
+      if(!ok){ step(); return; }
+      var target=line.base+rel;
+      if(target===href){ return; }
+      try{ sessionStorage.setItem(K+"t",String(now())); }catch(e){}
+      location.replace(target);
+    });
+  }
+  step();
+})();
+</script>
+<script>
 /* 主题跟随系统：只读 prefers-color-scheme，读不到则日间模式；不提供手动切换 */
 (function(){
   var dark = false;
