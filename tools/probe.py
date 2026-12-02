@@ -3,7 +3,7 @@ import json, os, urllib.request, http.cookiejar, traceback
 BASE = "https://m.client.10010.com/servicequerybusiness/queryTariffNew/"
 HDRS = {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0.47",
-    "Referer": "http://img.client.10010.com/zifeizhuanquwt/index.html",
+    "Referer": "https://img.client.10010.com/zifeizhuanquwt/index.html",
     "Accept": "application/json, text/plain, */*",
 }
 HERE = os.path.dirname(os.path.abspath(__file__))
