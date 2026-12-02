@@ -14,7 +14,7 @@ import json, time, os, sys, urllib.request, http.cookiejar, hashlib, argparse, m
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key,
-                             is_off_expired)
+                             is_off_expired, MISS_ROUNDS)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_API = "https://m.client.10010.com/servicequerybusiness/queryTariffNew/"
@@ -666,8 +666,10 @@ def pool_update(scope, cur_items, pool, meta=None, now=None):
         if is_off_expired(it):
             candidates.append((fp, rec))
         else:
-            # 未到期：保留池中；miss 仅作统计，不再触发移除
+            # 连续 MISS_ROUNDS 轮未采到 → 判为下线停售；首轮缺失仍留池观察
             rec["miss"] = int(rec.get("miss") or 0) + 1
+            if rec["miss"] >= MISS_ROUNDS:
+                candidates.append((fp, rec))
 
     # ① 剥离「陈年停售清理」：早已不在售、只是从公示列表被清出，非业务下架
     sweep, real_cands, cleared = [], [], 0
