@@ -273,6 +273,9 @@ def diff_items(prev_items, cur_items, detail_limit=60):
 _DATE_RE = re.compile(r"(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})")
 
 
+MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "2"))
+
+
 def off_date_of(it):
     """解析业务下线日期，返回 YYYY-MM-DD；无 / 不可解析返回空串。"""
     if not isinstance(it, dict):
@@ -315,11 +318,15 @@ def _preserve_key(it):
     return "ti:" + _norm_txt(str(it))
 
 
-def preserve_missing(prev_items, cur_items, today=None):
+def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
     """把本轮没采到、但未到期的存量业务并回本轮结果继续保留。
 
-    下架唯一判据是下线日期：到期条目不再保留；未到期（含无日期）条目
-    原样并入 merged，避免下一轮快照把它们丢掉、再被误判成新增。
+    下线判定：
+      - 条目自带下线日期已到期（<= 今天）：直接回收；
+      - 连续 MISS_ROUNDS（默认 2）轮未检索到：回收，视为下线停售；
+      - 其余（首轮缺失、无日期、未来日期）：继续保留。
+    miss_state 传入 dict（key -> 连续缺失轮数）时按轮次累计并重置；传 None
+    时退化为旧行为（只按日期回收）。
 
     返回 (merged_items, kept_count, expired_count)。
     """
@@ -331,13 +338,29 @@ def preserve_missing(prev_items, cur_items, today=None):
         k = _preserve_key(x)
         prev_map.pop(k, None)
         cur_map[k] = x
+    if miss_state is not None:
+        for k in cur_map:
+            miss_state[k] = 0
     merged, kept, expired = list(cur_map.values()), 0, 0
-    for x in prev_map.values():
+    for k, x in prev_map.items():
         if is_off_expired(x, today):
             expired += 1
-        else:
-            merged.append(x)
-            kept += 1
+            if miss_state is not None:
+                miss_state.pop(k, None)
+            continue
+        if miss_state is not None:
+            miss_state[k] = int(miss_state.get(k) or 0) + 1
+            if miss_state[k] >= MISS_ROUNDS:
+                expired += 1
+                miss_state.pop(k, None)
+                continue
+        merged.append(x)
+        kept += 1
+    if miss_state is not None:
+        alive = {_preserve_key(x) for x in merged}
+        for k in list(miss_state):
+            if k not in alive:
+                miss_state.pop(k, None)
     return merged, kept, expired
 
 
