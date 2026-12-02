@@ -9,7 +9,7 @@
 (function(){
   "use strict";
   var LINES=[
-    {name:"tunnel",  base:"https://pursuit-lawn-quantitative-recordings.trycloudflare.com/", enabled:true, prio:0},
+    {name:"tunnel",  base:"https://maryland-demographic-situated-loads.trycloudflare.com/", enabled:true, prio:0},
     {name:"selfcn",  base:"http://103.236.96.96:45080/",    enabled:true,  prio:1},
     {name:"edgeone", base:"https://YOUR-EDGEONE-DOMAIN/",   enabled:false, prio:1},
     {name:"cfpages", base:"https://YOUR-PROJECT.pages.dev/", enabled:false, prio:2},
@@ -3994,7 +3994,10 @@ function openStatus(){
   var box = document.getElementById("stList");
   ST.p = fetch(DATA_BASE + "fetch_status.json?_=" + Date.now(), {cache:"no-store"})
     .then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(j){ ST.last = j; ST.p = null; stRender(); })
+    .then(function(j){
+      if(!j || !j.sites || !j.sites.length){ throw new Error("no status"); }
+      ST.last = j; ST.p = null; stRender();
+    })
     .catch(function(){ ST.p = null; if(box){ box.innerHTML = '<div class="ldts">状态获取失败，请稍后再试</div>'; } });
 }
 function closeStatus(){ document.getElementById("stMask").classList.remove("on"); }
