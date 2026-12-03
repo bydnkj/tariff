@@ -46,7 +46,10 @@ function trimCache(cache) {
 
 function putResponse(cache, request, response) {
   if (!response || !response.ok || response.status === 206) return Promise.resolve();
-  return cache.put(request, response.clone()).then(function () { return trimCache(cache); });
+  /* 统一去掉查询串再入库：_v/_t/_d/_fresh 等变体共用一个条目，避免同一文件多份缓存 */
+  var key = request;
+  try { var u = new URL(request.url); u.search = ""; u.hash = ""; key = u.href; } catch (e) {}
+  return cache.put(key, response.clone()).then(function () { return trimCache(cache); });
 }
 
 function offlineResponse() {
