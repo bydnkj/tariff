@@ -1,0 +1,76 @@
+name: Tmp Check Verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 校验复核流程
+        run: |
+          set -e
+          python3 - <<'PY'
+          import sys, json, os
+          sys.path.insert(0, "pipelines/mobile")
+          import snapshot as sn
+
+          SEC = "__verify_probe__"
+          for p in (sn._MISS_PATH, sn._VERIFY_PATH, sn._SEEN_PATH,
+                    os.path.join(sn.SNAPSHOT_DIR, SEC + ".json")):
+              if os.path.exists(p):
+                  os.remove(p)
+
+          items = [{"id": str(i), "name": "N%s" % i, "fields": {}} for i in range(1, 101)]
+          sn.save_snapshot(SEC, {"section": SEC, "items": items})
+
+          for rnd in (1, 2, 3):
+              out, held, dropped = sn.union_with_baseline(SEC, items, [])
+              assert dropped == 0 and len(out) == 100, (rnd, len(out), dropped)
+          assert sn.verify_needed() == [SEC], sn.verify_needed()
+          pend = sn.verify_items(SEC)
+          assert len(pend) == 100, len(pend)
+          print("rounds ok:", sn._verify_load()[SEC]["rounds"], "pending", len(pend))
+
+          # 误判：抽样仍能检到 → 保留，计数归 1，复核状态清空
+          n = sn.verify_resolve(SEC, True)
+          assert n == 0
+          assert sn._verify_load() == {}
+          assert len((sn.load_snapshot(SEC) or {}).get("items")) == 100
+          assert all(v == 1 for v in sn._miss_load().get(SEC, {}).values())
+          print("cancel ok")
+
+          # 确认：再累计三轮后判定真下架 → 从快照移除
+          for rnd in (1, 2, 3):
+              sn.union_with_baseline(SEC, items, [])
+          assert sn.verify_needed() == [SEC]
+          n = sn.verify_resolve(SEC, False)
+          assert n == 100, n
+          assert len((sn.load_snapshot(SEC) or {}).get("items")) == 0
+          print("confirm ok", n)
+
+          # 小批量缺失不进入复核
+          sn.save_snapshot(SEC, {"section": SEC, "items": items})
+          for p in (sn._MISS_PATH, sn._VERIFY_PATH):
+              if os.path.exists(p):
+                  os.remove(p)
+          for rnd in (1, 2, 3):
+              sn.union_with_baseline(SEC, items, items[:95])
+          assert sn.verify_needed() == [], sn.verify_needed()
+          print("small ok")
+
+          for p in (sn._MISS_PATH, sn._VERIFY_PATH, sn._SEEN_PATH,
+                    os.path.join(sn.SNAPSHOT_DIR, SEC + ".json")):
+              if os.path.exists(p):
+                  os.remove(p)
+          PY
+      - name: 语法检查
+        run: python3 -m py_compile pipelines/mobile/snapshot.py pipelines/mobile/main.py
