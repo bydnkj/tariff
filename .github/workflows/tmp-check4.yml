@@ -1,0 +1,58 @@
+name: Tmp Check Three Rounds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 校验三轮阈值与护栏
+        run: |
+          set -e
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "pipelines")
+          import pipeline_common as pc
+          assert pc.MISS_ROUNDS == 3, pc.MISS_ROUNDS
+
+          def item(i):
+              return {"id": str(i), "title": "T%s" % i, "detail": {"onDate": "2020-01-01"}}
+
+          prev = [item(i) for i in range(1, 101)]
+          cur = [item(i) for i in range(1, 91)]   # 缺 10 条
+          miss = {}
+          for rnd in (1, 2):
+              merged, kept, expired = pc.preserve_missing(prev, cur, miss_state=miss)
+              assert kept == 10 and expired == 0, (rnd, kept, expired)
+          merged, kept, expired = pc.preserve_missing(prev, cur, miss_state=miss)
+          assert expired == 10 and kept == 0, (kept, expired)
+          print("three-round ok", kept, expired)
+
+          sys.path.insert(0, "pipelines/mobile")
+          import snapshot as sn
+          assert sn.MISS_ROUNDS == 3, sn.MISS_ROUNDS
+          old = [{"id": str(i), "name": "N%s" % i, "fields": {}} for i in range(1, 101)]
+          new = old[:95]
+          for rnd in (1, 2):
+              out, held, dropped = sn.union_with_baseline("__p3__", old, new)
+              assert dropped == 0 and len(out) == 100, (rnd, len(out), dropped)
+          out, held, dropped = sn.union_with_baseline("__p3__", old, new)
+          assert dropped == 5 and len(out) == 95, (dropped, len(out))
+          print("snapshot three-round ok", dropped, len(out))
+
+          # 护栏仍生效：整省缺失不回收
+          out, held, dropped = sn.union_with_baseline("__p4__", old, [])
+          out, held, dropped = sn.union_with_baseline("__p4__", old, [])
+          out, held, dropped = sn.union_with_baseline("__p4__", old, [])
+          assert dropped == 0 and len(out) == 100, (len(out), dropped)
+          print("bulk guard ok", len(out), dropped)
+          PY
