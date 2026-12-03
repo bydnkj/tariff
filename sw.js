@@ -131,6 +131,12 @@ self.addEventListener('fetch', function (event) {
     if (url.pathname.indexOf(SUB_PATHS[i]) === 0) return;
   }
 
+  /* 抓取状态实时性要求最高：网络优先，失败才回退缓存，避免读到旧快照 */
+  if (/\/data\/fetch_status\.json$/.test(url.pathname)) {
+    event.respondWith(networkFirst(request, url));
+    return;
+  }
+
   /* 版本检测文件必须拿最新，走网络优先 */
   if (/\/version\.json$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, url));
