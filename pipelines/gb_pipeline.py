@@ -19,7 +19,7 @@ import json, time, os, sys, urllib.request, ssl, hashlib, argparse
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot,
-                             preserve_missing, is_off_expired)
+                             preserve_missing, is_off_expired, prev_lookup, modified_snapshots)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 API = "https://m.10099.com.cn/contact-web/api/goods/"
@@ -268,11 +268,13 @@ def diff_scope(prev, cur):
     # 原 shifted 分支已移除：raw_added = len(added)，故 not added/removed 成立时
     # raw_n 必为 0，0/total_n > 0.5 恒假 —— 该分支永不可达，ID 漂移检测从未生效。
     # 真正防 ID 漂移的是 diff_items 的 stable_business_key 匹配，此处无需额外处理。
+    mb, ma = modified_snapshots(prev_lookup(prev.get("items") or []), modified)
     return {"added": len(added), "removed": len(removed), "modified": len(modified),
             "added_names": [x.get("title", "") for x in added][:24],
             "removed_names": [x.get("title", "") for x in removed][:24],
             "modified_names": [x.get("title", "") for x in modified][:24],
             "modified_details": r["modified_details"],
+            "modified_before": mb, "modified_after": ma,
             "added_details": {(x.get("title","") or x.get("name","")): field_snapshot(x) for x in added},
             "removed_details": {(x.get("title","") or x.get("name","")): field_snapshot(x) for x in removed},
             "added_list": [_brief(x) for x in added[:24]],
