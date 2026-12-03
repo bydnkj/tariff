@@ -64,7 +64,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203g";
+var BUILD_VER = "20261203h";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -3567,9 +3567,37 @@ window.addEventListener("resize", function(){
 document.getElementById("tabs").addEventListener("scroll", function(){ updateEdges(); }, { passive:true });
 
 /* ---------- 启动 ---------- */
+/* 抓取状态与页面数据不同步时自动刷新一次（同一会话 10 分钟内不重复），
+   避免用户停在旧页面上看不到新数据。 */
+var SYNC_URL = "../data/fetch_status.json";
+var SYNC_SITE = "unicom";
+var SYNC_KEY = "syncReloadAt.v1";
+function syncCheck(){
+  try{
+    if(Date.now() - parseInt(sessionStorage.getItem(SYNC_KEY) || "0", 10) < 10 * 60000){ return; }
+  }catch(e){}
+  fetch(SYNC_URL + "?_=" + Date.now(), {cache:"no-store"})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){
+      if(!j || !j.sites || !j.sites.length || !D.updated){ return; }
+      var me = null;
+      for(var i = 0; i < j.sites.length; i++){ if(j.sites[i].key === SYNC_SITE){ me = j.sites[i]; break; } }
+      if(!me || !me.fetch){ return; }
+      var srv = Date.parse(String(me.fetch).replace(" ", "T") + "Z");
+      var cur = Date.parse(String(D.updated).replace(" ", "T") + "Z");
+      if(!srv || !cur || srv - cur < 60000){ return; }
+      try{ sessionStorage.setItem(SYNC_KEY, String(Date.now())); }catch(e){}
+      var u = location.href.split("#")[0]
+        .replace(/([?&])_v=[^&]*/g, "$1").replace(/([?&])_t=\d+/g, "$1").replace(/[?&]$/, "");
+      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_v=" + BUILD_VER + "&_t=" + Date.now());
+    })
+    .catch(function(){});
+}
+
 function boot(){
   D.items.forEach(function(x,n){ x.__i = n; });
   document.getElementById("updTxt").textContent = "更新于 " + (bjTime(D.updated) || "—");
+  try{ syncCheck(); }catch(e){}
   updNavChg();
   (function(){
     var nc = document.getElementById("navCnt");
