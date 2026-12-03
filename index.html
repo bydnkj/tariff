@@ -64,7 +64,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203h";
+var BUILD_VER = "20261203i";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -1689,6 +1689,7 @@ var D = { updated:"", stats:{}, sections:[], prov_stats:{}, hunan_dist:{}, quang
             items:[], qitems:null, history:[], announce:{updated:"",count:0,items:[],provinces:[]},
             _provReady:false, _qReady:false, _annTried:false };
 var DATA_BASE = "./data/";
+var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -1708,6 +1709,7 @@ function __j(u){
   var sep = (u.indexOf("?") >= 0) ? "&" : "?";
   var d = new Date();
   var q = "_d=" + d.getFullYear() + (d.getMonth() + 1) + d.getDate();
+  if(SYNC_FRESH){ q += "&_fresh=1"; }   /* 自动纠偏刷新时绕过 SW 缓存 */
   return fetch(u + sep + q, {cache:"default"}).then(function(r){
     if(!r.ok){ throw new Error(u + " HTTP " + r.status); }
     return r.json();
@@ -1923,12 +1925,13 @@ function syncCheck(){
       try{ sessionStorage.setItem(SYNC_KEY, String(Date.now())); }catch(e){}
       var u = location.href.split("#")[0]
         .replace(/([?&])_v=[^&]*/g, "$1").replace(/([?&])_t=\d+/g, "$1").replace(/[?&]$/, "");
-      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_v=" + BUILD_VER + "&_t=" + Date.now());
+      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_v=" + BUILD_VER + "&_sync=1&_t=" + Date.now());
     })
     .catch(function(){});
 }
 
 function bootShell(){
+  if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/[?&]$/, "")); }catch(e){} }
   document.getElementById("updTxt").textContent = "更新于 " + (bjTime(D.updated) || "—");
   updNavChg();
   (function(){
