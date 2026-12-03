@@ -291,6 +291,7 @@ def union_with_baseline(section, prev_items, new_items):
 
     out, held, dropped = [], 0, 0
     pending = []
+    missed = []
     for k, it in merged.items():
         off = _off_date(it)
         if off and off <= today:
@@ -303,36 +304,40 @@ def union_with_baseline(section, prev_items, new_items):
         else:
             # 连续 MISS_ROUNDS 轮未检索到 → 候选下架；先攒起来判断是否批量
             sec_miss[k] = int(sec_miss.get(k) or 0) + 1
+            missed.append(k)
             if sec_miss[k] >= MISS_ROUNDS:
                 pending.append(k)
                 continue
             held += 1
         out.append(it)
 
-    # 批量护栏：一次回收太多只能是源站本轮返回不完整，不是真的集体下架。
-    # 这时保留条目并把计数压回 1，等下一轮再判断。
+    # 本轮缺失量是否达到「大量」：单轮大量缺失只会是源站返回残缺，
+    # 连续 MISS_ROUNDS 次都大量缺失时才进入抽样复核。
+    large = bool(missed) and len(missed) > max(MISS_BULK_MIN, int(len(merged) * MISS_BULK_RATIO))
     verify_all = _verify_load()
-    if pending and len(pending) > max(MISS_BULK_MIN, int(len(merged) * MISS_BULK_RATIO)):
-        print("  [护栏] 板块 %s 本轮候选回收 %d / %d 条，判断为采样残缺，保留不回收"
-              % (section, len(pending), len(merged)))
+    if large:
+        v = verify_all.get(section) or {"rounds": 0, "keys": []}
+        v["rounds"] = int(v.get("rounds") or 0) + 1
+        if pending:
+            v["keys"] = sorted(set(pending))
+        verify_all[section] = v
+        print("  [复核] 板块 %s 第 %d 次大量缺失（%d/%d 条），待抽样确认"
+              % (section, v["rounds"], len(missed), len(merged)))
+    elif verify_all.pop(section, None) is not None:
+        print("  [复核] 板块 %s 本轮缺失量回落，清空复核状态" % section)
+    _verify_save(verify_all)
+
+    # 批量护栏：候选回收量过大时先保留并压回计数，等复核结论
+    if pending and large:
         for k in pending:
             sec_miss[k] = 1
             out.append(merged[k])
             held += 1
-        # 连续多轮大量缺失 → 累计轮次，达到 MISS_ROUNDS 后由主流程抽样复核
-        v = verify_all.get(section) or {"rounds": 0, "keys": []}
-        v["rounds"] = int(v.get("rounds") or 0) + 1
-        v["keys"] = sorted(set(pending))
-        verify_all[section] = v
-        print("  [复核] 板块 %s 第 %d 次大量缺失，待抽样确认" % (section, v["rounds"]))
     else:
         for k in pending:
             sec_seen.pop(k, None)
             sec_miss.pop(k, None)
             dropped += 1
-        if verify_all.pop(section, None) is not None:
-            print("  [复核] 板块 %s 本轮不再批量缺失，清空复核状态" % section)
-    _verify_save(verify_all)
 
     state[section] = {k: v for k, v in sec_seen.items() if k in merged}
     _seen_save(state)
@@ -345,7 +350,8 @@ def union_with_baseline(section, prev_items, new_items):
 def verify_needed():
     """达到 MISS_ROUNDS 次大量缺失、需要抽样复核的板块。"""
     st = _verify_load()
-    return [sec for sec, v in st.items() if int((v or {}).get("rounds") or 0) >= MISS_ROUNDS]
+    return [sec for sec, v in st.items()
+            if int((v or {}).get("rounds") or 0) >= MISS_ROUNDS and (v or {}).get("keys")]
 
 
 def verify_items(section):
