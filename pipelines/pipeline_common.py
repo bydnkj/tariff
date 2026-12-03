@@ -357,9 +357,10 @@ def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
         merged.append(x)
         kept += 1
     if miss_state is not None:
+        # 只保留仍有缺失计数的键：0 表示本轮已采到，下一轮缺失时从 1 重新累计
         alive = {_preserve_key(x) for x in merged}
         for k in list(miss_state):
-            if k not in alive:
+            if k not in alive or not miss_state.get(k):
                 miss_state.pop(k, None)
     return merged, kept, expired
 
