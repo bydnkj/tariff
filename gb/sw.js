@@ -129,6 +129,18 @@ self.addEventListener('fetch', function (event) {
     if (url.pathname.indexOf(SUB_PATHS[i]) === 0) return;
   }
 
+  /* 页面要求新鲜数据（自动纠偏刷新）时绕过缓存，直连网络 */
+  if (url.searchParams.has("_fresh")) {
+    event.respondWith(networkFirst(request, url));
+    return;
+  }
+
+  /* latest.json 很小，直接网络优先，保证「更新于」与抓取时间同步 */
+  if (/\/data\/latest\.json$/.test(url.pathname)) {
+    event.respondWith(networkFirst(request, url));
+    return;
+  }
+
   /* 版本检测文件必须拿最新，走网络优先 */
   if (/\/version\.json$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, url));
