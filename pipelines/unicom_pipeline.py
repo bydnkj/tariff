@@ -14,7 +14,7 @@ import json, time, os, sys, urllib.request, http.cookiejar, hashlib, argparse, m
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key,
-                             is_off_expired, MISS_ROUNDS)
+                             is_off_expired, MISS_ROUNDS, prev_lookup, modified_snapshots)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_API = "https://m.client.10010.com/servicequerybusiness/queryTariffNew/"
@@ -362,11 +362,13 @@ def diff_scope(prev, cur):
     # 注：原 shifted 分支（total_n>0 and raw_n/total_n>0.5 and not added and not removed...）
     # 是永不可达的死代码 —— raw_added=len(added)，故 not added/removed 成立时 raw_n 必为 0，
     # 0>0.5 恒假。ID 漂移检测实际从未生效，已移除；真正防漂移由 stable_business_key 兜底。
+    mb, ma = modified_snapshots(prev_lookup(prev.get("items") or []), modified)
     return {"added": len(added), "removed": len(removed), "modified": len(modified),
             "added_names": [x.get("title", "") for x in added][:20],
             "removed_names": [x.get("title", "") for x in removed][:20],
             "modified_names": [x.get("title", "") for x in modified][:20],
             "modified_details": r["modified_details"],
+            "modified_before": mb, "modified_after": ma,
             "added_details": {(x.get("title","") or x.get("name","")): field_snapshot(x) for x in added},
             "removed_details": {(x.get("title","") or x.get("name","")): field_snapshot(x) for x in removed},
             "added_list": [_brief(x) for x in added[:24]],
