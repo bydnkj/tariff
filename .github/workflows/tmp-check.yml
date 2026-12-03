@@ -1,0 +1,63 @@
+name: Tmp Check Offline Rule
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 断言两轮缺失判定
+        run: |
+          set -e
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "pipelines")
+          import pipeline_common as pc
+
+          def item(i):
+              return {"id": str(i), "title": "T%s" % i, "detail": {"onDate": "2020-01-01"}}
+
+          prev = [item(1), item(2), item(3)]
+          cur = [item(1)]
+
+          miss = {}
+          merged, kept, expired = pc.preserve_missing(prev, cur, miss_state=miss)
+          assert kept == 2 and expired == 0, (kept, expired)
+          assert len(merged) == 3, len(merged)
+          assert miss == {"id:2": 1, "id:3": 1}, miss
+          print("round1 ok:", len(merged), kept, expired, miss)
+
+          merged, kept, expired = pc.preserve_missing(prev, cur, miss_state=miss)
+          assert kept == 0 and expired == 2, (kept, expired)
+          assert len(merged) == 1, len(merged)
+          assert miss == {}, miss
+          print("round2 ok:", len(merged), kept, expired, miss)
+
+          # 到期条目立即回收
+          p2 = [{"id": "9", "title": "X", "detail": {"offDate": "2020-01-01"}}]
+          merged, kept, expired = pc.preserve_missing(p2, [], miss_state={})
+          assert expired == 1 and not merged, (merged, expired)
+          print("expired ok")
+
+          # 移动快照：连续两轮未检索到 → 回收
+          sys.path.insert(0, "pipelines/mobile")
+          import snapshot as sn
+          old = [{"id": "1", "name": "A", "fields": {}}, {"id": "2", "name": "B", "fields": {}}]
+          new = [{"id": "1", "name": "A", "fields": {}}]
+          out, held, dropped = sn.union_with_baseline("__probe__", old, new)
+          assert held == 1 and dropped == 0 and len(out) == 2, (held, dropped, len(out))
+          out, held, dropped = sn.union_with_baseline("__probe__", old, new)
+          assert dropped == 1 and len(out) == 1, (dropped, len(out))
+          print("snapshot ok:", held, dropped, len(out))
+          PY
+      - name: 语法检查
+        run: python3 -m py_compile pipelines/telecom_pipeline.py pipelines/gb_pipeline.py pipelines/unicom_pipeline.py pipelines/pipeline_common.py pipelines/mobile/snapshot.py
