@@ -279,6 +279,9 @@ _DATE_RE = re.compile(r"(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})")
 
 
 MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "2"))
+# 单轮批量回收护栏：超过该截面就判为采样残缺，本轮不回收
+MISS_BULK_RATIO = float(os.getenv("MISS_BULK_RATIO") or "0.2")
+MISS_BULK_MIN = int(os.getenv("MISS_BULK_MIN") or "50")
 
 
 def off_date_of(it):
@@ -347,6 +350,7 @@ def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
         for k in cur_map:
             miss_state[k] = 0
     merged, kept, expired = list(cur_map.values()), 0, 0
+    pending = []
     for k, x in prev_map.items():
         if is_off_expired(x, today):
             expired += 1
@@ -356,11 +360,24 @@ def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
         if miss_state is not None:
             miss_state[k] = int(miss_state.get(k) or 0) + 1
             if miss_state[k] >= MISS_ROUNDS:
-                expired += 1
-                miss_state.pop(k, None)
+                pending.append(k)
                 continue
         merged.append(x)
         kept += 1
+    # 批量护栏：一次回收太多只能是本轮采样残缺，保留条目并把计数压回 1
+    if pending and len(pending) > max(MISS_BULK_MIN, int((len(merged) + len(pending)) * MISS_BULK_RATIO)):
+        print("  [护栏] 本轮候选回收 %d / %d 条，判断为采样残缺，保留不回收"
+              % (len(pending), len(merged) + len(pending)))
+        for k in pending:
+            if miss_state is not None:
+                miss_state[k] = 1
+            merged.append(prev_map[k])
+            kept += 1
+    else:
+        for k in pending:
+            expired += 1
+            if miss_state is not None:
+                miss_state.pop(k, None)
     if miss_state is not None:
         # 只保留仍有缺失计数的键：0 表示本轮已采到，下一轮缺失时从 1 重新累计
         alive = {_preserve_key(x) for x in merged}
