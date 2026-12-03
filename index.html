@@ -64,7 +64,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203d";
+var BUILD_VER = "20261203e";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -2508,15 +2508,7 @@ function histKinds(c, recDate){
   (c.removed_names || []).forEach(function(n){ out.off.push(n); });
   return out;
 }
-function histRecDate(ts){
-  var s = String(ts || "");
-  if(!0){ return s.slice(0, 10); }
-  var t = Date.parse(s.replace(" ", "T") + "Z");
-  if(isNaN(t)){ return s.slice(0, 10); }
-  var d = new Date(t + 0 * 3600 * 1000);
-  var p = function(n){ return (n < 10 ? "0" : "") + n; };
-  return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate());
-}
+function histRecDate(ts){ return String(ts || "").slice(0, 10); }
 function histBars(cs, recDate){
   var cnt = { pre:0, "new":0, back:0, mod:0, off:0 };
   cs.forEach(function(x){
