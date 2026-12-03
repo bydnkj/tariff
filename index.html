@@ -62,7 +62,18 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203l";
+var BUILD_VER = "20261203m";
+var CACHE_PREFIX = "tariff-cache-";   /* 与本站 sw.js 的 PREFIX 一致 */
+/* 版本跳转前清掉本站旧缓存：避免多版本 HTML/数据在 Cache Storage 里越积越多 */
+function purgeOldCaches(){
+  try{
+    if(!window.caches || !caches.keys){ return Promise.resolve(); }
+    return caches.keys().then(function(ks){
+      return Promise.all(ks.filter(function(k){ return k.indexOf(CACHE_PREFIX) === 0; })
+        .map(function(k){ return caches.delete(k); }));
+    }).catch(function(){});
+  }catch(e){ return Promise.resolve(); }
+}
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -78,7 +89,9 @@ var BUILD_VER = "20261203l";
         if(!j || !j.ver) return;
         if(j.ver !== BUILD_VER){
           var cur = location.href.split("#")[0].split("?")[0];
-          location.replace(cur + "?_v=" + j.ver + "&_t=" + Date.now());
+          purgeOldCaches().then(function(){
+            location.replace(cur + "?_v=" + j.ver + "&_t=" + Date.now());
+          });
         }
       })
       .catch(function(){});          // 失败保留 done=false，由兜底重试
