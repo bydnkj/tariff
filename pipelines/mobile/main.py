@@ -12,6 +12,7 @@ _SSL_CNF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "openssl_leg
 if os.path.exists(_SSL_CNF):
     os.environ.setdefault("OPENSSL_CONF", _SSL_CNF)
 
+import random
 import time
 
 import fetcher
@@ -112,6 +113,33 @@ def run_once(send_mail=True):
         r = snapshot.check_section(section, new_data, suspect_cats)
         if r:
             reports.append(r)
+
+    # 连续多轮大量缺失：抽样补抓复核，避免把源站子集波动当成集体下架。
+    # 复核由 snapshot 的 _verify.json 驱动：连续 MISS_ROUNDS 次触发批量护栏后，
+    # 这里再单独补抓该板块一次，随机抽几条核对是否真的还在架。
+    for sec in snapshot.verify_needed():
+        pending = snapshot.verify_items(sec)
+        if not pending:
+            snapshot.verify_resolve(sec, True)
+            continue
+        n = min(int(os.getenv("VERIFY_SAMPLE") or "3"), len(pending))
+        sample = random.sample(pending, n)
+        print(f"[复核] 板块 {sec} 累计多次大量缺失，抽样 {n} 条补抓核对")
+        try:
+            attr, code = fetcher._section_map().get(sec, ("1", "731"))
+            fresh = fetcher.fetch_section(sec, code)
+        except Exception as e:
+            print(f"[复核] 板块 {sec} 补抓失败：{e}（保持观察，下轮再试）")
+            continue
+        fresh_keys = {snapshot._key_of(x) for x in (fresh.get("items") or [])}
+        hits = [x for x in sample if snapshot._key_of(x) in fresh_keys]
+        dropped = snapshot.verify_resolve(sec, bool(hits))
+        if hits:
+            print(f"[复核] 板块 {sec}：抽样 {n} 条中 {len(hits)} 条仍在架 → 判为误判，撤销批量下架")
+        else:
+            print(f"[复核] 板块 {sec}：抽样 {n} 条均未检出 → 确认下线，移出快照 {dropped} 条")
+        d0 = diag["sections"].setdefault(sec, {})
+        d0["verify"] = {"sample": [x.get("name") for x in sample], "hits": len(hits), "dropped": dropped}
 
     if skipped:
         # 用户要求：不再推送"抓取不全/故障"类提醒，避免与正常变更消息重复打扰（仅保留运行日志）
