@@ -198,6 +198,9 @@ def merge_failed_categories(prev_items, new_items, failed_keys):
 
 
 MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "2"))
+# 单轮批量回收护栏：超过该截面就判为采样残缺，本轮不回收
+MISS_BULK_RATIO = float(os.getenv("MISS_BULK_RATIO") or "0.2")
+MISS_BULK_MIN = int(os.getenv("MISS_BULK_MIN") or "50")
 _MISS_PATH = os.path.join(SNAPSHOT_DIR, "_miss.json")
 
 
@@ -267,6 +270,7 @@ def union_with_baseline(section, prev_items, new_items):
         fresh.add(k)
 
     out, held, dropped = [], 0, 0
+    pending = []
     for k, it in merged.items():
         off = _off_date(it)
         if off and off <= today:
@@ -277,15 +281,28 @@ def union_with_baseline(section, prev_items, new_items):
         if k in fresh:
             sec_miss[k] = 0
         else:
-            # 连续 MISS_ROUNDS 轮未检索到 → 判为下线停售
+            # 连续 MISS_ROUNDS 轮未检索到 → 候选下架；先攒起来判断是否批量
             sec_miss[k] = int(sec_miss.get(k) or 0) + 1
             if sec_miss[k] >= MISS_ROUNDS:
-                sec_seen.pop(k, None)
-                sec_miss.pop(k, None)
-                dropped += 1
+                pending.append(k)
                 continue
             held += 1
         out.append(it)
+
+    # 批量护栏：一次回收太多只能是源站本轮返回不完整，不是真的集体下架。
+    # 这时保留条目并把计数压回 1，等下一轮再判断。
+    if pending and len(pending) > max(MISS_BULK_MIN, int(len(merged) * MISS_BULK_RATIO)):
+        print("  [护栏] 板块 %s 本轮候选回收 %d / %d 条，判断为采样残缺，保留不回收"
+              % (section, len(pending), len(merged)))
+        for k in pending:
+            sec_miss[k] = 1
+            out.append(merged[k])
+            held += 1
+    else:
+        for k in pending:
+            sec_seen.pop(k, None)
+            sec_miss.pop(k, None)
+            dropped += 1
 
     state[section] = {k: v for k, v in sec_seen.items() if k in merged}
     _seen_save(state)
