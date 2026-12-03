@@ -197,7 +197,7 @@ def merge_failed_categories(prev_items, new_items, failed_keys):
     return kept + list(new_items or []), len(kept)
 
 
-MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "2"))
+MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "3"))
 # 单轮批量回收护栏：超过该截面就判为采样残缺，本轮不回收
 MISS_BULK_RATIO = float(os.getenv("MISS_BULK_RATIO") or "0.2")
 MISS_BULK_MIN = int(os.getenv("MISS_BULK_MIN") or "50")
@@ -244,7 +244,7 @@ def union_with_baseline(section, prev_items, new_items):
     """把本轮结果与基线做并集，仅按「业务下线日期」回收。
 
     - 本轮采到的条目：更新内容、刷新 last_seen，缺失计数归零
-    - 本轮没采到的条目：再等一轮（源站子集波动）；连续 MISS_ROUNDS 轮未检索到
+    - 本轮没采到的条目：先观察（源站子集波动）；连续 MISS_ROUNDS 轮未检索到
       则回收，判为下线停售
     - 「下线日期」已到期：立即丢弃（视为下架）；无下线日期或日期在未来则按缺失计数处理
 
