@@ -2,18 +2,16 @@
 <html lang="zh-CN" data-theme="light" data-op="telecom">
 <head>
 <script>
-/* 多线路跳线守卫：优先级 EdgeOne > Cloudflare Pages > GitHub Pages。
+/* 多线路跳线守卫：当前只启用 GitHub Pages 直连，其余线路为预留接口（enabled:false）。
    进入页面时探测“比当前线路优先级更高”的线路，健康则自动跳过去；都不可用则留在当前线路。
    部署新线路后，把下面对应项的 base 改成真实域名、enabled 改为 true 即可（base 需以 / 结尾）。
    四个页面（根/unicom/telecom/gb）内嵌同一份脚本，改域名请同步修改四处。 */
 (function(){
   "use strict";
   var LINES=[
-    {name:"tunnel",  base:"https://floral-oecd-transaction-investigated.trycloudflare.com/", enabled:true, prio:0},
-    {name:"selfcn",  base:"http://103.236.96.96:45080/",    enabled:true,  prio:1},
-    {name:"edgeone", base:"https://YOUR-EDGEONE-DOMAIN/",   enabled:false, prio:1},
-    {name:"cfpages", base:"https://YOUR-PROJECT.pages.dev/", enabled:false, prio:2},
-    {name:"github",  base:"https://rdtscx.github.io/tariff/",enabled:true,  prio:3}
+    {name:"edgeone", base:"https://YOUR-EDGEONE-DOMAIN/",   enabled:false, prio:0},
+    {name:"cfpages", base:"https://YOUR-PROJECT.pages.dev/", enabled:false, prio:1},
+    {name:"github",  base:"https://rdtscx.github.io/tariff/",enabled:true,  prio:2}
   ];
   var now=function(){return Date.now();};
   var i,b;
@@ -64,7 +62,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203j";
+var BUILD_VER = "20261203k";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
