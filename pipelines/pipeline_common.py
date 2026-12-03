@@ -113,6 +113,11 @@ def _slim_block(d: dict) -> dict:
             out[k] = {kk: _clip_detail(v[kk]) for kk in keys}
             if len(v) > HIST_DETAIL_LIMIT:
                 trunc[k] = len(v)
+        elif k in ("modified_before", "modified_after") and isinstance(v, dict):
+            keys = list(v.keys())[:HIST_DETAIL_LIMIT]
+            out[k] = {kk: _clip_detail(v[kk]) for kk in keys}
+            if len(v) > HIST_DETAIL_LIMIT:
+                trunc[k] = len(v)
         elif k.endswith("_list") and isinstance(v, list):
             kept = v[:HIST_LIST_LIMIT]
             out[k] = [_slim_brief(x) for x in kept]
@@ -393,6 +398,36 @@ def field_diff_items(old, new):
         if a != b:
             out.append({"field": k, "from": a, "to": b})
     return out
+
+
+def prev_lookup(prev_items):
+    """把上一轮条目做成查找表：id 与稳定业务身份双索引，供修改前后快照定位。"""
+    m = {}
+    for it in prev_items or []:
+        i = _item_id(it)
+        if i:
+            m["id:" + str(i)] = it
+        sk = stable_business_key(it)
+        if sk:
+            m.setdefault("sk:" + str(sk), it)
+    return m
+
+
+def modified_snapshots(pmap, mods, limit=60):
+    """修改前/后完整字段快照 {业务名: fields}，供字段修改弹窗展示完整内容。"""
+    before, after = {}, {}
+    for x in mods or []:
+        old = pmap.get("id:" + str(_item_id(x))) or pmap.get("sk:" + str(stable_business_key(x)))
+        if not old:
+            continue
+        key = x.get("title") or x.get("name") or _item_id(x)
+        if not key:
+            continue
+        before[key] = field_snapshot(old)
+        after[key] = field_snapshot(x)
+        if len(after) >= limit:
+            break
+    return before, after
 
 
 def modified_details_for(pmap, mods, limit=60):
