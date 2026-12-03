@@ -22,6 +22,10 @@ on:
       - "Telecom Fetch & Build"
       - "Unicom Fetch & Build"
     types: [completed]
+  # 兜底：workflow_run 在 GITHUB_TOKEN 派发的运行上会被抑制，
+  # 构建工作流结束时会显式 dispatch 本工作流；这里再加一层定时兜底。
+  schedule:
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
