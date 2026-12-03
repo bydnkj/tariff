@@ -289,7 +289,8 @@ def union_with_baseline(section, prev_items, new_items):
 
     state[section] = {k: v for k, v in sec_seen.items() if k in merged}
     _seen_save(state)
-    miss_all[section] = {k: v for k, v in sec_miss.items() if k in merged}
+    # 只落盘有缺失计数的键，避免每轮把几千个 0 写进仓库
+    miss_all[section] = {k: v for k, v in sec_miss.items() if k in merged and v}
     _miss_save(miss_all)
     return out, held, dropped
 
