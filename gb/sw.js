@@ -135,12 +135,6 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* latest.json 很小，直接网络优先，保证「更新于」与抓取时间同步 */
-  if (/\/data\/latest\.json$/.test(url.pathname)) {
-    event.respondWith(networkFirst(request, url));
-    return;
-  }
-
   /* 版本检测文件必须拿最新，走网络优先 */
   if (/\/version\.json$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, url));
