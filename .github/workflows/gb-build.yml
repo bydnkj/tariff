@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write      # 结束时要派发 fetch-status
 
 concurrency:
   group: gb-build
@@ -74,3 +75,19 @@ jobs:
           done
           echo "::error::连续 5 次 push 均失败"
           exit 1
+
+      - name: 触发抓取状态汇总
+        # workflow_run 会被 GitHub 抑制（心跳用 GITHUB_TOKEN 派发的运行不产生该事件），
+        # 因此显式再调一次 fetch-status，保证「抓取状态」随每轮抓取更新。
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/fetch-status.yml/dispatches" \
+            -d '{"ref":"main"}'
+          echo "已触发 Fetch Status"
