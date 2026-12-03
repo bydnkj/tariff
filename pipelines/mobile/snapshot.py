@@ -201,6 +201,8 @@ MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "3"))
 # 单轮批量回收护栏：超过该截面就判为采样残缺，本轮不回收
 MISS_BULK_RATIO = float(os.getenv("MISS_BULK_RATIO") or "0.2")
 MISS_BULK_MIN = int(os.getenv("MISS_BULK_MIN") or "50")
+VERIFY_SAMPLE = int(os.getenv("VERIFY_SAMPLE") or "3")
+_VERIFY_PATH = os.path.join(SNAPSHOT_DIR, "_verify.json")
 _MISS_PATH = os.path.join(SNAPSHOT_DIR, "_miss.json")
 
 
@@ -220,6 +222,24 @@ def _miss_save(state):
         os.replace(tmp, _MISS_PATH)
     except Exception as e:
         print(f"  [state] 缺失轮次写入失败: {e}")
+
+
+def _verify_load():
+    try:
+        with open(_VERIFY_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _verify_save(state):
+    try:
+        tmp = _VERIFY_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, _VERIFY_PATH)
+    except Exception as e:
+        print(f"  [state] 复核状态写入失败: {e}")
 
 
 def _seen_load():
@@ -291,6 +311,7 @@ def union_with_baseline(section, prev_items, new_items):
 
     # 批量护栏：一次回收太多只能是源站本轮返回不完整，不是真的集体下架。
     # 这时保留条目并把计数压回 1，等下一轮再判断。
+    verify_all = _verify_load()
     if pending and len(pending) > max(MISS_BULK_MIN, int(len(merged) * MISS_BULK_RATIO)):
         print("  [护栏] 板块 %s 本轮候选回收 %d / %d 条，判断为采样残缺，保留不回收"
               % (section, len(pending), len(merged)))
@@ -298,11 +319,20 @@ def union_with_baseline(section, prev_items, new_items):
             sec_miss[k] = 1
             out.append(merged[k])
             held += 1
+        # 连续多轮大量缺失 → 累计轮次，达到 MISS_ROUNDS 后由主流程抽样复核
+        v = verify_all.get(section) or {"rounds": 0, "keys": []}
+        v["rounds"] = int(v.get("rounds") or 0) + 1
+        v["keys"] = sorted(set(pending))
+        verify_all[section] = v
+        print("  [复核] 板块 %s 第 %d 次大量缺失，待抽样确认" % (section, v["rounds"]))
     else:
         for k in pending:
             sec_seen.pop(k, None)
             sec_miss.pop(k, None)
             dropped += 1
+        if verify_all.pop(section, None) is not None:
+            print("  [复核] 板块 %s 本轮不再批量缺失，清空复核状态" % section)
+    _verify_save(verify_all)
 
     state[section] = {k: v for k, v in sec_seen.items() if k in merged}
     _seen_save(state)
@@ -310,6 +340,55 @@ def union_with_baseline(section, prev_items, new_items):
     miss_all[section] = {k: v for k, v in sec_miss.items() if k in merged and v}
     _miss_save(miss_all)
     return out, held, dropped
+
+
+def verify_needed():
+    """达到 MISS_ROUNDS 次大量缺失、需要抽样复核的板块。"""
+    st = _verify_load()
+    return [sec for sec, v in st.items() if int((v or {}).get("rounds") or 0) >= MISS_ROUNDS]
+
+
+def verify_items(section):
+    """复核范围内的条目（来自快照）。"""
+    keys = set((_verify_load().get(section) or {}).get("keys") or [])
+    data = load_snapshot(section) or {}
+    return [x for x in (data.get("items") or []) if _key_of(x) in keys]
+
+
+def verify_resolve(section, still_present):
+    """复核结论：仍能检到 → 误判，保留并清空计数；确认缺失 → 移出快照。
+
+    移出快照后，build_site 的 diff 会把这些条目记为下线停售。
+    返回被移出的条数（误判时为 0）。
+    """
+    st = _verify_load()
+    v = st.pop(section, None) or {}
+    _verify_save(st)
+    keys = set(v.get("keys") or [])
+    miss = _miss_load()
+    sec_miss = miss.setdefault(section, {})
+    if still_present or not keys:
+        for k in keys:
+            sec_miss[k] = 1
+        miss[section] = {k: n for k, n in sec_miss.items() if n}
+        _miss_save(miss)
+        return 0
+    data = load_snapshot(section) or {}
+    items = list(data.get("items") or [])
+    kept = [x for x in items if _key_of(x) not in keys]
+    removed = len(items) - len(kept)
+    if removed:
+        data["items"] = kept
+        save_snapshot(section, data)
+    seen = _seen_load()
+    sec_seen = seen.setdefault(section, {})
+    for k in keys:
+        sec_miss.pop(k, None)
+        sec_seen.pop(k, None)
+    miss[section] = {k: n for k, n in sec_miss.items() if n}
+    _miss_save(miss)
+    _seen_save(seen)
+    return removed
 
 
 def check_section(section: str, new_data: dict, failed_categories=None):
