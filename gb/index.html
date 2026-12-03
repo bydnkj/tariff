@@ -64,7 +64,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203f";
+var BUILD_VER = "20261203g";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -1526,7 +1526,7 @@ function __normHist(raw){
       Object.keys(v).forEach(function(kk){ c[kk] = v[kk]; });
       cs.push(c);
     });
-    out.push({ ts:h.ts, changes:cs });
+    out.push({ ts: bjTime(h.ts), changes:cs });
   });
   /* 修复「最新记录跑到最下面」：原始数据按时间升序存储（老到新），
      而渲染直接按数组顺序输出，导致最新一条排在最后。这里统一降序。 */
@@ -2061,14 +2061,8 @@ function histKinds(c, recDate){
   (c.removed_names || []).forEach(function(n){ out.off.push(n); });
   return out;
 }
-function histRecDate(ts){
-  var s = String(ts || "");
-  var t = Date.parse(s.replace(" ", "T") + "Z");
-  if(isNaN(t)){ return s.slice(0, 10); }
-  var d = new Date(t + 8 * 3600 * 1000);
-  var p = function(n){ return (n < 10 ? "0" : "") + n; };
-  return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate());
-}
+/* 历史记录在 __normHist 里已统一转成北京时间，这里直接取日期部分 */
+function histRecDate(ts){ return String(ts || "").slice(0, 10); }
 function histBars(cs, recDate){
   var cnt = { pre:0, "new":0, back:0, mod:0, off:0 };
   cs.forEach(function(x){
@@ -2135,7 +2129,7 @@ function recHtml(o, first){
   return '<div class="ti' + (op ? " open" : "") + '" data-hi="' + hi + '">' +
     '<div class="ti-hd" data-tog="rec" data-hi="' + hi + '">' +
       '<span class="ti-ar"></span><span class="ti-ti">资费变更</span>' +
-      '<span class="ti-ts">' + esc(bjTime(h.ts)) + "</span>" +
+      '<span class="ti-ts">' + esc(h.ts) + "</span>" +
       (first ? '<span class="ti-new">最新</span>' : "") +
       '<span class="ti-sum">' + (cs.length ? histBars(cs, histRecDate(h.ts)) : '<span class="pill p-rst">无变化</span>') + "</span></div>" +
     '<div class="ti-bd"' + bd + "</div></div>";
@@ -2637,7 +2631,7 @@ function openHistDetail(hi, ci, type, bi){
   var tc = HIST_TMAP[type] || ["变更", "p-mod"];
   document.getElementById("hmHead").innerHTML =
     '<span class="pill ' + tc[1] + '">' + tc[0] + '</span>' +
-    '<span class="dfmeta">' + esc(c.name || "") + " · " + esc(bjTime(h.ts) || "") + "</span>";
+    '<span class="dfmeta">' + esc(c.name || "") + " · " + esc(h.ts || "") + "</span>";
 
   /* ② 取数据 */
   var rows = (type === "mod") ? ((c.modified_details || {})[name] || []) : [];
