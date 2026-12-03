@@ -278,7 +278,7 @@ def diff_items(prev_items, cur_items, detail_limit=60):
 _DATE_RE = re.compile(r"(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})")
 
 
-MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "2"))
+MISS_ROUNDS = max(1, int(os.getenv("MISS_ROUNDS") or "3"))
 # 单轮批量回收护栏：超过该截面就判为采样残缺，本轮不回收
 MISS_BULK_RATIO = float(os.getenv("MISS_BULK_RATIO") or "0.2")
 MISS_BULK_MIN = int(os.getenv("MISS_BULK_MIN") or "50")
@@ -331,7 +331,7 @@ def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
 
     下线判定：
       - 条目自带下线日期已到期（<= 今天）：直接回收；
-      - 连续 MISS_ROUNDS（默认 2）轮未检索到：回收，视为下线停售；
+      - 连续 MISS_ROUNDS（默认 3）轮未检索到：回收，视为下线停售；
       - 其余（首轮缺失、无日期、未来日期）：继续保留。
     miss_state 传入 dict（key -> 连续缺失轮数）时按轮次累计并重置；传 None
     时退化为旧行为（只按日期回收）。
