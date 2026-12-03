@@ -64,7 +64,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203e";
+var BUILD_VER = "20261203f";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -2042,9 +2042,9 @@ function histYmd(v){
   return m[1] + "-" + mm + "-" + dd;
 }
 function histKindDate(c, kind, name){
-  var d = kind === "back" ? (c.restored_dates || {})[name] : (c.added_dates || {})[name];
+  var d = (c.added_dates || {})[name] || (c.restored_dates || {})[name];
   if(d){ return histYmd(d); }
-  var det = kind === "back" ? (c.restored_details || {})[name] : ((c.added_details || {})[name] || null);
+  var det = ((c.added_details || {})[name]) || ((c.restored_details || {})[name]) || null;
   if(det){ return histYmd(det["上架日期"] || det["上线日期"] || det.onDate || ""); }
   return "";
 }
