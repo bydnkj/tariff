@@ -1,0 +1,62 @@
+name: Tmp Check Guard
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 校验批量护栏
+        run: |
+          set -e
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "pipelines")
+          import pipeline_common as pc
+
+          def item(i):
+              return {"id": str(i), "title": "T%s" % i, "detail": {"onDate": "2020-01-01"}}
+
+          # 少量缺失：正常回收
+          prev = [item(i) for i in range(1, 101)]
+          cur = [item(i) for i in range(1, 91)]   # 缺 10 条
+          miss = {}
+          pc.preserve_missing(prev, cur, miss_state=miss)          # 第一轮：记 1，保留
+          merged, kept, expired = pc.preserve_missing(prev, cur, miss_state=miss)
+          assert expired == 10 and kept == 0, (kept, expired)
+          print("small-drop ok", kept, expired)
+
+          # 大量缺失：护栏生效，不回收
+          miss2 = {}
+          pc.preserve_missing(prev, [], miss_state=miss2)          # 第一轮
+          merged, kept, expired = pc.preserve_missing(prev, [], miss_state=miss2)
+          assert expired == 0 and len(merged) == 100, (len(merged), expired)
+          assert all(v == 1 for v in miss2.values()), miss2
+          print("bulk-guard ok", len(merged), expired)
+
+          # 移动快照：同样有护栏
+          sys.path.insert(0, "pipelines/mobile")
+          import snapshot as sn
+          old = [{"id": str(i), "name": "N%s" % i, "fields": {}} for i in range(1, 101)]
+          sn.union_with_baseline("__probe2__", old, [])
+          out, held, dropped = sn.union_with_baseline("__probe2__", old, [])
+          assert dropped == 0 and len(out) == 100, (len(out), dropped)
+          print("snapshot-guard ok", len(out), dropped)
+
+          # 小批量仍能回收
+          sn.union_with_baseline("__probe3__", old, old[:95])
+          out, held, dropped = sn.union_with_baseline("__probe3__", old, old[:95])
+          assert dropped == 5, dropped
+          print("snapshot-small ok", dropped)
+          PY
+      - name: 语法检查
+        run: python3 -m py_compile pipelines/pipeline_common.py pipelines/mobile/snapshot.py
