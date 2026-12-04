@@ -1658,7 +1658,9 @@ var D = { updated:"", stats:{}, sections:[], prov_stats:{}, hunan_dist:{}, quang
             _provReady:false, _qReady:false, _annTried:false };
 var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
-var APP_VER = "ded785cfed";
+/* 纠偏刷新只在最初 60 秒内强制直取数据，之后回归缓存，避免整场会话都走网络 */
+if(SYNC_FRESH){ setTimeout(function(){ SYNC_FRESH = false; }, 60000); }
+var APP_VER = "92d9dce2ed";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
