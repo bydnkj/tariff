@@ -1,5 +1,5 @@
 name: Telecom Fetch & Build
-# 中国电信资费抓取（全国 + 31 省），产物提交到 telecom/data
+# 中国电信资费抓取（全国 + 31 省），产物提交到 dx/data
 #
 # 定时：主站（mobile-build.yml）每轮会派发一次；本站自带 2 小时 cron 兜底。
 # 原因：GitHub schedule 对本仓库延迟 0~9 小时不定，主站轮次会漂到 06:32 / 08:37
@@ -32,7 +32,7 @@ jobs:
       - name: 新鲜度闸门（数据未过期不重复抓取）
         id: gate
         run: |
-          U=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/telecom/data/latest.json" 2>/dev/null \
+          U=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/dx/data/latest.json" 2>/dev/null \
               | python3 -c "import json,sys;print(json.load(sys.stdin).get('updated',''))" 2>/dev/null || true)
           AGE=99999
           if [ -n "$U" ]; then AGE=$(( $(date -u +%s) - $(date -u -d "$U" +%s) )) || AGE=99999; fi
@@ -52,8 +52,8 @@ jobs:
           set -o pipefail
           cd "$GITHUB_WORKSPACE/pipelines"
           # prev 与 out 同目录：管线在抓取前已把上一版全部读入内存
-          python3 -u telecom_pipeline.py --prev-dir ../telecom/data --out-dir ../telecom/data 2>&1 | tail -120
-          python3 -c "import json;d=json.load(open('../telecom/data/latest.json',encoding='utf-8'));print('[电信] updated =',d.get('updated'),'| 板块 =',len(d.get('sections',[])))"
+          python3 -u telecom_pipeline.py --prev-dir ../dx/data --out-dir ../dx/data 2>&1 | tail -120
+          python3 -c "import json;d=json.load(open('../dx/data/latest.json',encoding='utf-8'));print('[电信] updated =',d.get('updated'),'| 板块 =',len(d.get('sections',[])))"
 
       - name: 提交
         if: success() && steps.gate.outputs.skip != '1'
@@ -61,16 +61,16 @@ jobs:
           set -e
           cd "$GITHUB_WORKSPACE"
           rm -rf /tmp/art && mkdir -p /tmp/art
-          cp -a telecom/data /tmp/art/data || { echo "::error::产物缺失"; exit 1; }
+          cp -a dx/data /tmp/art/data || { echo "::error::产物缺失"; exit 1; }
           git config user.name "tariff-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard FETCH_HEAD
-            rm -rf telecom/data
-            cp -a /tmp/art/data telecom/data || { echo "::error::data 复制失败"; exit 1; }
-            git add -A telecom/data
-            BAD="$(git diff --cached --name-only | grep -vE '^telecom/data/' || true)"
+            rm -rf dx/data
+            cp -a /tmp/art/data dx/data || { echo "::error::data 复制失败"; exit 1; }
+            git add -A dx/data
+            BAD="$(git diff --cached --name-only | grep -vE '^dx/data/' || true)"
             if [ -n "$BAD" ]; then echo "::error::检测到非数据文件被暂存，已中止"; echo "$BAD"; exit 1; fi
             if git diff --cached --quiet; then echo "无变化"; exit 0; fi
             git commit -q -m "telecom fetch $(date -u +%FT%TZ)"

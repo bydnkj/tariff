@@ -133,13 +133,13 @@ jobs:
 
             STALE=""
             for op in $OPS; do
-              dir=$(echo "$op" | sed 's/-build//')
-              age=$(data_age "$dir")
-              case "$dir" in
-                telecom) th=$TH_TELECOM ;;
-                gb)      th=$TH_GB ;;
-                unicom)  th=$TH_UNICOM ;;
+              opkey=$(echo "$op" | sed 's/-build//')
+              case "$opkey" in
+                telecom) th=$TH_TELECOM ; dir=dx ;;
+                gb)      th=$TH_GB ; dir=gd ;;
+                unicom)  th=$TH_UNICOM ; dir=lt ;;
               esac
+              age=$(data_age "$dir")
               active=$(count_active "$op")
               printf '[%s] 数据距今 %s 分钟（阈值 %s 分钟），运行数 %s' "$dir" "$((age/60))" "$((th/60))" "$active"
               if [ "$age" -ge "$th" ] && [ "$active" = "0" ]; then

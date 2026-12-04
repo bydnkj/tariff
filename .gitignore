@@ -19,8 +19,8 @@ probe/
 
 # 联通累积池（约 68MB）：跨轮状态改由 Actions 缓存保存，
 # 每轮入库会让仓库每天膨胀，这里排除
-unicom/data/_pool.json
-unicom/_pool.json.gz
+lt/data/_pool.json
+lt/_pool.json.gz
 # 构建中间产物（snapshots/_prev/_site 由 CI 每轮重建，不入库）
 /_prev/
 /snapshots/

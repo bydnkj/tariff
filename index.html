@@ -5,7 +5,7 @@
 /* 多线路跳线守卫：当前只启用 GitHub Pages 直连，其余线路为预留接口（enabled:false）。
    进入页面时探测“比当前线路优先级更高”的线路，健康则自动跳过去；都不可用则留在当前线路。
    部署新线路后，把下面对应项的 base 改成真实域名、enabled 改为 true 即可（base 需以 / 结尾）。
-   四个页面（根/unicom/telecom/gb）内嵌同一份脚本，改域名请同步修改四处。 */
+   四个页面（根/lt/dx/gb）内嵌同一份脚本，改域名请同步修改四处。 */
 (function(){
   "use strict";
   var LINES=[
@@ -1658,7 +1658,7 @@ var D = { updated:"", stats:{}, sections:[], prov_stats:{}, hunan_dist:{}, quang
             _provReady:false, _qReady:false, _annTried:false };
 var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
-var APP_VER = "03986999a9";
+var APP_VER = "ded785cfed";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -2026,9 +2026,9 @@ function __bootReal(){
 
 var OPS = [
   { key:"mobile", name:"中国移动", short:"移动", logo:"移", c1:"#0085d0", c2:"#4cc9f0", ready:true, src:"实时抓取 · 自动更新", href:"./index.html" },
-  { key:"unicom", name:"中国联通", short:"联通", logo:"联", c1:"#e2231a", c2:"#ff7a45", ready:true, src:"实时抓取 · 自动更新", href:"./unicom/" },
-  { key:"telecom", name:"中国电信", short:"电信", logo:"电", c1:"#0057b8", c2:"#00a0e9", ready:true, src:"实时抓取 · 自动更新", href:"./telecom/" },
-  { key:"broadnet", name:"中国广电", short:"广电", logo:"广", c1:"#c8102e", c2:"#ff4d6d", ready:true, src:"实时抓取 · 自动更新", href:"./gb/" }
+  { key:"unicom", name:"中国联通", short:"联通", logo:"联", c1:"#e2231a", c2:"#ff7a45", ready:true, src:"实时抓取 · 自动更新", href:"./lt/" },
+  { key:"telecom", name:"中国电信", short:"电信", logo:"电", c1:"#0057b8", c2:"#00a0e9", ready:true, src:"实时抓取 · 自动更新", href:"./dx/" },
+  { key:"broadnet", name:"中国广电", short:"广电", logo:"广", c1:"#c8102e", c2:"#ff4d6d", ready:true, src:"实时抓取 · 自动更新", href:"./gd/" }
 ];
 var OP_MAP = {};
 OPS.forEach(function(o){ OP_MAP[o.key] = o; });
@@ -4118,9 +4118,9 @@ var CU_KEY = "tariffCustomSel.v1";
 var CU_CHIP_LIMIT = 8;
 var CU_OPS = [
   { key:"mobile",  short:"移动", name:"中国移动", ca:"#0085d0", cb:"#4cc9f0", base:"./data/" },
-  { key:"unicom",  short:"联通", name:"中国联通", ca:"#e2231a", cb:"#ff7a45", base:"./unicom/data/" },
-  { key:"telecom", short:"电信", name:"中国电信", ca:"#0057b8", cb:"#00a0e9", base:"./telecom/data/" },
-  { key:"gb",      short:"广电", name:"中国广电", ca:"#c8102e", cb:"#ff4d6d", base:"./gb/data/" }
+  { key:"unicom",  short:"联通", name:"中国联通", ca:"#e2231a", cb:"#ff7a45", base:"./lt/data/" },
+  { key:"telecom", short:"电信", name:"中国电信", ca:"#0057b8", cb:"#00a0e9", base:"./dx/data/" },
+  { key:"gb",      short:"广电", name:"中国广电", ca:"#c8102e", cb:"#ff4d6d", base:"./gd/data/" }
 ];
 var CU_MAP = {};
 CU_OPS.forEach(function(o){ CU_MAP[o.key] = o; });

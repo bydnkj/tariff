@@ -4,7 +4,7 @@
 
 职责：抓取广电「全网 + 33 地区」资费（免费公示页 m.10099.com.cn/expensesNotice）
       → 与上一版数据 diff → 输出站点数据目录（{scope}.json + latest.json + history.json）
-      → 由 workflow 推公开仓 gb/ 子目录（schema 对齐联通站）。
+      → 由 workflow 推公开仓 gd/ 子目录（schema 对齐联通站）。
 设计：
 - 广电接口原生 HTTP 直连可用（无 WAF 强拦，acw_tc cookie 仅限流），请求按分类叶逐类抓取。
 - 价格字段 productPrice 单位为「分」，解析为「元」字符串（fee），0/空 视为免费。

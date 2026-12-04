@@ -58,9 +58,9 @@ jobs:
 
           SITES = [
               ("mobile", "中国移动", ""),
-              ("unicom", "中国联通", "unicom/"),
-              ("telecom", "中国电信", "telecom/"),
-              ("gb", "中国广电", "gb/"),
+              ("unicom", "中国联通", "lt/"),
+              ("telecom", "中国电信", "dx/"),
+              ("gb", "中国广电", "gd/"),
           ]
 
           def github(path, accept, method="GET", body=None):

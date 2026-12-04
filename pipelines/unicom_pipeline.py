@@ -5,7 +5,7 @@
       （{scope}.json + latest.json + _baseline.json + history.json），供 workflow 推公开仓。
 设计：
 - index 省份表动态从 indexData 获取，无需本地静态索引文件。
-- 上一版数据由 --prev-dir 指定（workflow 中为公开仓 unicom/data 的 checkout 副本）；缺省/缺失视为首次，仅建基线、不记变化。
+- 上一版数据由 --prev-dir 指定（workflow 中为公开仓 lt/data 的 checkout 副本）；缺省/缺失视为首次，仅建基线、不记变化。
 - 数据文件不进私有仓 git（避免仓库膨胀），仅公开仓保留当前版 + history.json 累积。
 用法:
   python3 unicom_pipeline.py --prev-dir PATH --out-dir PATH [--scopes hunan,quanguo]
@@ -806,7 +806,7 @@ def build_latest(scopes, datadir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--prev-dir", required=True, help="上一版站点 data 目录（公开仓 unicom/data checkout）")
+    ap.add_argument("--prev-dir", required=True, help="上一版站点 data 目录（公开仓 lt/data checkout）")
     ap.add_argument("--out-dir", required=True, help="本轮站点 data 输出目录")
     ap.add_argument("--scopes", default="", help="逗号分隔，默认全部32板块")
     ap.add_argument("--rebuild", action="store_true",

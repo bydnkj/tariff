@@ -10,7 +10,7 @@ var VERSION = 'v4';
 var PREFIX = 'tariff-cache-';
 var CACHE = PREFIX + VERSION;
 var ROOT = new URL('./', self.location).href;
-var SUB_PATHS = ['telecom/', 'unicom/', 'gb/'].map(function (dir) {
+var SUB_PATHS = ['dx/', 'lt/', 'gd/'].map(function (dir) {
   return new URL(dir, self.location).pathname;
 });
 var MAX_ENTRIES = 600; // 软上限：超出后按写入顺序淘汰最旧条目，防止缓存无限膨胀

@@ -14,9 +14,9 @@
 ## 在线访问
 
 - 中国移动：<https://rdtscx.github.io/tariff/>
-- 中国联通：<https://rdtscx.github.io/tariff/unicom/>
-- 中国电信：<https://rdtscx.github.io/tariff/telecom/>
-- 中国广电：<https://rdtscx.github.io/tariff/gb/>
+- 中国联通：<https://rdtscx.github.io/tariff/lt/>
+- 中国电信：<https://rdtscx.github.io/tariff/dx/>
+- 中国广电：<https://rdtscx.github.io/tariff/gd/>
 
 ## 数据说明
 
@@ -114,7 +114,7 @@ fork 本项目后，填入**你自己的**凭据，资费变化就能推送到**
 
 自动化任务只允许提交**数据产物**（`data/`、`pipelines/mobile/snapshots/`、`tariff-fetch-source.zip`），
 界面文件（`index.html`、`nav.html`、`push-center.html`、`manifest.json`、`version.json`、
-`unicom/`、`telecom/`、`gb/` 等）
+`lt/`、`dx/`、`gd/` 等）
 只由人工改动：
 
 - 各工作流的提交步骤一律使用带路径限定的 `git add`，不用 `git add -A`；

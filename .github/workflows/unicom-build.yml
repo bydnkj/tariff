@@ -1,5 +1,5 @@
 name: Unicom Fetch & Build
-# 中国联通资费抓取（全国 + 31 省），产物提交到 unicom/data
+# 中国联通资费抓取（全国 + 31 省），产物提交到 lt/data
 #
 # 定时：主站（mobile-build.yml）每轮会派发一次；本站自带 2 小时 cron 兜底。
 # 以前只靠主站派发，主站轮次被平台延迟漂移到非整点后，本站数据「还不够旧」就被
@@ -32,7 +32,7 @@ jobs:
       - name: 新鲜度闸门（数据未过期不重复抓取）
         id: gate
         run: |
-          U=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/unicom/data/latest.json" 2>/dev/null \
+          U=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/lt/data/latest.json" 2>/dev/null \
               | python3 -c "import json,sys;print(json.load(sys.stdin).get('updated',''))" 2>/dev/null || true)
           AGE=99999
           if [ -n "$U" ]; then AGE=$(( $(date -u +%s) - $(date -u -d "$U" +%s) )) || AGE=99999; fi
@@ -49,7 +49,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@v4
         with:
-          path: unicom/_pool.json.gz
+          path: lt/_pool.json.gz
           key: unicom-poolgz-${{ github.run_id }}
           restore-keys: |
             unicom-poolgz-
@@ -58,10 +58,10 @@ jobs:
         if: steps.gate.outputs.skip != '1'
         continue-on-error: true
         run: |
-          if [ -f unicom/_pool.json.gz ]; then
-            mkdir -p unicom/data
-            gunzip -cf unicom/_pool.json.gz > unicom/data/_pool.json
-            echo "已还原累积池 $(du -h unicom/data/_pool.json | cut -f1)"
+          if [ -f lt/_pool.json.gz ]; then
+            mkdir -p lt/data
+            gunzip -cf lt/_pool.json.gz > lt/data/_pool.json
+            echo "已还原累积池 $(du -h lt/data/_pool.json | cut -f1)"
           else
             echo "无缓存池，本轮从仓库现有池 / 空池开始"
           fi
@@ -73,15 +73,15 @@ jobs:
           set -o pipefail
           cd "$GITHUB_WORKSPACE/pipelines"
           # 累积池 _pool.json 在 prev-dir 里，必须与 out-dir 同目录
-          python3 -u unicom_pipeline.py --prev-dir ../unicom/data --out-dir ../unicom/data 2>&1 | tail -150
-          python3 -c "import json;d=json.load(open('../unicom/data/latest.json',encoding='utf-8'));print('[联通] updated =',d.get('updated'),'| 板块 =',len(d.get('sections',[])))"
+          python3 -u unicom_pipeline.py --prev-dir ../lt/data --out-dir ../lt/data 2>&1 | tail -150
+          python3 -c "import json;d=json.load(open('../lt/data/latest.json',encoding='utf-8'));print('[联通] updated =',d.get('updated'),'| 板块 =',len(d.get('sections',[])))"
 
       - name: 体量闸门（防池残缺导致数据缩水）
         if: steps.gate.outputs.skip != '1'
         run: |
           set -e
-          OLDQ=$(git show HEAD:unicom/data/latest.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('quanguo_total',0))" || echo 0)
-          NEWQ=$(python3 -c "import json;print(json.load(open('unicom/data/latest.json',encoding='utf-8')).get('quanguo_total',0))")
+          OLDQ=$(git show HEAD:lt/data/latest.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('quanguo_total',0))" || echo 0)
+          NEWQ=$(python3 -c "import json;print(json.load(open('lt/data/latest.json',encoding='utf-8')).get('quanguo_total',0))")
           echo "上轮全网 $OLDQ 条 → 本轮 $NEWQ 条"
           if [ "$OLDQ" -gt 0 ] && [ "$NEWQ" -lt $(( OLDQ * 6 / 10 )) ]; then
             echo "::error::本轮全网条数较上轮缩水超过 40%，疑似累积池残缺，放弃提交并保留线上数据"
@@ -94,16 +94,16 @@ jobs:
         if: success() && steps.gate.outputs.skip != '1'
         continue-on-error: true
         run: |
-          if [ -f unicom/data/_pool.json ]; then
-            gzip -9cf unicom/data/_pool.json > unicom/_pool.json.gz
-            echo "池已压缩 $(du -h unicom/_pool.json.gz | cut -f1)"
+          if [ -f lt/data/_pool.json ]; then
+            gzip -9cf lt/data/_pool.json > lt/_pool.json.gz
+            echo "池已压缩 $(du -h lt/_pool.json.gz | cut -f1)"
           fi
       - name: 写入缓存
         if: success() && steps.gate.outputs.skip != '1'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
-          path: unicom/_pool.json.gz
+          path: lt/_pool.json.gz
           key: unicom-poolgz-${{ github.run_id }}
 
       - name: 提交
@@ -112,7 +112,7 @@ jobs:
           set -e
           cd "$GITHUB_WORKSPACE"
           rm -rf /tmp/art && mkdir -p /tmp/art
-          cp -a unicom/data /tmp/art/data || { echo "::error::产物缺失"; exit 1; }
+          cp -a lt/data /tmp/art/data || { echo "::error::产物缺失"; exit 1; }
           # 池文件已由缓存接管，不再入库
           rm -f /tmp/art/data/_pool.json
           git config user.name "tariff-bot"
@@ -120,10 +120,10 @@ jobs:
           for i in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard FETCH_HEAD
-            rm -rf unicom/data
-            cp -a /tmp/art/data unicom/data || { echo "::error::data 复制失败"; exit 1; }
-            git add -A unicom/data
-            BAD="$(git diff --cached --name-only | grep -vE '^unicom/data/' || true)"
+            rm -rf lt/data
+            cp -a /tmp/art/data lt/data || { echo "::error::data 复制失败"; exit 1; }
+            git add -A lt/data
+            BAD="$(git diff --cached --name-only | grep -vE '^lt/data/' || true)"
             if [ -n "$BAD" ]; then echo "::error::检测到非数据文件被暂存，已中止"; echo "$BAD"; exit 1; fi
             if git diff --cached --quiet; then echo "无变化"; exit 0; fi
             git commit -q -m "unicom fetch $(date -u +%FT%TZ)"

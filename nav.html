@@ -64,13 +64,13 @@ a.op .badge{
     <a class="op c-yd" href="./" data-k="yd">
       <span class="ic">📘</span><span>中国移动</span><span class="n">实时抓取 · 自动更新</span>
     </a>
-    <a class="op c-lt" href="./unicom/" data-k="lt">
+    <a class="op c-lt" href="./lt/" data-k="lt">
       <span class="ic">📕</span><span>中国联通</span><span class="n">实时抓取 · 自动更新</span>
     </a>
-    <a class="op c-dx" href="./telecom/" data-k="dx">
+    <a class="op c-dx" href="./dx/" data-k="dx">
       <span class="ic">📗</span><span>中国电信</span><span class="n">实时抓取 · 自动更新</span>
     </a>
-    <a class="op c-gd" href="./gb/" data-k="gd">
+    <a class="op c-gd" href="./gd/" data-k="gd">
       <span class="ic">📙</span><span>中国广电</span><span class="n">实时抓取 · 自动更新</span>
     </a>
   </div>
@@ -93,7 +93,7 @@ a.op .badge{
 
 <script>
 (function(){
-  var MAP = {yd:["./","中国移动"], lt:["./unicom/","中国联通"], dx:["./telecom/","中国电信"], gd:["./gb/","中国广电"]};
+  var MAP = {yd:["./","中国移动"], lt:["./lt/","中国联通"], dx:["./dx/","中国电信"], gd:["./gd/","中国广电"]};
   var last = null;
   try { last = localStorage.getItem("tf_last"); } catch(e){}
   if (last && MAP[last]) {

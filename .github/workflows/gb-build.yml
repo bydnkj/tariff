@@ -1,5 +1,5 @@
 name: GB Fetch & Build
-# 中国广电资费抓取（全国 + 31 省 + 深圳），产物提交到 gb/data
+# 中国广电资费抓取（全国 + 31 省 + 深圳），产物提交到 gd/data
 #
 # 定时：主站（mobile-build.yml）每轮会派发一次；本站自带 2 小时 cron 兜底。
 # 原因同电信：主站轮次被平台延迟漂移后会落在子站「还不够旧」的时刻被闸门跳过，
@@ -31,7 +31,7 @@ jobs:
       - name: 新鲜度闸门（数据未过期不重复抓取）
         id: gate
         run: |
-          U=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/gb/data/latest.json" 2>/dev/null \
+          U=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/gd/data/latest.json" 2>/dev/null \
               | python3 -c "import json,sys;print(json.load(sys.stdin).get('updated',''))" 2>/dev/null || true)
           AGE=99999
           if [ -n "$U" ]; then AGE=$(( $(date -u +%s) - $(date -u -d "$U" +%s) )) || AGE=99999; fi
@@ -47,8 +47,8 @@ jobs:
           set -e
           set -o pipefail
           cd "$GITHUB_WORKSPACE/pipelines"
-          python3 -u gb_pipeline.py --prev-dir ../gb/data --out-dir ../gb/data 2>&1 | tail -120
-          python3 -c "import json;d=json.load(open('../gb/data/latest.json',encoding='utf-8'));print('[广电] updated =',d.get('updated'),'| 板块 =',len(d.get('sections',[])))"
+          python3 -u gb_pipeline.py --prev-dir ../gd/data --out-dir ../gd/data 2>&1 | tail -120
+          python3 -c "import json;d=json.load(open('../gd/data/latest.json',encoding='utf-8'));print('[广电] updated =',d.get('updated'),'| 板块 =',len(d.get('sections',[])))"
 
       - name: 提交
         if: success() && steps.gate.outputs.skip != '1'
@@ -56,16 +56,16 @@ jobs:
           set -e
           cd "$GITHUB_WORKSPACE"
           rm -rf /tmp/art && mkdir -p /tmp/art
-          cp -a gb/data /tmp/art/data || { echo "::error::产物缺失"; exit 1; }
+          cp -a gd/data /tmp/art/data || { echo "::error::产物缺失"; exit 1; }
           git config user.name "tariff-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard FETCH_HEAD
-            rm -rf gb/data
-            cp -a /tmp/art/data gb/data || { echo "::error::data 复制失败"; exit 1; }
-            git add -A gb/data
-            BAD="$(git diff --cached --name-only | grep -vE '^gb/data/' || true)"
+            rm -rf gd/data
+            cp -a /tmp/art/data gd/data || { echo "::error::data 复制失败"; exit 1; }
+            git add -A gd/data
+            BAD="$(git diff --cached --name-only | grep -vE '^gd/data/' || true)"
             if [ -n "$BAD" ]; then echo "::error::检测到非数据文件被暂存，已中止"; echo "$BAD"; exit 1; fi
             if git diff --cached --quiet; then echo "无变化"; exit 0; fi
             git commit -q -m "gb fetch $(date -u +%FT%TZ)"
