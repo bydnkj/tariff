@@ -543,12 +543,42 @@ def _miss_need(hit_n, pool_n):
     return max(MISS_CONFIRM_MIN, min(MISS_CONFIRM_MAX, int(k) + 1))
 
 
-def load_pool(datadir):
+def _seed_pool_from_data(datadir, scopes):
+    """用现有板块展示数据重建累积池基线。
+
+    Actions 缓存可能被淘汰（7 天窗口/容量上限），池一旦丢失，整轮抓到的是
+    残缺集合，会触发「缩水 40%」保护而永久停更。展示用的 {板块}.json 就是上
+    一轮池的产物，用它反推基线即可无缝续上。
+    """
+    pool = {}
+    for sc in (scopes or []):
+        p = os.path.join(datadir, sc + ".json")
+        if not os.path.exists(p):
+            continue
+        try:
+            d = load(p)
+        except Exception:
+            continue
+        recs = {}
+        for it in (d.get("items") or []):
+            k = digest_stable(it)
+            if k and k not in recs:
+                recs[k] = {"item": it, "miss": 0}
+        if recs:
+            pool[sc] = recs
+    return pool
+
+
+def load_pool(datadir, scopes=None):
     """读取累积池。返回 (pool, meta)，meta 存每个板块的平滑阈值等状态。"""
     fp = os.path.join(datadir, POOL_FILE)
     # 首次运行时池文件不存在，直接 open 会抛 FileNotFoundError 并把整轮干掉
     if not os.path.exists(fp):
-        return {}, {}
+        seeded = _seed_pool_from_data(datadir, scopes)
+        if seeded:
+            print("  [池] _pool.json 缺失，已用现有板块数据重建基线：%d 个板块 / %d 条"
+                  % (len(seeded), sum(len(v) for v in seeded.values())))
+        return seeded, {}
     try:
         d = load(fp)
     except Exception:
@@ -843,7 +873,7 @@ def main():
         qu_fp.add(digest_stable(it))
 
     # 累积池：见过的业务按稳定指纹留存，只有「从未见过/连续多轮消失」才算变化
-    pool, meta = load_pool(out_dir)
+    pool, meta = load_pool(out_dir, list(jobs.keys()))
 
     partial_scopes = set()
     cur_data = {}

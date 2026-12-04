@@ -58,12 +58,16 @@ jobs:
         if: steps.gate.outputs.skip != '1'
         continue-on-error: true
         run: |
-          if [ -f lt/_pool.json.gz ]; then
+          SRC=""
+          if [ -f lt/_pool.json.gz ]; then SRC="lt/_pool.json.gz"; fi
+          # 兼容改名前的缓存（旧路径 unicom/_pool.json.gz）
+          if [ -z "$SRC" ] && [ -f unicom/_pool.json.gz ]; then SRC="unicom/_pool.json.gz"; fi
+          if [ -n "$SRC" ]; then
             mkdir -p lt/data
-            gunzip -cf lt/_pool.json.gz > lt/data/_pool.json
-            echo "已还原累积池 $(du -h lt/data/_pool.json | cut -f1)"
+            gunzip -cf "$SRC" > lt/data/_pool.json
+            echo "已还原累积池（$SRC）$(du -h lt/data/_pool.json | cut -f1)"
           else
-            echo "无缓存池，本轮从仓库现有池 / 空池开始"
+            echo "无缓存池，管线会用仓库现有板块数据重建基线"
           fi
 
       - name: 抓取联通资费（全国 + 31 省）
