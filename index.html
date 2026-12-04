@@ -1899,7 +1899,7 @@ function syncCheck(){
 }
 
 function bootShell(){
-  if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/([?&])_t=\\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?")); }catch(e){} }
+  if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?")); }catch(e){} }
   document.getElementById("updTxt").textContent = "更新于 " + (bjTime(D.updated) || "—");
   updNavChg();
   (function(){
@@ -5644,7 +5644,7 @@ function __startBoot(){
 
   function cleanUrl(){
     try{
-      var u = location.href.replace(/([?&])_fresh=1&?/, "$1").replace(/([?&])_t=\\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
+      var u = location.href.replace(/([?&])_fresh=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
       if(u !== location.href){ history.replaceState(null, "", u); }
     }catch(e){}
   }
