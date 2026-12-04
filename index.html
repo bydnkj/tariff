@@ -1658,6 +1658,7 @@ var D = { updated:"", stats:{}, sections:[], prov_stats:{}, hunan_dist:{}, quang
             _provReady:false, _qReady:false, _annTried:false };
 var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
+var APP_VER = "3068c202bb";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -1903,6 +1904,26 @@ function syncCheck(){
     .catch(function(){});
 }
 
+
+/* HTML 指纹变化才刷新：version.json 里的 html 与页面内嵌 APP_VER 不一致时，
+   带 _fresh 重载一次（不动链接里的数据版本号）；5 分钟内不重复尝试。 */
+var APP_VER_KEY = "appVerCheck.v1";
+function checkHtmlVer(){
+  fetch("version.json?_fresh=1&_t=" + Date.now(), {cache:"no-store"})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){
+      if(!j || !j.html || j.html === APP_VER){ return; }
+      try{
+        var last = JSON.parse(sessionStorage.getItem(APP_VER_KEY) || "null");
+        if(last && last.h === j.html && Date.now() - last.t < 300000){ return; }
+        sessionStorage.setItem(APP_VER_KEY, JSON.stringify({ h: j.html, t: Date.now() }));
+      }catch(e){}
+      var u = location.href.split("#")[0].split("?")[0];
+      location.replace(u + "?_fresh=1&_t=" + Date.now());
+    })
+    .catch(function(){});
+}
+
 function bootShell(){
   if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?")); }catch(e){} }
   document.getElementById("updTxt").textContent = "更新于 " + (bjTime(D.updated) || "—");
@@ -1989,6 +2010,10 @@ function __bootReal(){
     /* 框架先渲染：概览/排行/省份栏立即可见，列表区显示加载态，不再等 6MB 省份快照 */
     try{ bootShell(); }catch(e){ if(window.console){ console.error(e); } }
   try{ syncCheck(); }catch(e){}
+  setTimeout(checkHtmlVer, 3000);
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible"){ checkHtmlVer(); } });
+  setInterval(checkHtmlVer, 600000);
+
 
     /* 首屏不再拉省份快照(约6MB)与全国索引(约8MB)：切到「省份资费/全国资费」标签页时再按需加载 */
     __idle(loadAnnounce, 1500);
