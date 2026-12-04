@@ -1672,7 +1672,7 @@ var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
 /* 纠偏刷新只在最初 60 秒内强制直取数据，之后回归缓存，避免整场会话都走网络 */
 if(SYNC_FRESH){ setTimeout(function(){ SYNC_FRESH = false; }, 60000); }
-var APP_VER = "838560e7f0";
+var APP_VER = "9a800127ef";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -4118,50 +4118,125 @@ function stDayOf(ts, tz){
   var p = function(n){ return (n < 10 ? "0" : "") + n; };
   return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate());
 }
+var STD = { key:null, hist:null, open:{} };
+
 function closeStatusDetail(){ document.getElementById("stDtlMask").classList.remove("on"); }
+
+function stdWhen(ts, tz){ return tz ? bjTime(ts) : String(ts || ""); }
+
+function stdChips(ri, ci, type, names){
+  var cls = KIND_CHIP[type] || "c-mod";
+  var ic = KIND_ICON[type] || "✎";
+  var limit = 12;
+  var html = names.slice(0, limit).map(function(n){
+    return '<button class="chip ' + cls + '" data-std="1" data-ri="' + ri + '" data-ci="' + ci +
+      '" data-t="' + type + '" data-n="' + esc(n) + '">' +
+      '<span class="cic">' + ic + '</span><span class="cn">' + esc(n) + '</span></button>';
+  }).join("");
+  if(names.length > limit){ html += '<span class="cd">…共 ' + names.length + ' 个</span>'; }
+  return html;
+}
+
+function stdProv(ri, ci, c, recDate){
+  var kinds = histKinds(c, recDate);
+  var pills = "";
+  KIND_ORDER.forEach(function(t){
+    if(kinds[t].length){ pills += '<span class="pill ' + KIND_PILL[t] + '">' + KIND_LABEL[t] + " " + kinds[t].length + "</span>"; }
+  });
+  if(!pills){ pills = '<span class="pill p-rst">无变化</span>'; }
+  var body = KIND_ORDER.map(function(t){
+    if(!kinds[t].length){ return ""; }
+    return '<div class="ti-sec"><div class="chips">' + stdChips(ri, ci, t, kinds[t]) + '</div></div>';
+  }).join("");
+  var pk = ri + "_" + ci;
+  var open = !!STD.open[pk];
+  return '<div class="tg' + (open ? " open" : "") + '">' +
+    '<div class="tg-hd" data-stdprov="' + pk + '"><span class="ti-ar"></span>' +
+    '<span class="ti-p">' + esc(c.name) + '</span><div class="ti-r">' + pills + '</div></div>' +
+    '<div class="tg-bd"' + (open ? '>' + body : ' style="display:none">' + body) + '</div></div>';
+}
+
+function stdRender(){
+  var box = document.getElementById("stDtlList");
+  var list = STD.hist || [];
+  var tz = ST_SITES[STD.key] ? ST_SITES[STD.key].tz : 0;
+  if(!list.length){ box.innerHTML = '<div class="ldts">今日暂无变动记录</div>'; return; }
+  var html = "";
+  list.forEach(function(r, ri){
+    var cs = [];
+    (r.changes || []).forEach(function(c, ci){ if(histN(c)){ cs.push({ c:c, ci:ci }); } });
+    if(!cs.length){ return; }
+    var rd = stDayOf(r.ts, tz);
+    var bars = histBars(cs, rd);
+    var blocks = cs.map(function(x){ return stdProv(ri, x.ci, x.c, rd); }).join("");
+    html += '<div class="ti open"><div class="ti-hd"><span class="ti-ti">资费变更</span>' +
+      '<span class="ti-ts">' + esc(stdWhen(r.ts, tz)) + '</span>' +
+      '<span class="ti-sum">' + bars + '</span></div>' +
+      '<div class="ti-bd" style="padding-top:8px">' + blocks + '</div></div>';
+  });
+  box.innerHTML = html || '<div class="ldts">今日暂无变动记录</div>';
+}
+
+function stdOpen(ri, ci, type, name){
+  var r = STD.hist[ri];
+  if(!r){ return; }
+  var c = (r.changes || [])[ci];
+  if(!c){ return; }
+  var tz = ST_SITES[STD.key] ? ST_SITES[STD.key].tz : 0;
+  var when = stdWhen(r.ts, tz);
+  var paint = function(){
+    document.getElementById("hmTitle").textContent = name;
+    var tc = HIST_TMAP[type] || ["变更", "p-mod"];
+    document.getElementById("hmHead").innerHTML =
+      '<span class="pill ' + tc[1] + '">' + tc[0] + '</span>' +
+      '<span class="dfmeta">' + esc(c.name || "") + " · " + esc(when) + "</span>";
+    var box = document.getElementById("hmDiff");
+    if(type === "mod"){
+      var rows = (c.modified_details || {})[name] || [];
+      var bf = (c.modified_before || {})[name] || null;
+      var af = (c.modified_after || {})[name] || null;
+      box.innerHTML = '<div class="dfnote">' + esc(HIST_NOTE.mod) + '</div>' + histDiffRows(rows, bf, af) +
+        '<div class="dfsub">完整内容（修改后）</div>' + histSnapRows(af || {});
+    }else{
+      var det = type === "off" ? (c.removed_details || {})
+        : ((c.added_details || {})[name] ? c.added_details : (c.restored_details || {}));
+      var snap = det[name] || null;
+      box.innerHTML = '<div class="dfnote">' + esc(HIST_NOTE[type] || "") + '</div>' +
+        (snap ? histSnapRows(snap) : histEmptyBox("本轮未留存该业务的字段快照"));
+    }
+    var cw = document.getElementById("hmCurWrap");
+    if(cw){ cw.style.display = "none"; }
+    document.getElementById("hmMask").classList.add("on");
+  };
+  if(STD.key === "mobile" && !c.modified_details && !c.added_details && !c.removed_details){
+    document.getElementById("hmTitle").textContent = "加载详情…";
+    document.getElementById("hmDiff").innerHTML = histEmptyBox("正在加载该轮变更详情…");
+    document.getElementById("hmMask").classList.add("on");
+    cuDetBlock("mobile", r.ts, c.prov, function(blk){
+      if(blk){ Object.keys(blk).forEach(function(k){ c[k] = blk[k]; }); }
+      paint();
+    });
+    return;
+  }
+  paint();
+}
+
 function openStatusDetail(key){
   var cfg = ST_SITES[key];
   if(!cfg){ return; }
+  STD.key = key; STD.hist = null; STD.open = {};
   document.getElementById("stDtlTitle").textContent = cfg.name + " · 当日变动";
   document.getElementById("stDtlMask").classList.add("on");
   var box = document.getElementById("stDtlList");
   box.innerHTML = '<div class="ldts">加载中…</div>';
   __j(cfg.path).then(function(raw){
-    var today = stToday(), recs = [];
-    (raw || []).forEach(function(h){
-      if(!h || !h.ts || stDayOf(h.ts, cfg.tz) !== today){ return; }
-      var cs = [];
-      Object.keys(h).forEach(function(k){
-        if(k === "ts"){ return; }
-        var v = h[k];
-        if(!v || typeof v !== "object"){ return; }
-        var n = (v.added || 0) + (v.removed || 0) + (v.modified || 0) + (v.restored || 0);
-        if(!n){ return; }
-        cs.push({ prov:(NAME_MAP[k] || k), added:v.added || 0, removed:v.removed || 0,
-                  modified:v.modified || 0, restored:v.restored || 0,
-                  names:(v.added_names || []).concat(v.removed_names || [], v.modified_names || [], v.restored_names || []) });
-      });
-      if(cs.length){ recs.push({ ts:h.ts, cs:cs }); }
-    });
-    recs.sort(function(a, b){ return String(a.ts) < String(b.ts) ? 1 : (String(a.ts) > String(b.ts) ? -1 : 0); });
-    if(!recs.length){ box.innerHTML = '<div class="ldts">今日暂无变动记录</div>'; return; }
-    box.innerHTML = recs.map(function(r){
-      var when = cfg.tz ? bjTime(r.ts) : r.ts;
-      var rows = r.cs.map(function(c){
-        var bits = [];
-        if(c.added){ bits.push("新增 " + c.added); }
-        if(c.removed){ bits.push("下架 " + c.removed); }
-        if(c.modified){ bits.push("修改 " + c.modified); }
-        if(c.restored){ bits.push("补录 " + c.restored); }
-        var nm = c.names.slice(0, 2).map(function(x){ return esc(x); }).join(" ｜ ");
-        return '<div class="st-c"><b>' + esc(c.prov) + '</b> · ' + bits.join(" · ")
-          + (nm ? '<div class="st-ok">' + nm + '</div>' : "") + '</div>';
-      }).join("");
-      return '<div class="strow"><div class="st-hd"><span class="st-n">资费变更</span>'
-        + '<span class="st-t">' + esc(when) + '</span></div>' + rows + '</div>';
-    }).join("");
+    var hist = __normHist(raw || []);
+    var today = stToday();
+    STD.hist = hist.filter(function(r){ return stDayOf(r.ts, cfg.tz) === today; });
+    stdRender();
   }).catch(function(){ box.innerHTML = '<div class="ldts">加载失败，请稍后重试</div>'; });
 }
+
 function prefetchStatus(force){
   if(ST.p){ return; }
   if(ST.last && !force){ return; }
@@ -5289,6 +5364,19 @@ document.addEventListener("click", function(e){
   if(el.id === "stDtlX"){ closeStatusDetail(); return; }
   var stRow = el.closest ? el.closest("[data-st-key]") : null;
   if(stRow){ openStatusDetail(stRow.getAttribute("data-st-key")); return; }
+  var stdChip = el.closest ? el.closest("[data-std]") : null;
+  if(stdChip){
+    stdOpen(parseInt(stdChip.getAttribute("data-ri"), 10), parseInt(stdChip.getAttribute("data-ci"), 10),
+      stdChip.getAttribute("data-t"), stdChip.getAttribute("data-n"));
+    return;
+  }
+  var stdPk = el.closest ? el.closest("[data-stdprov]") : null;
+  if(stdPk){
+    var k = stdPk.getAttribute("data-stdprov");
+    STD.open[k] = !STD.open[k];
+    stdRender();
+    return;
+  }
   if(el.id === "hmMask"){ closeHist(); return; }
   var mkEl = el.closest ? el.closest(".mask") : null;
   if(mkEl && el === mkEl){
