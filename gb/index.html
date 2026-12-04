@@ -1351,7 +1351,7 @@ var D = { updated:"", stats:{}, sections:[], prov_stats:{}, hunan_dist:{}, quang
             items:[], qitems:null, history:[] };
 var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
-var APP_VER = "abe1093523";
+var APP_VER = "835e5556cc";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -3561,7 +3561,7 @@ function syncCheck(){
       if(!srv || !cur || srv - cur < 60000){ return; }
       try{ sessionStorage.setItem(SYNC_KEY, String(Date.now())); }catch(e){}
       var u = location.href.split("#")[0]
-        .replace(/([?&])_v=[^&]*/g, "$1").replace(/([?&])_t=\d+/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
+        .replace(/([?&])_v=[^&]*/g, "$1").replace(/([?&])_(t|fresh|sync)=[^&]*/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
       /* 链接里的版本号 = 本次数据的北京时间，只在数据确实更新时变化 */
       var bd = new Date(srv + 8 * 3600 * 1000);
       var p2 = function(n){ return (n < 10 ? "0" : "") + n; };
@@ -3586,8 +3586,9 @@ function checkHtmlVer(){
         if(last && last.h === j.html && Date.now() - last.t < 300000){ return; }
         sessionStorage.setItem(APP_VER_KEY, JSON.stringify({ h: j.html, t: Date.now() }));
       }catch(e){}
-      var u = location.href.split("#")[0].split("?")[0];
-      location.replace(u + "?_fresh=1&_t=" + Date.now());
+      var u = location.href.split("#")[0]
+        .replace(/([?&])_(t|fresh|sync)=[^&]*/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
+      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_fresh=1&_t=" + Date.now());
     })
     .catch(function(){});
 }
@@ -3737,8 +3738,9 @@ if(document.readyState === "loading"){
     var last = read(WK) || {};
     if(last.t && Date.now() - last.t < 300000){ return; }
     write(WK, { t: Date.now(), why: why });
-    var u = location.href.split("#")[0].split("?")[0];
-    location.replace(u + "?_fresh=1&_t=" + Date.now());
+    var u = location.href.split("#")[0]
+      .replace(/([?&])_(t|fresh|sync)=[^&]*/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
+    location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_fresh=1&_t=" + Date.now());
   }
 
   var errs = 0;
