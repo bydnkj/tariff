@@ -62,7 +62,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261204T205246";
+var BUILD_VER = "20261204T210018";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -76,6 +76,7 @@ var BUILD_VER = "20261204T205246";
       if(last && last.ver === ver && Date.now() - last.t < 120000){ return; }
       sessionStorage.setItem("verReload.v1", JSON.stringify({ ver: ver, t: Date.now() }));
     }catch(e){}
+    if(window.__saveUiState){ window.__saveUiState(); }
     var cur = location.href.split("#")[0].split("?")[0];
     location.replace(cur + "?_v=" + ver + "&_t=" + Date.now());
   }
@@ -3704,5 +3705,66 @@ if(document.readyState === "loading"){
   });
 })();
 </script>
+<script>
+/* ===== 更新保现场 + 运行自愈 =====
+   1) 版本跳转前记录当前标签页与滚动位置，回来后恢复，避免"更新一次就回到顶部"。
+   2) 脚本连续报错或启动失败（REAL_OK 一直为 false）时，自动带 _fresh 重载拉起，
+      5 分钟内只自愈一次，避免死循环。 */
+(function(){
+  var SK = "uiState.v1", WK = "autoRepair.v1";
+  function read(k){ try{ return JSON.parse(sessionStorage.getItem(k) || "null"); }catch(e){ return null; } }
+  function write(k, v){ try{ sessionStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+  window.__uiState = read(SK);
+  window.__saveUiState = function(){
+    try{
+      var idx = -1, tabs = document.querySelectorAll(".tab");
+      for(var i = 0; i < tabs.length; i++){ if(tabs[i].classList.contains("on")){ idx = i; break; } }
+      write(SK, { y: window.scrollY || 0, tab: idx });
+    }catch(e){}
+  };
+  function restore(){
+    var s = window.__uiState;
+    if(!s){ return; }
+    window.__uiState = null;
+    try{ sessionStorage.removeItem(SK); }catch(e){}
+    try{
+      if(typeof s.tab === "number" && s.tab >= 0){
+        var t = document.querySelectorAll(".tab")[s.tab];
+        if(t){ t.click(); }
+      }
+    }catch(e){}
+    try{ setTimeout(function(){ window.scrollTo(0, s.y || 0); }, 500); }catch(e){}
+  }
+
+  function cleanUrl(){
+    try{
+      var u = location.href.replace(/([?&])_fresh=1&?/, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
+      if(u !== location.href){ history.replaceState(null, "", u); }
+    }catch(e){}
+  }
+
+  function repair(why){
+    var last = read(WK) || {};
+    if(last.t && Date.now() - last.t < 300000){ return; }
+    write(WK, { t: Date.now(), why: why });
+    var u = location.href.split("#")[0].split("?")[0];
+    location.replace(u + "?_fresh=1&_t=" + Date.now());
+  }
+
+  var errs = 0;
+  window.addEventListener("error", function(){ errs++; if(errs >= 3){ repair("error"); } });
+  window.addEventListener("unhandledrejection", function(){ errs++; if(errs >= 3){ repair("rejection"); } });
+
+  setTimeout(function(){
+    var ok = (typeof REAL_OK !== "undefined") ? REAL_OK : null;
+    if(ok === false){ repair("boot"); }
+    cleanUrl();
+    restore();
+  }, 20000);
+  setTimeout(cleanUrl, 1500);
+})();
+</script>
 </body>
+
 </html>
