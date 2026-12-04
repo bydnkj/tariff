@@ -58,7 +58,49 @@
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
 })();
 </script>
+<script>
+/* ===== 老入口自升级（2026-10-19）=====
+   旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
+   请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
+var BUILD_VER = "20261204T211109";
+(function(){
+  function base(){
+    var m = location.pathname.match(/^(.*)\/[^\/]*$/);
+    return m ? (m[1] || "") : "";
+  }
+  /* 线上版本与本地不一致时直接刷新本地。同一版本 2 分钟内只跳一次，
+     避免 HTML 尚未更新时反复重载；缓存共用一份，不随版本新增条目。 */
+  function reloadTo(ver){
+    try{
+      var last = JSON.parse(sessionStorage.getItem("verReload.v1") || "null");
+      if(last && last.ver === ver && Date.now() - last.t < 120000){ return; }
+      sessionStorage.setItem("verReload.v1", JSON.stringify({ ver: ver, t: Date.now() }));
+    }catch(e){}
+    if(window.__saveUiState){ window.__saveUiState(); }
+    var cur = location.href.split("#")[0].split("?")[0];
+    location.replace(cur + "?_v=" + ver + "&_t=" + Date.now());
+  }
+  var done = false;
+  function go(){
+    var u = base() + "/version.json?_t=" + Date.now();
+    fetch(u, {cache:"no-store"})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        done = true;
+        if(!j || !j.ver){ return; }
+        if(j.ver !== BUILD_VER){ reloadTo(String(j.ver)); }
+      })
+      .catch(function(){});
+  }
+  go();
+  setTimeout(function(){ if(!done){ go(); } }, 3200);
+  setInterval(go, 60000);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible"){ go(); }
+  });
+})();
 
+</script>
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -3562,13 +3604,13 @@ function syncCheck(){
       try{ sessionStorage.setItem(SYNC_KEY, String(Date.now())); }catch(e){}
       var u = location.href.split("#")[0]
         .replace(/([?&])_v=[^&]*/g, "$1").replace(/([?&])_t=\d+/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
-      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_sync=1&_t=" + Date.now());
+      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_v=" + BUILD_VER + "&_sync=1&_t=" + Date.now());
     })
     .catch(function(){});
 }
 
 function boot(){
-  if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?")); }catch(e){} }
+  if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?")); }catch(e){} }
   D.items.forEach(function(x,n){ x.__i = n; });
   document.getElementById("updTxt").textContent = "更新于 " + (bjTime(D.updated) || "—");
   try{ syncCheck(); }catch(e){}
@@ -3699,7 +3741,7 @@ if(document.readyState === "loading"){
 
   function cleanUrl(){
     try{
-      var u = location.href.replace(/([?&])_fresh=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
+      var u = location.href.replace(/([?&])_fresh=1&?/, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
       if(u !== location.href){ history.replaceState(null, "", u); }
     }catch(e){}
   }
