@@ -7,7 +7,7 @@
    - 缓存键忽略查询串；条目长期保留，仅在同前缀大版本升级时清理旧版本缓存。
    本子站独立 Service Worker 与独立缓存。 */
 var VERSION = 'v4';
-var PREFIX = 'tariff-gb-cache-';
+var PREFIX = 'tariff-gd-cache-';
 var CACHE = PREFIX + VERSION;
 var ROOT = new URL('./', self.location).href;
 var SUB_PATHS = [];
