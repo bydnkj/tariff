@@ -62,7 +62,7 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261204T210018";
+var BUILD_VER = "20261204T210520";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
@@ -5679,7 +5679,9 @@ function __startBoot(){
         if(t){ t.click(); }
       }
     }catch(e){}
-    try{ setTimeout(function(){ window.scrollTo(0, s.y || 0); }, 500); }catch(e){}
+    try{
+      if(s.y > 0){ [600, 1500, 3000].forEach(function(ms){ setTimeout(function(){ window.scrollTo(0, s.y); }, ms); }); }
+    }catch(e){}
   }
 
   function cleanUrl(){
