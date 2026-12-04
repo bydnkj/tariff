@@ -1351,7 +1351,7 @@ var D = { updated:"", stats:{}, sections:[], prov_stats:{}, hunan_dist:{}, quang
             items:[], qitems:null, history:[] };
 var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
-var APP_VER = "f7f9363476";
+var APP_VER = "ac17275f45";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -3550,7 +3550,7 @@ function syncCheck(){
   try{
     if(Date.now() - parseInt(sessionStorage.getItem(SYNC_KEY) || "0", 10) < 10 * 60000){ return; }
   }catch(e){}
-  fetch(SYNC_URL + "?_=" + Date.now(), {cache:"no-store"})
+  fetch(SYNC_URL + "?_fresh=1&_=" + Date.now(), {cache:"no-store"})
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(j){
       if(!j || !j.sites || !j.sites.length || !D.updated){ return; }
