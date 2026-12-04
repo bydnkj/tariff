@@ -827,6 +827,10 @@ body{
 .st-c{margin-top:7px;font-size:11.5px;color:var(--tx2);line-height:1.65}
 .st-c b{color:var(--tx);font-weight:800;font-variant-numeric:tabular-nums}
 .st-c .st-ok,.st-c .st-age{color:var(--tx3)}
+.strow{cursor:pointer;transition:border-color .2s,transform .2s}
+.strow:hover{border-color:var(--bd2)}
+.strow:active{transform:scale(.995)}
+.st-day{font-size:11px;color:var(--tx3);margin-top:6px}
 
 /* 运营商标签 */
 .opgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
@@ -1641,6 +1645,14 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
   </div>
 </div>
 
+<!-- 抓取状态 · 当日变动 -->
+<div class="mask" id="stDtlMask">
+  <div class="modal">
+    <div class="mh"><h3 id="stDtlTitle">当日变动</h3><button class="mx" id="stDtlX">×</button></div>
+    <div class="mb"><div class="stlist" id="stDtlList"><div class="ldts">加载中…</div></div></div>
+  </div>
+</div>
+
 <!-- 运营商弹窗 -->
 <div class="mask" id="opMask">
   <div class="modal">
@@ -1660,7 +1672,7 @@ var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
 /* 纠偏刷新只在最初 60 秒内强制直取数据，之后回归缓存，避免整场会话都走网络 */
 if(SYNC_FRESH){ setTimeout(function(){ SYNC_FRESH = false; }, 60000); }
-var APP_VER = "92d9dce2ed";
+var APP_VER = "838560e7f0";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -4072,7 +4084,7 @@ function stRender(){
     }else{
       body = '<span class="st-ok">无变化</span>';
     }
-    return '<div class="strow"><div class="st-hd"><span class="st-d ' + cls + '"></span>'
+    return '<div class="strow" data-st-key="' + esc(s.key) + '"><div class="st-hd"><span class="st-d ' + cls + '"></span>'
       + '<span class="st-n">' + esc(s.name || s.key) + "</span>"
       + '<span class="st-t">' + esc(bjTime(s.fetch)) + "</span></div>"
       + '<div class="st-c"><span class="st-age">' + stAge(age) + "抓取 · </span>" + body + "</div></div>";
@@ -4082,17 +4094,88 @@ function openStatus(){
   document.getElementById("stMask").classList.add("on");
   try{ syncCheck(); }catch(e){}
   if(ST.last){ stRender(); return; }
+  prefetchStatus(true);
+  stRender();
+}
+function closeStatus(){ document.getElementById("stMask").classList.remove("on"); document.getElementById("stDtlMask").classList.remove("on"); }
+
+/* 四站当日变动：主站 ts 是北京时间，子站 ts 是 UTC，都要换算成北京时间判定“今天” */
+var ST_SITES = {
+  mobile:  { name: "中国移动", path: "./data/history.json",    tz: 0 },
+  unicom:  { name: "中国联通", path: "./lt/data/history.json", tz: 8 },
+  telecom: { name: "中国电信", path: "./dx/data/history.json", tz: 8 },
+  gb:      { name: "中国广电", path: "./gd/data/history.json", tz: 8 }
+};
+function stToday(){
+  var d = new Date(Date.now() + 8 * 3600 * 1000);
+  var p = function(n){ return (n < 10 ? "0" : "") + n; };
+  return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate());
+}
+function stDayOf(ts, tz){
+  var t = Date.parse(String(ts || "").replace(" ", "T") + "Z");
+  if(isNaN(t)){ return ""; }
+  var d = new Date(t + tz * 3600 * 1000);
+  var p = function(n){ return (n < 10 ? "0" : "") + n; };
+  return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate());
+}
+function closeStatusDetail(){ document.getElementById("stDtlMask").classList.remove("on"); }
+function openStatusDetail(key){
+  var cfg = ST_SITES[key];
+  if(!cfg){ return; }
+  document.getElementById("stDtlTitle").textContent = cfg.name + " · 当日变动";
+  document.getElementById("stDtlMask").classList.add("on");
+  var box = document.getElementById("stDtlList");
+  box.innerHTML = '<div class="ldts">加载中…</div>';
+  __j(cfg.path).then(function(raw){
+    var today = stToday(), recs = [];
+    (raw || []).forEach(function(h){
+      if(!h || !h.ts || stDayOf(h.ts, cfg.tz) !== today){ return; }
+      var cs = [];
+      Object.keys(h).forEach(function(k){
+        if(k === "ts"){ return; }
+        var v = h[k];
+        if(!v || typeof v !== "object"){ return; }
+        var n = (v.added || 0) + (v.removed || 0) + (v.modified || 0) + (v.restored || 0);
+        if(!n){ return; }
+        cs.push({ prov:(NAME_MAP[k] || k), added:v.added || 0, removed:v.removed || 0,
+                  modified:v.modified || 0, restored:v.restored || 0,
+                  names:(v.added_names || []).concat(v.removed_names || [], v.modified_names || [], v.restored_names || []) });
+      });
+      if(cs.length){ recs.push({ ts:h.ts, cs:cs }); }
+    });
+    recs.sort(function(a, b){ return String(a.ts) < String(b.ts) ? 1 : (String(a.ts) > String(b.ts) ? -1 : 0); });
+    if(!recs.length){ box.innerHTML = '<div class="ldts">今日暂无变动记录</div>'; return; }
+    box.innerHTML = recs.map(function(r){
+      var when = cfg.tz ? bjTime(r.ts) : r.ts;
+      var rows = r.cs.map(function(c){
+        var bits = [];
+        if(c.added){ bits.push("新增 " + c.added); }
+        if(c.removed){ bits.push("下架 " + c.removed); }
+        if(c.modified){ bits.push("修改 " + c.modified); }
+        if(c.restored){ bits.push("补录 " + c.restored); }
+        var nm = c.names.slice(0, 2).map(function(x){ return esc(x); }).join(" ｜ ");
+        return '<div class="st-c"><b>' + esc(c.prov) + '</b> · ' + bits.join(" · ")
+          + (nm ? '<div class="st-ok">' + nm + '</div>' : "") + '</div>';
+      }).join("");
+      return '<div class="strow"><div class="st-hd"><span class="st-n">资费变更</span>'
+        + '<span class="st-t">' + esc(when) + '</span></div>' + rows + '</div>';
+    }).join("");
+  }).catch(function(){ box.innerHTML = '<div class="ldts">加载失败，请稍后重试</div>'; });
+}
+function prefetchStatus(force){
   if(ST.p){ return; }
-  var box = document.getElementById("stList");
+  if(ST.last && !force){ return; }
   ST.p = fetch(DATA_BASE + "fetch_status.json?_fresh=1&_=" + Date.now(), {cache:"no-store"})
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(j){
-      if(!j || !j.sites || !j.sites.length){ throw new Error("no status"); }
-      ST.last = j; ST.p = null; stRender();
+      ST.p = null;
+      if(j && j.sites && j.sites.length){
+        ST.last = j;
+        if(document.getElementById("stMask").classList.contains("on")){ stRender(); }
+      }
     })
-    .catch(function(){ ST.p = null; if(box){ box.innerHTML = '<div class="ldts">状态获取失败，请稍后再试</div>'; } });
+    .catch(function(){ ST.p = null; });
 }
-function closeStatus(){ document.getElementById("stMask").classList.remove("on"); }
 
 function applyOp(key){
   var o = OP_MAP[key];
@@ -5203,6 +5286,9 @@ document.addEventListener("click", function(e){
     if(el.id === "ckPush"){ psOpen(); return; }
   if(el.id === "opX"){ document.getElementById("opMask").classList.remove("on"); return; }
   if(el.id === "stX"){ closeStatus(); return; }
+  if(el.id === "stDtlX"){ closeStatusDetail(); return; }
+  var stRow = el.closest ? el.closest("[data-st-key]") : null;
+  if(stRow){ openStatusDetail(stRow.getAttribute("data-st-key")); return; }
   if(el.id === "hmMask"){ closeHist(); return; }
   var mkEl = el.closest ? el.closest(".mask") : null;
   if(mkEl && el === mkEl){
@@ -5210,6 +5296,7 @@ document.addEventListener("click", function(e){
     else if(mkEl.id === "pkMask"){ closePicker(); }
     else if(mkEl.id === "opMask"){ document.getElementById("opMask").classList.remove("on"); }
     else if(mkEl.id === "stMask"){ closeStatus(); }
+    else if(mkEl.id === "stDtlMask"){ closeStatusDetail(); }
     else if(mkEl.id === "hmMask"){ closeHist(); }
     else if(mkEl.id === "ckMask"){ ckMin(); }
       else if(mkEl.id === "tkMask"){ ckTkClose(); }
@@ -5702,6 +5789,8 @@ function __startBoot(){
     cleanUrl();
   }, 20000);
   setTimeout(cleanUrl, 1500);
+  setTimeout(function(){ prefetchStatus(); }, 2500);
+  setInterval(function(){ prefetchStatus(true); }, 300000);
 })();
 </script>
 </body>
