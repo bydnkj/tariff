@@ -62,42 +62,43 @@
 /* ===== 老入口自升级（2026-10-19）=====
    旧 HTML 被 CDN 缓存时，靠它自己跳到最新版：
    请求 version.json 带时间戳（CDN 必回源），版本号不同则 replace 到带时间戳的新 URL。 */
-var BUILD_VER = "20261203m";
-var CACHE_PREFIX = "tariff-unicom-cache-";   /* 与本站 sw.js 的 PREFIX 一致 */
-/* 版本跳转前清掉本站旧缓存：避免多版本 HTML/数据在 Cache Storage 里越积越多 */
-function purgeOldCaches(){
-  try{
-    if(!window.caches || !caches.keys){ return Promise.resolve(); }
-    return caches.keys().then(function(ks){
-      return Promise.all(ks.filter(function(k){ return k.indexOf(CACHE_PREFIX) === 0; })
-        .map(function(k){ return caches.delete(k); }));
-    }).catch(function(){});
-  }catch(e){ return Promise.resolve(); }
-}
+var BUILD_VER = "20261204T205246";
 (function(){
   function base(){
     var m = location.pathname.match(/^(.*)\/[^\/]*$/);
     return m ? (m[1] || "") : "";
   }
+  /* 线上版本与本地不一致时直接刷新本地。同一版本 2 分钟内只跳一次，
+     避免 HTML 尚未更新时反复重载；缓存共用一份，不随版本新增条目。 */
+  function reloadTo(ver){
+    try{
+      var last = JSON.parse(sessionStorage.getItem("verReload.v1") || "null");
+      if(last && last.ver === ver && Date.now() - last.t < 120000){ return; }
+      sessionStorage.setItem("verReload.v1", JSON.stringify({ ver: ver, t: Date.now() }));
+    }catch(e){}
+    var cur = location.href.split("#")[0].split("?")[0];
+    location.replace(cur + "?_v=" + ver + "&_t=" + Date.now());
+  }
+  var done = false;
   function go(){
     var u = base() + "/version.json?_t=" + Date.now();
     fetch(u, {cache:"no-store"})
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){
-        if(!j || !j.ver) return;
-        if(j.ver !== BUILD_VER){
-          var cur = location.href.split("#")[0].split("?")[0];
-          purgeOldCaches().then(function(){
-            location.replace(cur + "?_v=" + j.ver + "&_t=" + Date.now());
-          });
-        }
+        done = true;
+        if(!j || !j.ver){ return; }
+        if(j.ver !== BUILD_VER){ reloadTo(String(j.ver)); }
       })
       .catch(function(){});
   }
-  go();                       // 立即
-  setTimeout(go, 3000);       // 兜底
-  setInterval(go, 60000);     // 每分钟
+  go();
+  setTimeout(function(){ if(!done){ go(); } }, 3200);
+  setInterval(go, 60000);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible"){ go(); }
+  });
 })();
+
 </script>
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
