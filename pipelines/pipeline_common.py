@@ -572,7 +572,7 @@ HIST_DETAIL_KEYS = {
 _HIST_DATE_FIELDS = ("上架日期", "上线日期", "onDate", "on_date", "startDate")
 
 
-def _hist_ts_file(ts):
+def _hist_ts_file(ts, shift_hours=8):
     """历史 ts（UTC）→ 分片文件名。
 
     子站 __normHist 会把 ts 转成北京时间展示，前端只能用展示后的 ts 拼接分片
@@ -582,7 +582,7 @@ def _hist_ts_file(ts):
     try:
         import datetime
         dt = datetime.datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S")
-        s = (dt + datetime.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+        s = (dt + datetime.timedelta(hours=shift_hours)).strftime("%Y-%m-%d %H:%M:%S")
     except Exception:
         pass
     return re.sub(r"[^0-9A-Za-z]", "-", s) + ".json"
@@ -622,7 +622,7 @@ def _hist_fill_dates(block):
             block[dst] = dates
 
 
-def split_history(data_dir: str) -> None:
+def split_history(data_dir: str, shift_hours: int = 8, fill_dates: bool = True) -> None:
     """把 data_dir/history.json 拆成摘要 + data/hist/<ts>.json 分片（幂等）。"""
     hp = os.path.join(data_dir, "history.json")
     if not os.path.exists(hp):
@@ -640,7 +640,7 @@ def split_history(data_dir: str) -> None:
         if not isinstance(rec, dict) or not rec.get("ts"):
             continue
         ts = rec["ts"]
-        fn = _hist_ts_file(ts)
+        fn = _hist_ts_file(ts, shift_hours)
         keep.add(fn)
         slim, det = {"ts": ts}, {}
         if rec.get("recovered"):
@@ -648,7 +648,8 @@ def split_history(data_dir: str) -> None:
         for sec, blk in rec.items():
             if sec in ("ts", "recovered") or not isinstance(blk, dict):
                 continue
-            _hist_fill_dates(blk)
+            if fill_dates:
+                _hist_fill_dates(blk)
             s2, d2 = {}, {}
             for k, v in blk.items():
                 if k in HIST_DETAIL_KEYS:

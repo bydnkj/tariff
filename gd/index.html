@@ -1546,6 +1546,7 @@ function __bootReal(){
     D.stats = {
       quanguo_total: latest.quanguo_total || 0,
       prov_total: latest.prov_total || 0,
+      total: (latest.quanguo_total || 0) + (latest.prov_total || 0),
       hunan_total: latest.hunan_total || 0,
       hunan_personal: hp || psDef.personal || 0,
       hunan_gq: hg || psDef.gq || 0,

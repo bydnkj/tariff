@@ -20,6 +20,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipelines"))
+from pipeline_common import _hist_ts_file, split_history  # noqa: E402
+
 DATE_RE = re.compile(r"(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -210,6 +213,24 @@ def clean_subsite(name, apply):
     history = json.load(open(hp, encoding="utf-8"))
     total_dropped = 0
 
+    # 子站 history 是「摘要 + hist 分片」，下线日期只存在分片的 removed_details 里。
+    # 不先合回来就会把每条 removed 都当成「无下线日期」的伪下架全部删掉。
+    hist_dir = os.path.join(os.path.dirname(hp), "hist")
+    if os.path.isdir(hist_dir):
+        for rec in history:
+            if not isinstance(rec, dict) or not rec.get("ts"):
+                continue
+            sp = os.path.join(hist_dir, _hist_ts_file(rec.get("ts")))
+            if not os.path.exists(sp):
+                continue
+            try:
+                det = json.load(open(sp, encoding="utf-8")) or {}
+            except Exception:
+                continue
+            for sec, blk in det.items():
+                if isinstance(blk, dict):
+                    rec.setdefault(sec, {}).update(blk)
+
     for rec in history:
         rec_date = str(rec.get("ts", ""))[:10]
         for sec in list(rec.keys()):
@@ -217,9 +238,11 @@ def clean_subsite(name, apply):
                 continue
             blk = rec[sec]
 
+            # 三家子站的「下线日期」是合约到期日，普遍晚于记录当天；
+            # 用移动那套「未来日期=伪下架」的规则会把真实的整批下线全删掉，
+            # 所以这里只做同名去重，不按日期剔除任何 removed。
             def sub_date(n, details):
-                det = details.get(n) or {}
-                return parse_off(det.get("offDate") or det.get("下线日期"))
+                return "1970-01-01"
 
             dropped, _ = clean_block(blk, rec_date, sub_date)
             total_dropped += dropped
@@ -233,6 +256,8 @@ def clean_subsite(name, apply):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(history, f, ensure_ascii=False, separators=(",", ":"))
         os.replace(tmp, hp)
+        # 重新压回摘要，并把清洗后的 removed_details 写回分片
+        split_history(os.path.dirname(hp))
     print(f"{name}: 剔除伪下架 {total_dropped} 条，剩余 entry {len(history)}")
     return total_dropped
 

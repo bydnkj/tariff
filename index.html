@@ -4433,7 +4433,12 @@ function cuDetBlock(op, ts, prov, cb){
         return load(i + 1);
       }).catch(function(){ return load(i + 1); });
     };
-    CU.detP[key] = load(0).then(function(d){ CU.det[key] = d || {}; return CU.det[key]; });
+    CU.detP[key] = load(0).then(function(d){
+      CU.det[key] = d || {};
+      /* 网络抖动导致的空结果不长期缓存，下次点开还能重试 */
+      if(!d || !Object.keys(d).length){ try{ delete CU.detP[key]; }catch(e){} }
+      return CU.det[key];
+    });
   }
   CU.detP[key].then(function(d){ cb((d || {})[prov] || null); });
 }

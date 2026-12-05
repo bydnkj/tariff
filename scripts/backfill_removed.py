@@ -141,23 +141,23 @@ def main():
         if not isinstance(hist, list):
             print("[%s] 结构非列表，跳过" % label); continue
 
-        # 子站历史是「摘要 + data/hist/<ts>.json 分片」，先把详情合回内存，
-        # 否则会把已有快照误判成缺失、整份重抓。
-        if data_dir != "data":
-            for rec in hist:
-                if not isinstance(rec, dict):
-                    continue
-                sp = os.path.join(data_dir, "hist", _hist_ts_file(rec.get("ts")))
-                if not os.path.exists(sp):
-                    continue
-                try:
-                    with open(sp, encoding="utf-8") as fh:
-                        det = json.load(fh) or {}
-                except Exception:
-                    continue
-                for scope, blk in det.items():
-                    if isinstance(blk, dict):
-                        rec.setdefault(scope, {}).update(blk)
+        # 四个站的历史都是「摘要 + data/hist/<ts>.json 分片」，先把详情合回内存，
+        # 否则会把已有快照误判成缺失、整份重抓（主站 ts 是北京时间，子站是 UTC）。
+        shift = 0 if data_dir == "data" else 8
+        for rec in hist:
+            if not isinstance(rec, dict):
+                continue
+            sp = os.path.join(data_dir, "hist", _hist_ts_file(rec.get("ts"), shift))
+            if not os.path.exists(sp):
+                continue
+            try:
+                with open(sp, encoding="utf-8") as fh:
+                    det = json.load(fh) or {}
+            except Exception:
+                continue
+            for scope, blk in det.items():
+                if isinstance(blk, dict):
+                    rec.setdefault(scope, {}).update(blk)
 
         before = json.dumps(hist, ensure_ascii=False, sort_keys=True)
 
@@ -262,9 +262,9 @@ def main():
         indent = 2 if txt.count("\n") > 100 else None
         with open(hpath, "w", encoding="utf-8") as fh:
             json.dump(hist, fh, ensure_ascii=False, indent=indent)
-        # 子站历史是「摘要 + 详情分片」结构，补进来的详情要重新落到分片里
-        if data_dir != "data":
-            split_history(data_dir)
+        # 历史是「摘要 + 详情分片」结构，补进来的详情要重新落到分片里；
+        # 主站 ts 已是北京时间、摘要字段口径与子站不同，按 0 偏移且不补日期列。
+        split_history(data_dir, shift_hours=shift, fill_dates=(data_dir != "data"))
         total_fixed += fixed
         report.append("%s 补齐 %d/%d" % (label, fixed, len(miss)))
         print("[%s] 补齐 %d/%d，已写回 %s" % (label, fixed, len(miss), hpath))
