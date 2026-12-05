@@ -4422,14 +4422,18 @@ function cuDetBlock(op, ts, prov, cb){
   var key = op + "|" + ts;
   if(CU.det[key]){ cb(CU.det[key][prov] || null); return; }
   if(!CU.detP[key]){
-    var u = cfg.base + "hist/" + String(ts || "").replace(/[^0-9A-Za-z]/g, "-") + ".json";
-    CU.detP[key] = __j(u).then(function(d){
-      CU.det[key] = d || {};
-      return CU.det[key];
-    }).catch(function(){
-      CU.det[key] = {};
-      return CU.det[key];
-    });
+    /* 主站 ts 是北京时间、子站 ts 是 UTC，这里不做假设：原值和 +8h 各试一次，取有数据的那份 */
+    var cands = [String(ts || "")], alt = bjTime(ts);
+    if(alt && alt !== cands[0]){ cands.push(alt); }
+    var load = function(i){
+      if(i >= cands.length){ return Promise.resolve({}); }
+      var u = cfg.base + "hist/" + cands[i].replace(/[^0-9A-Za-z]/g, "-") + ".json";
+      return __j(u).then(function(d){
+        if(d && Object.keys(d).length){ return d; }
+        return load(i + 1);
+      }).catch(function(){ return load(i + 1); });
+    };
+    CU.detP[key] = load(0).then(function(d){ CU.det[key] = d || {}; return CU.det[key]; });
   }
   CU.detP[key].then(function(d){ cb((d || {})[prov] || null); });
 }
