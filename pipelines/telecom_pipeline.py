@@ -20,7 +20,7 @@ import urllib.request, json, time, base64, hashlib, os, sys, argparse, random
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot,
-                             preserve_missing, is_off_expired, prev_lookup, modified_snapshots)
+                             preserve_missing, is_off_expired, prev_lookup, modified_snapshots, split_history)
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 
@@ -355,6 +355,8 @@ def main():
     else:
         print("本次检测：无变化")
     save(hp, history)
+    # 摘要 + 详情分片：手机端只下摘要，点开条目再取分片
+    split_history(out_dir)
     build_latest(scopes, out_dir)
     print("完成，history 共 %d 条" % len(history))
 

@@ -14,7 +14,7 @@ import json, time, os, sys, urllib.request, http.cookiejar, hashlib, argparse, m
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key,
-                             is_off_expired, MISS_ROUNDS, prev_lookup, modified_snapshots)
+                             is_off_expired, MISS_ROUNDS, prev_lookup, modified_snapshots, split_history)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_API = "https://m.client.10010.com/servicequerybusiness/queryTariffNew/"
@@ -1001,6 +1001,8 @@ def main():
     else:
         print("本次检测：无变化")
     save(hp, history)
+    # 摘要 + 详情分片：手机端只下 200KB 摘要，点开条目再取分片
+    split_history(out_dir)
 
     # 展示数据由累积池构建：页面数字单调收敛，不再随单轮采样运气忽大忽小
     _flush_pool(pool, out_dir, now)

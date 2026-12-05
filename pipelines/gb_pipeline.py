@@ -19,7 +19,7 @@ import json, time, os, sys, urllib.request, ssl, hashlib, argparse
 
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot,
-                             preserve_missing, is_off_expired, prev_lookup, modified_snapshots)
+                             preserve_missing, is_off_expired, prev_lookup, modified_snapshots, split_history)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 API = "https://m.10099.com.cn/contact-web/api/goods/"
@@ -482,6 +482,8 @@ def main():
     else:
         print("本次检测：无变化")
     save(hp, history)
+    # 摘要 + 详情分片：手机端只下摘要，点开条目再取分片
+    split_history(out_dir)
     build_latest(scopes, out_dir)
     print("完成，history 共 %d 条" % len(history))
 

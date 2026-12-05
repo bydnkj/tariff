@@ -2584,6 +2584,31 @@ function histCurDiff(name, type, af){
   Object.keys(diff).forEach(function(k){ html += "<dt>" + esc(k) + "</dt><dd>" + esc(diff[k]) + "</dd>"; });
   dl.innerHTML = html; wrap.style.display = "";
 }
+/* ---------- 变更详情按需加载 ----------
+   history.json 只保留摘要（计数 + 业务名），详情拆成 data/hist/<ts>.json。
+   原先 2~3MB 一次性下载是手机端「变化历史」打不开、条目点不开的原因。 */
+var HIST_DET = {}, HIST_DETQ = {};
+function histDetUrl(h){
+  return DATA_BASE + "hist/" + String(h && h.ts ? h.ts : "").replace(/[^0-9A-Za-z]/g, "-") + ".json";
+}
+function loadHistDetail(hi, cb){
+  var h = D.history[hi];
+  if(!h){ if(cb){ cb(); } return; }
+  if(HIST_DET[h.ts]){ if(cb){ cb(); } return; }
+  if(HIST_DETQ[h.ts]){
+    HIST_DETQ[h.ts].then(function(){ if(cb){ cb(); } }).catch(function(){ if(cb){ cb(); } });
+    return;
+  }
+  HIST_DETQ[h.ts] = __j(histDetUrl(h)).then(function(det){
+    (h.changes || []).forEach(function(c){
+      var blk = (det || {})[c.prov];
+      if(!blk){ return; }
+      Object.keys(blk).forEach(function(k){ c[k] = blk[k]; });
+    });
+    HIST_DET[h.ts] = true;
+  }).catch(function(){ HIST_DET[h.ts] = true; });
+  HIST_DETQ[h.ts].then(function(){ if(cb){ cb(); } }).catch(function(){ if(cb){ cb(); } });
+}
 function openHistDetail(hi, ci, type, bi){
   var h = D.history[hi]; if(!h){ return; }
   var c = h.changes[ci]; if(!c){ return; }

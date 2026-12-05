@@ -553,3 +553,108 @@ def field_snapshot(it):
         if v != "" and v != "0":
             snap[k] = v
     return snap
+
+
+# ── 子站 history 拆分：摘要 + 详情分片 ──
+# 子站历史原先把每轮变更的完整字段快照内联在 history.json 里，联通 2.3MB、
+# 电信 3.2MB，手机端打开「变化历史」要整份下载再解析，慢到超时后列表空白、
+# 条目点不开。这里与主站 scripts/build_site.py 同口径拆分：
+#   data/history.json        只留 ts / 计数 / 业务名，供列表渲染
+#   data/hist/<ts>.json      该轮详情（字段快照、修改前后、明细列表）
+# 前端点开某条变更时才按 ts 拉对应分片。
+HIST_DETAIL_KEYS = {
+    "added_details", "removed_details", "modified_details", "restored_details",
+    "added_list", "removed_list", "modified_list", "restored_list",
+    "modified_before", "modified_after",
+    "added_before", "added_after", "removed_before", "removed_after",
+}
+# 判定「预计上架 / 历史补录」要用上架日期；摘要有日期就不必翻详情
+_HIST_DATE_FIELDS = ("上架日期", "上线日期", "onDate", "on_date", "startDate")
+
+
+def _hist_day(v):
+    m = re.search(r"(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})", str(v or ""))
+    if not m:
+        return ""
+    return "%s-%02d-%02d" % (m.group(1), int(m.group(2)), int(m.group(3)))
+
+
+def _hist_fill_dates(block):
+    """把详情里的上架/下架日期提到摘要，保证拆分后分类判定与拆分前一致。"""
+    for src, dst in (("added_details", "added_dates"),
+                     ("restored_details", "restored_dates"),
+                     ("removed_details", "removed_dates")):
+        det = block.get(src)
+        if not isinstance(det, dict) or not det:
+            continue
+        dates = block.get(dst)
+        if not isinstance(dates, dict):
+            dates = {}
+        for name, fields in det.items():
+            if name in dates or not isinstance(fields, dict):
+                continue
+            val = ""
+            for f in _HIST_DATE_FIELDS:
+                if fields.get(f):
+                    val = _hist_day(fields[f])
+                    break
+            if not val and dst == "removed_dates":
+                val = _hist_day(fields.get("下线日期") or fields.get("offDate"))
+            if val:
+                dates[name] = val
+        if dates:
+            block[dst] = dates
+
+
+def split_history(data_dir: str) -> None:
+    """把 data_dir/history.json 拆成摘要 + data/hist/<ts>.json 分片（幂等）。"""
+    hp = os.path.join(data_dir, "history.json")
+    if not os.path.exists(hp):
+        return
+    try:
+        with open(hp, encoding="utf-8") as f:
+            history = json.load(f) or []
+    except Exception as e:
+        print("  [history 拆分] 跳过（读取失败: %s）" % e)
+        return
+    hist_dir = os.path.join(data_dir, "hist")
+    os.makedirs(hist_dir, exist_ok=True)
+    keep, slim_all = set(), []
+    for rec in history:
+        if not isinstance(rec, dict) or not rec.get("ts"):
+            continue
+        ts = rec["ts"]
+        fn = re.sub(r"[^0-9A-Za-z]", "-", str(ts)) + ".json"
+        keep.add(fn)
+        slim, det = {"ts": ts}, {}
+        if rec.get("recovered"):
+            slim["recovered"] = True
+        for sec, blk in rec.items():
+            if sec in ("ts", "recovered") or not isinstance(blk, dict):
+                continue
+            _hist_fill_dates(blk)
+            s2, d2 = {}, {}
+            for k, v in blk.items():
+                if k in HIST_DETAIL_KEYS:
+                    if v:
+                        d2[k] = v
+                else:
+                    s2[k] = v
+            slim[sec] = s2
+            if d2:
+                det[sec] = d2
+        slim_all.append(slim)
+        if det:
+            p = os.path.join(hist_dir, fn)
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(det, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, p)
+    tmp = hp + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(slim_all, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, hp)
+    # 清掉已滚出历史窗口的分片，避免仓库无限增长
+    for fn in os.listdir(hist_dir):
+        if fn.endswith(".json") and fn not in keep:
+            os.remove(os.path.join(hist_dir, fn))
