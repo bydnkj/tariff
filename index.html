@@ -4217,7 +4217,7 @@ function stdOpen(ri, ci, type, name){
     document.getElementById("hmTitle").textContent = "加载详情…";
     document.getElementById("hmDiff").innerHTML = histEmptyBox("正在加载该轮变更详情…");
     document.getElementById("hmMask").classList.add("on");
-    cuDetBlock(STD.key, r.ts, c.prov, function(blk){
+    cuDetBlock(STD.key, stdWhen(r.ts, tz), c.prov, function(blk){
       if(blk){ Object.keys(blk).forEach(function(k){ c[k] = blk[k]; }); }
       paint();
     });
