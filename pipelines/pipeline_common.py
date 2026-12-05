@@ -572,6 +572,22 @@ HIST_DETAIL_KEYS = {
 _HIST_DATE_FIELDS = ("上架日期", "上线日期", "onDate", "on_date", "startDate")
 
 
+def _hist_ts_file(ts):
+    """历史 ts（UTC）→ 分片文件名。
+
+    子站 __normHist 会把 ts 转成北京时间展示，前端只能用展示后的 ts 拼接分片
+    地址，所以文件名必须同样按北京时间命名，否则请求全部 404、条目点开是空白。
+    """
+    s = str(ts or "")
+    try:
+        import datetime
+        dt = datetime.datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S")
+        s = (dt + datetime.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        pass
+    return re.sub(r"[^0-9A-Za-z]", "-", s) + ".json"
+
+
 def _hist_day(v):
     m = re.search(r"(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})", str(v or ""))
     if not m:
@@ -624,7 +640,7 @@ def split_history(data_dir: str) -> None:
         if not isinstance(rec, dict) or not rec.get("ts"):
             continue
         ts = rec["ts"]
-        fn = re.sub(r"[^0-9A-Za-z]", "-", str(ts)) + ".json"
+        fn = _hist_ts_file(ts)
         keep.add(fn)
         slim, det = {"ts": ts}, {}
         if rec.get("recovered"):
