@@ -49,9 +49,9 @@ CST = timezone(timedelta(hours=8))
 # 四家运营商：显示名 / 图标 / 数据文件
 ISPS = [
     ("移动", "🔵", "data/history.json"),
-    ("联通", "🟠", "unicom/data/history.json"),
-    ("电信", "🟢", "telecom/data/history.json"),
-    ("广电", "🟣", "gb/data/history.json"),
+    ("联通", "🟠", "lt/data/history.json"),
+    ("电信", "🟢", "dx/data/history.json"),
+    ("广电", "🟣", "gd/data/history.json"),
 ]
 
 PROV_NAMES = {

@@ -13,6 +13,9 @@
 """
 import json, os, sys, urllib.request, urllib.error
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipelines"))
+from pipeline_common import split_history, _hist_ts_file  # noqa: E402
+
 OWNER = "rdtscx"
 REPO = "tariff"
 BRANCH = "main"
@@ -22,9 +25,9 @@ HDR = {"Authorization": "Bearer " + TOKEN, "User-Agent": "backfill",
 
 SITES = [
     ("移动", "data"),
-    ("联通", "unicom/data"),
-    ("电信", "telecom/data"),
-    ("广电", "gb/data"),
+    ("联通", "lt/data"),
+    ("电信", "dx/data"),
+    ("广电", "gd/data"),
 ]
 
 PINYIN = {
@@ -138,6 +141,24 @@ def main():
         if not isinstance(hist, list):
             print("[%s] 结构非列表，跳过" % label); continue
 
+        # 子站历史是「摘要 + data/hist/<ts>.json 分片」，先把详情合回内存，
+        # 否则会把已有快照误判成缺失、整份重抓。
+        if data_dir != "data":
+            for rec in hist:
+                if not isinstance(rec, dict):
+                    continue
+                sp = os.path.join(data_dir, "hist", _hist_ts_file(rec.get("ts")))
+                if not os.path.exists(sp):
+                    continue
+                try:
+                    with open(sp, encoding="utf-8") as fh:
+                        det = json.load(fh) or {}
+                except Exception:
+                    continue
+                for scope, blk in det.items():
+                    if isinstance(blk, dict):
+                        rec.setdefault(scope, {}).update(blk)
+
         before = json.dumps(hist, ensure_ascii=False, sort_keys=True)
 
         # 1) 收集缺失
@@ -241,6 +262,9 @@ def main():
         indent = 2 if txt.count("\n") > 100 else None
         with open(hpath, "w", encoding="utf-8") as fh:
             json.dump(hist, fh, ensure_ascii=False, indent=indent)
+        # 子站历史是「摘要 + 详情分片」结构，补进来的详情要重新落到分片里
+        if data_dir != "data":
+            split_history(data_dir)
         total_fixed += fixed
         report.append("%s 补齐 %d/%d" % (label, fixed, len(miss)))
         print("[%s] 补齐 %d/%d，已写回 %s" % (label, fixed, len(miss), hpath))

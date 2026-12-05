@@ -4,13 +4,16 @@
 1) 把被压缩成单行的 history.json 恢复为缩进格式（内容与顺序完全不变）
 2) 生成一份校验报告 backfill_report.txt
 """
-import json, os
+import json, os, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipelines"))
+from pipeline_common import _hist_ts_file  # noqa: E402
 
 SITES = [
     ("移动", "data/history.json", True),
-    ("联通", "unicom/data/history.json", False),
-    ("电信", "telecom/data/history.json", False),
-    ("广电", "gb/data/history.json", False),
+    ("联通", "lt/data/history.json", False),
+    ("电信", "dx/data/history.json", False),
+    ("广电", "gd/data/history.json", False),
 ]
 
 
@@ -45,6 +48,22 @@ def main():
             lines.append("[%s] %s 不存在" % (label, path)); continue
         txt = open(path, encoding="utf-8").read()
         hist = json.loads(txt)
+        # 子站详情在 data/hist/<ts>.json 分片里，统计前先合回来
+        if not want_indent and isinstance(hist, list):
+            ddir = os.path.dirname(path)
+            for rec in hist:
+                if not isinstance(rec, dict):
+                    continue
+                sp = os.path.join(ddir, "hist", _hist_ts_file(rec.get("ts")))
+                if not os.path.exists(sp):
+                    continue
+                try:
+                    det = json.load(open(sp, encoding="utf-8")) or {}
+                except Exception:
+                    continue
+                for scope, blk in det.items():
+                    if isinstance(blk, dict):
+                        rec.setdefault(scope, {}).update(blk)
         recs, names, dets, missing = stat(hist)
 
         # 恢复缩进
