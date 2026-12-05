@@ -96,7 +96,7 @@ def run_once(send_mail=True):
         failed_cats = new_data.get("failed_categories") or []
         empty_cats = new_data.get("empty_categories") or []
         suspect_cats = list(dict.fromkeys(failed_cats + empty_cats))
-        total_cats = int(new_data.get("categories_total") or 0) or 6
+        total_cats = int(new_data.get("categories_total") or 0) or len(fetcher.TYPE_COMBOS)
         if failed_cats and len(failed_cats) * 2 >= total_cats:
             print(f"  [不完整] 板块 {section} 有 {len(failed_cats)}/{total_cats} 个分类报错，保留旧快照")
             diag["sections"][section]["reason"] = "partial"
@@ -132,6 +132,17 @@ def run_once(send_mail=True):
             print(f"[复核] 板块 {sec} 补抓失败：{e}（保持观察，下轮再试）")
             continue
         fresh_keys = {snapshot._key_of(x) for x in (fresh.get("items") or [])}
+        # 补抓本身必须是一份完整样本，否则不能用来判「业务真的没了」：
+        # 源站对个别大分类会偶发返回空集（河南个人套餐），整板块补抓可能缺分类。
+        fresh_failed = fresh.get("failed_categories") or []
+        if not (fresh.get("items") or []) or fresh_failed:
+            n = len(pending)
+            snapshot.verify_abort(sec)
+            print(f"[复核] 板块 {sec} 补抓不完整（{len(fresh.get('items') or [])} 条，"
+                  f"{len(fresh_failed)} 个分类报错），不做下架判定，保留 {n} 条观察")
+            d0 = diag["sections"].setdefault(sec, {})
+            d0["verify"] = {"aborted": True, "pending": n}
+            continue
         hits = [x for x in sample if snapshot._key_of(x) in fresh_keys]
         dropped = snapshot.verify_resolve(sec, bool(hits))
         if hits:

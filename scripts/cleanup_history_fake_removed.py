@@ -26,9 +26,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SITES = {
     "主站": {"history": "data/history.json", "hist_dir": "data/hist"},
-    "联通": {"history": "unicom/data/history.json"},
-    "电信": {"history": "telecom/data/history.json"},
-    "广电": {"history": "gb/data/history.json"},
+    # 三家子站实际目录是 lt/dx/gd；旧脚本写的是 unicom/telecom/gb，
+    # 其中 telecom/ 下已没有 data/，直接跑会在第二个站 FileNotFoundError。
+    "联通": {"history": "lt/data/history.json"},
+    "电信": {"history": "dx/data/history.json"},
+    "广电": {"history": "gd/data/history.json"},
 }
 
 
@@ -202,6 +204,9 @@ def _ts_from_filename(fn):
 def clean_subsite(name, apply):
     sp = SITES[name]
     hp = os.path.join(ROOT, sp["history"])
+    if not os.path.exists(hp):
+        print(f"{name}: 缺少 {sp['history']}，跳过")
+        return 0
     history = json.load(open(hp, encoding="utf-8"))
     total_dropped = 0
 

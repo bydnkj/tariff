@@ -166,6 +166,19 @@ def _cat_of(item):
     return f"{t1},{t2}" if t1 and t2 else ""
 
 
+def _cat_norm(key):
+    """把分类键归一为 "type1,type2"。
+
+    历史上 fetcher 写的是 "tariffAttr,type1,type2"（如 "2,1,1"），而
+    _cat_of() 产出的是 "type1,type2"（如 "1,1"）。两者直接比较永远不相等，
+    导致「本轮抓空的分类」从未按分类沿用基线 —— 河南个人套餐偶发空返回时，
+    1600+ 条存量业务因此被整批判成下架（下一轮又整批补录）。这里统一取
+    最后两段，三键旧格式与两键新格式都能正确命中。
+    """
+    parts = [p.strip() for p in str(key or "").split(",") if p.strip()]
+    return ",".join(parts[-2:]) if len(parts) >= 2 else ""
+
+
 def _off_date(item):
     """解析业务自带的「下线日期」，返回 YYYY-MM-DD；无/无法识别返回空串。"""
     f = _mobile_fields(item)
@@ -191,7 +204,9 @@ def merge_failed_categories(prev_items, new_items, failed_keys):
     if not failed_keys or not prev_items:
         return list(new_items or []), 0
     have = {_key_of(x) for x in (new_items or [])}
-    kept = [x for x in prev_items if _cat_of(x) in failed_keys and _key_of(x) not in have]
+    want = {_cat_norm(k) for k in failed_keys}
+    kept = [x for x in prev_items
+            if _cat_of(x) in want and _key_of(x) not in have]
     if not kept:
         return list(new_items or []), 0
     return kept + list(new_items or []), len(kept)
@@ -277,6 +292,14 @@ def union_with_baseline(section, prev_items, new_items):
     now = time.time()
     today = time.strftime("%Y-%m-%d")
 
+    # 清掉上一轮护栏留下的「本轮免复核」标记：defer 只对触发它的那一轮生效，
+    # 下一轮若仍大量缺失，才允许进入抽样复核。
+    verify_all = _verify_load()
+    _v = verify_all.get(section)
+    if _v and _v.pop("defer", None) is not None:
+        verify_all[section] = _v
+        _verify_save(verify_all)
+
     merged = {}
     for it in prev_items or []:
         k = _key_of(it)
@@ -320,6 +343,10 @@ def union_with_baseline(section, prev_items, new_items):
         v["rounds"] = int(v.get("rounds") or 0) + 1
         if pending:
             v["keys"] = sorted(set(pending))
+            # 本轮刚被「大量缺失」护栏拦下，禁止在同一轮里紧接着抽样复核：
+            # 复核只抽 3 条，一次补抓为空（源站对河南大分类就会偶发空返回）
+            # 就会把上千条整批判成下线（河南 1600+ 条事故的直接触发点）。
+            v["defer"] = 1
         verify_all[section] = v
         print("  [复核] 板块 %s 第 %d 次大量缺失（%d/%d 条），待抽样确认"
               % (section, v["rounds"], len(missed), len(merged)))
@@ -348,10 +375,34 @@ def union_with_baseline(section, prev_items, new_items):
 
 
 def verify_needed():
-    """达到 MISS_ROUNDS 次大量缺失、需要抽样复核的板块。"""
+    """达到 MISS_ROUNDS 次大量缺失、需要抽样复核的板块。
+
+    带 defer 的板块表示「本轮刚被批量护栏拦下」，同一轮不再复核，
+    留到下一轮；否则护栏与复核会互相拆台。
+    """
     st = _verify_load()
     return [sec for sec, v in st.items()
-            if int((v or {}).get("rounds") or 0) >= MISS_ROUNDS and (v or {}).get("keys")]
+            if int((v or {}).get("rounds") or 0) >= MISS_ROUNDS
+            and (v or {}).get("keys")
+            and not (v or {}).get("defer")]
+
+
+def verify_abort(section):
+    """复核无法得出结论（补抓本身为空/不完整）：保留全部条目，计数压回 1。
+
+    返回复核范围内的条数。
+    """
+    st = _verify_load()
+    v = st.pop(section, None) or {}
+    _verify_save(st)
+    keys = set(v.get("keys") or [])
+    miss = _miss_load()
+    sec_miss = miss.setdefault(section, {})
+    for k in keys:
+        sec_miss[k] = 1
+    miss[section] = {k: n for k, n in sec_miss.items() if n}
+    _miss_save(miss)
+    return len(keys)
 
 
 def verify_items(section):
@@ -381,6 +432,19 @@ def verify_resolve(section, still_present):
         return 0
     data = load_snapshot(section) or {}
     items = list(data.get("items") or [])
+    # 复核只抽 3 条，只适合确认「个别条目」下线；若待回收量本身就是整批
+    # （超过 MISS_BULK_MIN / MISS_BULK_RATIO），抽样无论命中与否都不足以证明
+    # 这批业务集体下架，直接拒绝回收并保留观察（河南 1600+ 条事故）。
+    if keys and items and len(keys) > max(MISS_BULK_MIN, int(len(items) * MISS_BULK_RATIO)):
+        print("  [复核] 板块 %s 待回收 %d 条（占 %d 条的 %.0f%%），"
+              "抽样无法证明整批下线，拒绝回收，保留观察"
+              % (section, len(keys), len(items),
+                 100.0 * len(keys) / max(1, len(items))))
+        for k in keys:
+            sec_miss[k] = 1
+        miss[section] = {k: n for k, n in sec_miss.items() if n}
+        _miss_save(miss)
+        return 0
     kept = [x for x in items if _key_of(x) not in keys]
     removed = len(items) - len(kept)
     if removed:

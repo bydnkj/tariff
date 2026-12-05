@@ -163,6 +163,13 @@ ROUND_DIFF_WARN = float(os.getenv("ROUND_DIFF_WARN") or "0.05")
 # 全网资费：源站按省返回不同子集且单轮必漏（实测同一分类两次 2828/2959），
 # 只有全网这一块多抓几轮取并集，其余省份仍单轮，整体耗时只多几分钟。
 QW_ROUNDS = max(1, int(os.getenv("QW_ROUNDS") or "3"))
+# 空结果重试：源站对个别省的大分类（河南「个人资费/套餐」1600+ 条）会偶发
+# 返回「请求成功但 beans 为空」的确定性空集（同一 IP+UA 配额耗尽时的表现）。
+# 实测连续 6 次抽样出现 1 次空返回；空集若被直接采信，该分类全部基线条目
+# 会被判成下架（河南曾在两轮之间整批掉 1600+ 条、下轮又整批补录）。
+# 因此空结果先换 UA 重试，重试用尽仍空才计入 empty_categories。
+EMPTY_RETRY = max(0, int(os.getenv("EMPTY_RETRY") or "2"))
+EMPTY_RETRY_WAIT = float(os.getenv("EMPTY_RETRY_WAIT") or "2.0")
 
 
 def _s(v):
@@ -400,7 +407,7 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
     lock = threading.Lock()
 
     def work(t1, t2):
-        key = f"{attr},{t1},{t2}"
+        key = f"{t1},{t2}"
         round_sizes = []
         cell_items = {}
         last_err = None
@@ -413,6 +420,15 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
             before = len(cell_items)
             try:
                 items = _fetch_cell(opener, attr, t1, t2, code, ua)
+                # 空结果换 UA 重试：源站偶发返回空集，不能当成「该分类没有业务」。
+                # 重试用尽仍空才落到 empty_keys（可能与基线比对后按「抓空」处理）。
+                for _try in range(EMPTY_RETRY):
+                    if items:
+                        break
+                    print(f"[fetch] 板块 {sec} 分类({t1},{t2}) 返回 0 条，"
+                          f"{EMPTY_RETRY_WAIT:g}s 后换 UA 重试({_try + 1}/{EMPTY_RETRY})")
+                    time.sleep(EMPTY_RETRY_WAIT)
+                    items = _fetch_cell(opener, attr, t1, t2, code, _pick_ua())
                 round_sizes.append(len(items))
                 for it in items:
                     # 跨分类同编号只留首个；同名但编号不同都要保留
@@ -443,7 +459,9 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
                        f"{last_err or '空结果'}")
                 if err not in errors:
                     errors.append(err)
-            print(f"[fetch] 板块 {sec} 分类({t1},{t2}) 抓取失败: {last_err or '空结果'}")
+            print(f"[fetch] 板块 {sec} 分类({t1},{t2}) "
+                  + ("抓空（重试后仍 0 条），按分类沿用基线"
+                     if last_err is None else f"抓取失败: {last_err}"))
             return
         with lock:
             for it in cell_items.values():
