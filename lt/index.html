@@ -3727,7 +3727,9 @@ if(document.readyState === "loading"){
    2) 脚本连续报错或启动失败（REAL_OK 一直为 false）时，自动带 _fresh 重载拉起，
       5 分钟内只自愈一次，避免死循环。 */
 (function(){
-  var SK = "uiState.v1", WK = "autoRepair.v1";
+  /* 每个站点（路径）各存一份现场，避免逛完子站把主站的标签/位置覆盖掉 */
+  var SK = "uiState.v2:" + location.pathname.replace(/\/index\.html$/, "/"),
+      WK = "autoRepair.v1";
   function read(k){ try{ return JSON.parse(sessionStorage.getItem(k) || "null"); }catch(e){ return null; } }
   function write(k, v){ try{ sessionStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 
