@@ -3792,13 +3792,13 @@ if(document.readyState === "loading"){
     });
     var n = 0;
     var apply = function(){
-      if(done || n++ > 40){ return; }
+      if(done || n++ > 100){ return; }
       if(Math.abs((window.scrollY || 0) - want) < 4){ done = true; return; }
       window.scrollTo(0, want);   // 内容异步渲染，高度不够时持续重试
     };
     apply();
     var iv = setInterval(apply, 600);
-    setTimeout(function(){ clearInterval(iv); }, 25000);
+    setTimeout(function(){ clearInterval(iv); }, 60000);
   }
 
   function cleanUrl(){
