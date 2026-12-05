@@ -11,7 +11,7 @@
   2) 记录条数、各省计数、names 数组一律不动
   3) 回填前后做完整性校验，不一致就直接放弃提交
 """
-import json, os, sys, urllib.request, urllib.error
+import json, os, subprocess, sys, urllib.request, urllib.error
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipelines"))
 from pipeline_common import split_history, _hist_ts_file  # noqa: E402
@@ -273,6 +273,37 @@ def main():
     print("缺失合计 %d，补齐 %d" % (total_missing, total_fixed))
     for r in report:
         print("  " + r)
+
+    # 工作流的提交步骤只 add data/，lt/dx/gd 的补录结果永远进不了仓库；
+    # 这里由脚本自己提交并推送，工作流随后会因工作区干净而空跑。
+    if total_fixed and os.environ.get("GITHUB_ACTIONS"):
+        _commit_and_push()
+
+
+def _git(*args):
+    return subprocess.run(["git"] + list(args), capture_output=True, text=True)
+
+
+def _commit_and_push():
+    paths = ["data", "lt/data", "dx/data", "gd/data"]
+    _git("add", "-A", *paths)
+    staged = _git("diff", "--cached", "--name-only").stdout or ""
+    if not staged.strip():
+        print("无可提交改动")
+        return
+    bad = [ln for ln in staged.splitlines() if not any(ln == p or ln.startswith(p + "/") for p in paths)]
+    if bad:
+        print("!! 暂存区出现非数据文件，放弃提交：%s" % bad[:5])
+        return
+    _git("commit", "-m", "backfill: 回填历史变更中未存快照的业务字段")
+    for i in range(3):
+        p = _git("push")
+        if p.returncode == 0:
+            print("已提交并推送 %d 个文件" % len(staged.splitlines()))
+            return
+        print("push 失败，尝试 rebase 后重试：%s" % ((p.stderr or "").strip()[:200]))
+        _git("pull", "--rebase", "--autostash")
+    print("!! 推送失败，请手工提交")
 
 
 def load_prov_at(path, sha):

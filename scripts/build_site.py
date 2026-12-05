@@ -551,21 +551,44 @@ def clean_shell_modified_records(history):
     只对该板块归零 modified（含 modified_names），added/removed 属
     真实变化、独立保留；不删除整条记录，其它板块不受影响。
     """
+    # 摘要里的 modified_details 已被拆到 data/hist/<ts>.json；只看摘要会把
+    # 上一轮刚产生的真实修改全部当成空壳归零，所以还要查一次分片。
+    _shard_cache = {}
+
+    def _shard(ts):
+        if ts in _shard_cache:
+            return _shard_cache[ts]
+        d = {}
+        try:
+            fp = os.path.join(ROOT, "data", "hist", _hist_ts_file(ts))
+            if os.path.exists(fp):
+                with open(fp, encoding="utf-8") as f:
+                    d = json.load(f) or {}
+        except Exception:
+            d = {}
+        _shard_cache[ts] = d
+        return d
+
     cleaned = []
     for rec0 in history:
         if not isinstance(rec0, dict) or rec0.get("recovered"):
             cleaned.append(rec0)
             continue
         rec = dict(rec0)          # 浅拷贝，避免污染上游 history
+        shard = _shard(str(rec0.get("ts") or ""))
         for sec, d in rec0.items():
             if sec == "ts" or not isinstance(d, dict):
                 continue
             mod = d.get("modified") or 0
             if mod <= 0:
                 continue
+            sd = shard.get(sec) if isinstance(shard.get(sec), dict) else {}
             has_detail = bool(d.get("modified_details")) or \
                          bool(d.get("modified_before")) or \
-                         bool(d.get("modified_after"))
+                         bool(d.get("modified_after")) or \
+                         bool(sd.get("modified_details")) or \
+                         bool(sd.get("modified_before")) or \
+                         bool(sd.get("modified_after"))
             if not has_detail:
                 # 空壳：仅序列化差异，无字段级明细 → 归零 modified
                 rec[sec] = {**d, "modified": 0, "modified_names": []}

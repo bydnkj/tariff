@@ -25,9 +25,11 @@ UI_PATHS = [
     "_headers",
     "logo.png",
     "icons",
-    "lt",
-    "dx",
-    "gd",
+    # 只保护子站页面本身：整个目录会把 lt/dx/gd 下的 data/ 也一起还原，
+    # 补录脚本写进去的子站数据会被静默丢掉。
+    "lt/index.html", "lt/sw.js", "lt/version.json", "lt/unicom_logo.webp",
+    "dx/index.html", "dx/sw.js", "dx/version.json", "dx/telecom_logo.webp",
+    "gd/index.html", "gd/sw.js", "gd/version.json", "gd/gb_logo.webp",
     # 旧目录名保留，防止历史分支上仍存在时漏保护
     "unicom",
     "telecom",
