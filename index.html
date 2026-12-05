@@ -4211,11 +4211,13 @@ function stdOpen(ri, ci, type, name){
     if(cw){ cw.style.display = "none"; }
     document.getElementById("hmMask").classList.add("on");
   };
-  if(STD.key === "mobile" && !c.modified_details && !c.added_details && !c.removed_details){
+  /* 四站 history 都已是「摘要 + 分片」，摘要里没有字段快照；
+     电信/联通/广电从抓取状态点进来时同样要按 ts 拉分片，否则只会提示未留存。 */
+  if(!c.modified_details && !c.added_details && !c.removed_details && !c.restored_details){
     document.getElementById("hmTitle").textContent = "加载详情…";
     document.getElementById("hmDiff").innerHTML = histEmptyBox("正在加载该轮变更详情…");
     document.getElementById("hmMask").classList.add("on");
-    cuDetBlock("mobile", r.ts, c.prov, function(blk){
+    cuDetBlock(STD.key, r.ts, c.prov, function(blk){
       if(blk){ Object.keys(blk).forEach(function(k){ c[k] = blk[k]; }); }
       paint();
     });
@@ -4414,19 +4416,22 @@ function cuHist(op, cb){
   return CU.histP[op];
 }
 function cuDetBlock(op, ts, prov, cb){
-  if(op !== "mobile"){ cb(null); return; }
-  if(CU.det[ts]){ cb(CU.det[ts][prov] || null); return; }
-  if(!CU.detP[ts]){
-    var u = CU_MAP[op].base + "hist/" + String(ts || "").replace(/[^0-9A-Za-z]/g, "-") + ".json";
-    CU.detP[ts] = __j(u).then(function(d){
-      CU.det[ts] = d || {};
-      return CU.det[ts];
+  var cfg = CU_MAP[op];
+  if(!cfg){ cb(null); return; }
+  /* 四站共用同一个 ts 的可能性很高，缓存键必须带运营商，否则会串数据 */
+  var key = op + "|" + ts;
+  if(CU.det[key]){ cb(CU.det[key][prov] || null); return; }
+  if(!CU.detP[key]){
+    var u = cfg.base + "hist/" + String(ts || "").replace(/[^0-9A-Za-z]/g, "-") + ".json";
+    CU.detP[key] = __j(u).then(function(d){
+      CU.det[key] = d || {};
+      return CU.det[key];
     }).catch(function(){
-      CU.det[ts] = {};
-      return CU.det[ts];
+      CU.det[key] = {};
+      return CU.det[key];
     });
   }
-  CU.detP[ts].then(function(d){ cb((d || {})[prov] || null); });
+  CU.detP[key].then(function(d){ cb((d || {})[prov] || null); });
 }
 function cuProvStat(op, sec){
   var st = CU.stat[op];
