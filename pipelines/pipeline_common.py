@@ -670,7 +670,14 @@ def split_history(data_dir: str) -> None:
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(slim_all, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp, hp)
-    # 清掉已滚出历史窗口的分片，避免仓库无限增长
+    # 清掉已滚出历史窗口的分片，避免仓库无限增长。
+    # 只按日期前缀清理更早的分片：历史已被瘦身、详情只存在于分片里，
+    # 若按“文件名不在本轮 keep 中”来判断，命名口径一变（或换了时区基准）
+    # 就会把仍然有效的分片整批删掉，条目点开从此永远空白。
+    oldest = min([_hist_day(rec.get("ts")) for rec in history if isinstance(rec, dict) and rec.get("ts")] or [""])
     for fn in os.listdir(hist_dir):
-        if fn.endswith(".json") and fn not in keep:
-            os.remove(os.path.join(hist_dir, fn))
+        if not fn.endswith(".json") or fn in keep:
+            continue
+        if oldest and fn[:10] >= oldest:
+            continue
+        os.remove(os.path.join(hist_dir, fn))
