@@ -2836,7 +2836,7 @@ function setView(v){
   }
   if(v === "custom"){ cuRender(); cuEnsure(); }
   if(v === "announce"){ renderAnnounce(); }
-  window.scrollTo({ top:0, behavior:"smooth" });
+  if(!window.__restoring){ window.scrollTo({ top:0, behavior:"smooth" }); }
 }
 /* 仅在切换 tab / 尺寸变化时居中；滚动时不再回拉，避免滑动被锁死 */
 function moveInd(el, center){
@@ -5829,28 +5829,74 @@ function __startBoot(){
   function read(k){ try{ return JSON.parse(sessionStorage.getItem(k) || "null"); }catch(e){ return null; } }
   function write(k, v){ try{ sessionStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 
-  window.__uiState = read(SK);
-  window.__saveUiState = function(){
-    try{
-      var idx = -1, tabs = document.querySelectorAll(".tab");
-      for(var i = 0; i < tabs.length; i++){ if(tabs[i].classList.contains("on")){ idx = i; break; } }
-      write(SK, { y: window.scrollY || 0, tab: idx });
-    }catch(e){}
+  var tabOf = function(){
+    var tabs = document.querySelectorAll(".tab");
+    for(var i = 0; i < tabs.length; i++){ if(tabs[i].classList.contains("on")){ return tabs[i]; } }
+    return null;
   };
+  /* 记录现场：标签页 + 滚动位置。主动刷新、关页、切后台都要能存下来，
+     之前只在版本跳转时调用，手动刷新就丢现场。 */
+  function saveState(){
+    try{
+      var t = tabOf();
+      write(SK, { y: window.scrollY || 0,
+                  v: t ? (t.getAttribute("data-v") || "") : "",
+                  ts: Date.now(),
+                  p: location.pathname.replace(/\/index\.html$/, "/") });
+    }catch(e){}
+  }
+  window.__saveUiState = saveState;
+  window.__uiState = read(SK);
+  (function bindSave(){
+    var timer = 0;
+    window.addEventListener("scroll", function(){
+      if(timer){ return; }
+      timer = setTimeout(function(){ timer = 0; saveState(); }, 350);
+    }, {passive:true});
+    window.addEventListener("pagehide", saveState);
+    window.addEventListener("beforeunload", saveState);
+    document.addEventListener("visibilitychange", function(){
+      if(document.visibilityState === "hidden"){ saveState(); }
+    });
+    document.addEventListener("click", function(e){
+      var tab = e.target && e.target.closest ? e.target.closest(".tab") : null;
+      if(tab){ setTimeout(saveState, 60); }
+    }, true);
+  })();
+
   function restore(){
     var s = window.__uiState;
-    if(!s){ return; }
     window.__uiState = null;
-    try{ sessionStorage.removeItem(SK); }catch(e){}
+    if(!s || !s.ts || Date.now() - s.ts > 6 * 3600 * 1000){ return; }
+    /* 同一浏览器里四个站点共用 sessionStorage，必须按路径隔离 */
+    if(s.p && s.p !== location.pathname.replace(/\/index\.html$/, "/")){ return; }
     try{
-      if(typeof s.tab === "number" && s.tab >= 0){
-        var t = document.querySelectorAll(".tab")[s.tab];
-        if(t){ t.click(); }
+      var tabs = document.querySelectorAll(".tab");
+      var t = null;
+      if(s.v){ t = document.querySelector('.tab[data-v="' + s.v + '"]'); }
+      if(!t && typeof s.tab === "number" && s.tab >= 0){ t = tabs[s.tab]; }
+      if(t && !t.classList.contains("on")){
+        window.__restoring = true;   // 切标签时会滚回顶部，恢复现场时跳过
+        t.click();
+        setTimeout(function(){ window.__restoring = false; }, 120);
       }
-    }catch(e){}
-    try{
-      if(s.y > 0){ [600, 1500, 3000].forEach(function(ms){ setTimeout(function(){ window.scrollTo(0, s.y); }, ms); }); }
-    }catch(e){}
+    }catch(e){ window.__restoring = false; }
+    var want = s.y || 0;
+    if(want <= 0){ return; }
+    var done = false;
+    var stop = function(){ done = true; };
+    ["wheel", "touchstart", "keydown"].forEach(function(ev){
+      window.addEventListener(ev, stop, {passive:true, once:true});
+    });
+    var n = 0;
+    var apply = function(){
+      if(done || n++ > 40){ return; }
+      if(Math.abs((window.scrollY || 0) - want) < 4){ done = true; return; }
+      window.scrollTo(0, want);   // 内容异步渲染，高度不够时持续重试
+    };
+    apply();
+    var iv = setInterval(apply, 600);
+    setTimeout(function(){ clearInterval(iv); }, 25000);
   }
 
   function cleanUrl(){
