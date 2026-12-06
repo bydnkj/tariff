@@ -460,7 +460,8 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
                 if err not in errors:
                     errors.append(err)
             print(f"[fetch] 板块 {sec} 分类({t1},{t2}) "
-                  + ("抓空（重试后仍 0 条），按分类沿用基线"
+                  + ("源站返回空（UA 重试后仍 0 条），无新增；"
+                     "快照层按分类沿用基线（若有）"
                      if last_err is None else f"抓取失败: {last_err}"))
             return
         with lock:
@@ -495,7 +496,8 @@ def _pack(sec: str, items: list, errors: list, failed_keys=None, empty_keys=None
     failed_categories：请求抛异常的分类（接口挂了）。
     empty_categories ：请求成功但返回 0 条的分类（可能真没业务，也可能被限流）。
     下游用它们区分「源站这批业务真没了」和「这个接口本轮没返回」：前者可以
-    整板块跳过等下一轮，后者只能按分类沿用基线，不能把整块判成没数据。
+    整板块跳过等下一轮，后者交由快照层按分类沿用基线（无基线条目则跳过），
+    不能把整块判成没数据。
     """
     return {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),

@@ -904,6 +904,10 @@ def main():
         _p = os.path.join(DATA, sec + ".json")
         _out = dict(_j or {})
         _out["items"] = _merged
+        # 线上文件含全网并入条目，记录合并前条数供 selfcheck 做同口径比较；
+        # 否则「省份快照 1395」会被拿去和「含全网 4329」比，误报缩水。
+        _out["province_total"] = len(_items)
+        _out["qw_merged_total"] = len(_merged)
         with open(_p, "w", encoding="utf-8") as f:
             json.dump(_out, f, ensure_ascii=False, separators=(",", ":"))
 

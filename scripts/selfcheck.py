@@ -111,6 +111,12 @@ def main():
     for s in sections:
         sec = s.get("section")
         total = s.get("total") or 0
+        # 线上省份文件可能已并入「全网适用本省」条目（当前为北京），直接与
+        # 省份快照比较会产生缩水误报（1395 vs 4329）。优先用 build_site 写入
+        # 的合并前条数做同口径比较；旧数据没有该字段时仍退回 latest.json。
+        online = load(os.path.join(DATA, sec + ".json"))
+        if online and online.get("province_total") is not None:
+            total = int(online["province_total"] or 0)
         snap = load(os.path.join(SNAP, sec + ".json"))
         if not snap:
             continue
