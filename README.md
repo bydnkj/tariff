@@ -11,12 +11,7 @@
 > `mobile-heartbeat.yml` / `ops-heartbeat.yml` / `build-watchdog.yml` 按数据陈旧度兜底，
 > 绕开 GitHub schedule 丢触发 / 数小时延迟。
 
-## 在线访问
 
-- 中国移动：<https://rdtscx.github.io/tariff/>
-- 中国联通：<https://rdtscx.github.io/tariff/lt/>
-- 中国电信：<https://rdtscx.github.io/tariff/dx/>
-- 中国广电：<https://rdtscx.github.io/tariff/gd/>
 
 ## 数据说明
 
