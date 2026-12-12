@@ -3,13 +3,15 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-12 09:43:41",
-   "changed": false,
+   "fetch": "2026-12-12 12:47:32",
+   "changed": true,
    "add": 0,
    "del": 0,
-   "mod": 0,
-   "rst": 2,
-   "samples": []
+   "mod": 1,
+   "rst": 0,
+   "samples": [
+    "湖南：“京”喜月包28元档"
+   ]
   },
   {
    "key": "unicom",
@@ -29,20 +31,20 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-12 08:56:52",
-   "changed": false,
-   "add": 1,
+   "fetch": "2026-12-12 12:09:34",
+   "changed": true,
+   "add": 2,
    "del": 0,
    "mod": 0,
    "rst": 0,
    "samples": [
-    "青海：电信无忧卡201905"
+    "湖北：FTTR(主网关)+AI摄像头必选包"
    ]
   },
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-12 09:42:28",
+   "fetch": "2026-12-12 12:29:37",
    "changed": false,
    "add": 4,
    "del": 0,
