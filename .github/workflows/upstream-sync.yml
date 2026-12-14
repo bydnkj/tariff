@@ -1,0 +1,103 @@
+name: 自动同步上游核心更新
+
+# 每隔 6 小时检查上游 rdtscx/tariff 是否有「核心代码」更新，有则自动同步并推送。
+# 只同步代码/脚本/工作流，不同步数据（数据由本站各抓取任务自行生成）。
+# 本站个性化（README 域名）在同步后自动还原。
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # UTC 00:00 / 06:00 / 12:00 / 18:00，即北京时间 08:00 / 14:00 / 20:00 / 02:00
+  workflow_dispatch:        # 支持在 Actions 页手动点击运行
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-core-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出本站仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: 拉取上游 main
+        run: |
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream https://github.com/rdtscx/tariff.git
+          git fetch --depth=1 upstream +refs/heads/main:refs/remotes/upstream/main
+          echo "上游最新: $(git rev-parse --short upstream/main)"
+
+      - name: 计算并同步核心代码
+        id: do_sync
+        shell: bash
+        run: |
+          set -e
+
+          # 1) 上游全部文件
+          git ls-tree -r --name-only upstream/main > /tmp/up_all.txt
+
+          # 2) 排除「数据 / 产物 / 缓存」路径，只保留核心代码
+          #    - data/ 与 */data/ : 四站各省数据与历史快照
+          #    - reports/        : 日志报告（由 log-report 生成）
+          #    - version*.json   : 版本标记（由构建流程生成）
+          #    - site-bundle.*   : 站点打包（由 bundle-sync 生成）
+          #    - tariff-fetch-source.zip : 源码包（由 zip-sync 生成）
+          #    - pipelines/mobile/snapshots/ : 抓取快照
+          grep -vE '^(data/|[^/]+/data/|reports/|version\.json$|version-days\.json$|site-bundle\.(json|zip)$|tariff-fetch-source\.zip$|pipelines/mobile/snapshots/)' \
+            /tmp/up_all.txt > /tmp/core.txt || true
+
+          # 3) 逐文件比较 blob 哈希，找出真正有变化的核心文件
+          : > /tmp/diff.txt
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            uh=$(git rev-parse "upstream/main:$f" 2>/dev/null || echo NA)
+            ch=$(git rev-parse "HEAD:$f" 2>/dev/null || echo NA)
+            [ "$uh" != "$ch" ] && echo "$f" >> /tmp/diff.txt
+          done < /tmp/core.txt
+
+          echo "检测到 $(wc -l < /tmp/diff.txt) 个核心文件有更新："
+          cat /tmp/diff.txt
+          if [ ! -s /tmp/diff.txt ]; then
+            echo "核心代码无变化，跳过同步。"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 4) 只检出变化的核心文件（不删除本站独有的历史快照与数据）
+          while IFS= read -r f; do
+            git checkout upstream/main -- "$f"
+          done < /tmp/diff.txt
+
+          # 5) 还原本站个性化：README 访问域名改回本站
+          if [ -f README.md ]; then
+            sed -i 's#rdtscx\.github\.io/tariff#bydnkj.github.io/tariff#g' README.md
+          fi
+
+          # 6) 提交并推送
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "还原个性化后无净变化，跳过提交。"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "synced_files<<EOF" >> "$GITHUB_OUTPUT"
+          cat /tmp/diff.txt >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          git commit -m "chore(sync): 自动同步上游核心更新 $(date -u +%Y-%m-%dT%H%MZ)"
+          git push origin HEAD:main
+
+      - name: 汇总
+        run: |
+          echo "是否发生同步: ${{ steps.do_sync.outputs.changed }}"
+          echo "同步文件:"
+          echo "${{ steps.do_sync.outputs.synced_files }}"
+          echo "说明: 数据文件未同步，由本站抓取任务按各自计划更新；Pages 会随本次推送自动重建。"
