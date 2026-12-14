@@ -93,7 +93,19 @@ jobs:
           cat /tmp/diff.txt >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
           git commit -m "chore(sync): 自动同步上游核心更新 $(date -u +%Y-%m-%dT%H%MZ)"
-          git push origin HEAD:main
+
+          # 抓取任务每 2 小时也在推送数据，checkout 到 push 之间远端可能已前进。
+          # 推送前先 rebase 到最新 main：本任务只改核心代码、抓取只改数据，互不冲突。
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              echo "推送成功（第 $attempt 次尝试）"
+              break
+            fi
+            echo "第 $attempt 次推送被拒绝，重试..."
+            git rebase --abort 2>/dev/null || true
+          done
 
       - name: 汇总
         run: |
