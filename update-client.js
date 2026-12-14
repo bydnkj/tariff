@@ -1,0 +1,382 @@
+/* 流式更新包客户端（主站与三个子站共用）
+   1) 读取 data/updates/manifest.json，按“最新包 → 较早包”顺序下载；
+   2) 每个包用 DecompressionStream('gzip') 边下载边解压；
+   3) 新包先写入缓存，旧包只补尚未写过的文件，因此先就绪的是最新数据；
+   4) 全程静默写入缓存，不刷新页面，不打断用户当前浏览。
+   若本地版本早于 manifest.cutoff，则回退到普通轻量预取，避免用残缺增量拼数据。
+   浏览器不支持 DecompressionStream 时，按 manifest 的文件清单走普通 HTTP 数据加载。 */
+(function () {
+  var SITE = location.pathname.replace(/\/index\.html$/, '/');
+  if (SITE.slice(-1) !== '/') SITE += '/';
+  var PACK_KEY = 'tariffPack.v1:' + SITE;
+  var BASE_KEY = 'tariffPackBase:' + SITE;
+  /* v2：PACK_KEY 只代表“完整更新包已成功写入缓存”的版本。
+     prefetch.js 的 tariffPrefetch.v1 只是首屏轻量预取版本，可能只抓了 latest/默认省，
+     绝不能把它当成完整包基准，否则会把增量包永久跳过。 */
+  var SCHEMA_KEY = 'tariffPackSchema.v2:' + SITE;
+  var SCHEMA = '2';
+  var BOOT_LOCAL = '';
+  try { BOOT_LOCAL = localStorage.getItem(PACK_KEY) || ''; } catch (e) {}
+
+  function norm(v) {
+    var s = String(v || '').replace(/[^0-9]/g, '');
+    if (s.length === 8) s += '000000';
+    return s.slice(0, 14);
+  }
+  function abs(p) {
+    try { return new URL(p, location.origin + SITE).href; } catch (e) { return p; }
+  }
+  function getJson(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      return r && r.ok ? r.json() : null;
+    }).catch(function () { return null; });
+  }
+  function readGzip(response, meta) {
+    if (!window.DecompressionStream || !response.body) {
+      return Promise.reject(new Error('DecompressionStream unavailable'));
+    }
+    /* 静态托管若给 .gz 自动加了 Content-Encoding: gzip，浏览器已解压，
+       不能再套一层 DecompressionStream。 */
+    if ((response.headers.get('content-encoding') || '').toLowerCase() === 'gzip') {
+      return response.text();
+    }
+    /* 流式下载：在解压前串一个计数 TransformStream，边下边上报进度，
+       解压也是流式的（pipeThrough），不等待整包下载完才开始处理。 */
+    var total = Number(response.headers.get('content-length') || 0);
+    var loaded = 0, src = response.body;
+    try {
+      var counter = new TransformStream({
+        transform: function (chunk, ctrl) {
+          loaded += chunk.length;
+          try {
+            window.dispatchEvent(new CustomEvent('tariff-pack-progress', {
+              detail: { id: meta && meta.id, loaded: loaded, total: total }
+            }));
+          } catch (e) {}
+          ctrl.enqueue(chunk);
+        }
+      });
+      src = response.body.pipeThrough(counter);
+    } catch (e) { src = response.body; }
+    var stream = src.pipeThrough(new DecompressionStream('gzip'));
+    var reader = stream.getReader();
+    var chunks = [];
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) {
+          var size = 0, i;
+          for (i = 0; i < chunks.length; i++) size += chunks[i].length;
+          var out = new Uint8Array(size), off = 0;
+          for (i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+          return new TextDecoder('utf-8').decode(out);
+        }
+        chunks.push(r.value);
+        return pump();
+      });
+    }
+    return pump();
+  }
+  function applyFiles(files) {
+    if (!('serviceWorker' in navigator)) return Promise.resolve(false);
+    return navigator.serviceWorker.ready.then(function (reg) {
+      var worker = reg.active || navigator.serviceWorker.controller;
+      if (!worker) return false;
+      return new Promise(function (resolve) {
+        var ch = new MessageChannel(), done = false;
+        /* 一个更新包可能一次写入 40~70 个 JSON 文件，移动端 15 秒偏紧，
+           会把成功应用误判为失败，导致 PACK_KEY 永远不前进。 */
+        var timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 90000);
+        ch.port1.onmessage = function (ev) {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          resolve(!!(ev.data && ev.data.ok));
+        };
+        worker.postMessage({ type: 'apply-pack', files: files }, [ch.port2]);
+      });
+    }).catch(function () { return false; });
+  }
+  /* 不支持 DecompressionStream 的浏览器：不碰 .json.gz，
+     直接按 manifest 记录的文件清单走普通 HTTP 数据加载，再写入同一份 SW 缓存。
+     这样不会白屏，也不会把“无法解压”当成更新失败；网络请求仍然只是增量文件。 */
+  function normalApply(manifest, localN, bootstrap) {
+    packBusy(true);
+    var files = [], seen = Object.create(null);
+    var packages = (manifest.packages || []).filter(function (p) {
+      return p && p.to && norm(p.to) > localN;
+    }).sort(function (a, b) {
+      return norm(b.to).localeCompare(norm(a.to));
+    });
+    /* 引导模式：首次打开没有基准时只补最新一包，避免一次拉几十个大包 */
+    if (bootstrap) packages = packages.slice(0, 1);
+    packages.forEach(function (p) {
+      (p.files || []).forEach(function (path) {
+        if (typeof path !== 'string' || path.indexOf('data/') !== 0 || seen[path]) return;
+        seen[path] = 1; files.push(path);
+      });
+    });
+    if (!files.length) { packBusy(false); return Promise.resolve(false); }
+    /* latest.json 负责页面顶部时间和版本判断，必须最先写入。 */
+    if (!seen['data/latest.json']) files.unshift('data/latest.json');
+    files.sort(function (a, b) {
+      if (a === 'data/latest.json') return -1;
+      if (b === 'data/latest.json') return 1;
+      return 0;
+    });
+    var total = files.length, done = 0, failed = 0;
+
+    function fetchJson(path) {
+      var attempt = 0;
+      function one() {
+        var url = abs(path) + '?_fresh=1&_fallback=' + Date.now();
+        return fetch(url, { cache: 'no-store' }).then(function (resp) {
+          if (!resp || !resp.ok) throw new Error('HTTP ' + (resp && resp.status));
+          return resp.json();
+        }).catch(function (err) {
+          attempt++;
+          if (attempt >= 3) throw err;
+          return new Promise(function (resolve) { setTimeout(resolve, 300 * attempt); }).then(one);
+        });
+      }
+      return one();
+    }
+
+    function worker() {
+      var path = files.shift();
+      if (!path) return Promise.resolve();
+      return fetchJson(path).then(function (json) {
+        return applyFiles([{ url: abs(path), body: JSON.stringify(json) }]).then(function (ok) {
+          if (ok) done++; else failed++;
+          return worker();
+        });
+      }).catch(function () {
+        failed++;
+        return worker();
+      });
+    }
+
+    var workers = [];
+    /* 4 路并发：普通文件模式没有 gzip 的流式优势，串行下载 30~50 个文件会很慢。 */
+    for (var i = 0; i < 4; i++) workers.push(worker());
+    return Promise.all(workers).then(function () {
+      if (failed || done !== total) return false;
+      try {
+        localStorage.setItem(PACK_KEY, bootstrap ? String(packages[0].to) : String(manifest.version));
+        localStorage.setItem(PACK_KEY + ':at', String(Date.now()));
+        localStorage.setItem(SCHEMA_KEY, SCHEMA);
+        sessionStorage.removeItem(BASE_KEY);
+      } catch (e) {}
+      try {
+        window.dispatchEvent(new CustomEvent('tariff-pack-complete', {
+          detail: { version: manifest.version, count: done, total: total, fallback: true }
+        }));
+      } catch (e) {}
+      return true;
+    }).then(function () { packBusy(false); }, function () { packBusy(false); });
+  }
+
+  function run() {
+    if (!navigator.onLine || !('serviceWorker' in navigator)) return;
+    var canStream = !!(window.DecompressionStream && window.ReadableStream && window.TextDecoder);
+    var local = '';
+    var savedBase = '';
+    var packLocal = '';
+    var schema = '';
+    try {
+      savedBase = sessionStorage.getItem(BASE_KEY) || '';
+      packLocal = localStorage.getItem(PACK_KEY) || '';
+      schema = localStorage.getItem(SCHEMA_KEY) || '';
+      local = packLocal || savedBase || BOOT_LOCAL;
+    } catch (e) { local = BOOT_LOCAL; }
+    try { if (!savedBase && local) sessionStorage.setItem(BASE_KEY, local); } catch (e) {}
+    /* 首次打开没有完整更新包基准：以前直接 return，导致 PACK_KEY 永远为空
+       （只有包完整落盘才会写入），形成「没有基准就永不下载包 → 永远没有基准」
+       的死结，四站全量抓取产生的新压缩更新包对全新用户完全不落盘。
+       改为引导模式：只流式下载最新一包，成功后把 PACK_KEY 推进到该包版本，
+       之后每轮就能正常走增量更新包链路并触发主动刷新。 */
+    var bootstrap = !local;
+    getJson(abs('data/updates/manifest.json') + '?_fresh=1&_t=' + Date.now()).then(function (manifest) {
+      if (!manifest || !manifest.version || !Array.isArray(manifest.packages)) return;
+
+      /* v2 一次性自愈：旧客户端的 PACK_KEY 可能被轻量预取或半包推进到新版本，
+         但实际只缓存了 latest/默认省。此时把基准退回最早的包起点，重放完整增量。 */
+      if (packLocal && schema !== SCHEMA) {
+        var earliest = '';
+        manifest.packages.forEach(function (p) {
+          if (p && p.from && (!earliest || norm(p.from) < norm(earliest))) earliest = p.from;
+        });
+        if (earliest) {
+          local = earliest;
+          try {
+            localStorage.setItem(BASE_KEY, local);
+            sessionStorage.setItem(BASE_KEY, local);
+          } catch (e) {}
+        }
+      }
+
+      var localN = norm(local), versionN = norm(manifest.version), cutoffN = norm(manifest.cutoff);
+      if (localN && versionN && localN >= versionN) {
+        try {
+          localStorage.setItem(SCHEMA_KEY, SCHEMA);
+          sessionStorage.removeItem(BASE_KEY);
+        } catch (e) {}
+        return;
+      }
+      if (cutoffN && localN && localN < cutoffN) return;
+      if (!canStream) return normalApply(manifest, localN, bootstrap);
+      var packages = manifest.packages.filter(function (p) {
+        return p && p.to && p.file && norm(p.to) > localN;
+      }).sort(function (a, b) {
+        return norm(b.to).localeCompare(norm(a.to));
+      });
+      if (bootstrap) packages = packages.slice(0, 1);
+      if (!packages.length) return;
+      var seen = Object.create(null);
+      var applied = 0;
+      var failed = 0;
+      packBusy(true);
+      var firstApplied = false;      /* 首个包成功 → 立即通知页面先展示 */
+      var firstFailed = packages.length;  /* 从最新包起第一个失败的位置，用于安全推进版本 */
+      function noteFailed(i) {
+        failed++;
+        if (i < firstFailed) firstFailed = i;
+      }
+      function next(i) {
+        if (i >= packages.length) return Promise.resolve();
+        var p = packages[i];
+        /* 不按累计时间判定失败：慢网下更新包可能要下很久，
+           掐断后会被当成失败并反复重试，缓存版本永远不前进。
+           只有真实网络错误 / HTTP 失败才走 noteFailed 跳过该包。 */
+        var opts = { cache: 'no-store' };
+        return fetch(abs(p.file) + '?_t=' + Date.now(), opts).then(function (resp) {
+          if (!resp || !resp.ok) { noteFailed(i); return next(i + 1); }
+          return readGzip(resp, { id: p.id }).then(function (text) {
+            var bundle = JSON.parse(text);
+            var files = [], paths = [];
+            Object.keys(bundle.files || {}).forEach(function (path) {
+              if (seen[path]) return;
+              paths.push(path);
+              files.push({ url: abs(path), body: JSON.stringify(bundle.files[path]) });
+            });
+            return applyFiles(files).then(function (ok) {
+              if (ok) {
+                paths.forEach(function(path){ seen[path] = 1; });
+                applied++;
+                /* 先加载出来的数据先展示：首个包落盘立刻发事件，页面软重绘；
+                   后续包仍按最新→最旧顺序补齐，不打断用户浏览。 */
+                if (!firstApplied) {
+                  firstApplied = true;
+                  try {
+                    window.dispatchEvent(new CustomEvent('tariff-pack-first', {
+                      detail: { version: p.to, files: paths.length, total: packages.length }
+                    }));
+                  } catch (e) {}
+                }
+                try {
+                  window.dispatchEvent(new CustomEvent('tariff-pack-applied', {
+                    detail: { version: p.to, done: i + 1, total: packages.length }
+                  }));
+                } catch (e) {}
+              } else {
+                noteFailed(i);
+              }
+              return next(i + 1);
+            }).catch(function () { noteFailed(i); return next(i + 1); });
+          }).catch(function () { noteFailed(i); return next(i + 1); });
+        }).catch(function () { noteFailed(i); return next(i + 1); });
+      }
+      next(0).then(function () {
+        /* 一个包都没成功（浏览器流式解压能力异常 / 包全损坏）→ 回落普通载入，
+           正常加载最新内容，绝不白屏。 */
+        if (!applied) return normalApply(manifest, localN, bootstrap);
+        /* 只推进到「从最新包开始连续成功」的那一段版本。中间有一包失败时，
+           下次运行会把它和更旧的包重新拉一遍，不会因单包损坏而永远卡在旧版本、
+           每 10 分钟重复下载全部 26 个包。 */
+        var full = firstFailed >= packages.length;
+        var safeVersion = full
+          ? (bootstrap ? String(packages[0].to) : String(manifest.version))
+          : (firstFailed > 0 ? String(packages[firstFailed - 1].to) : '');
+        if (!safeVersion) return;
+        try {
+          localStorage.setItem(PACK_KEY, safeVersion);
+          localStorage.setItem(PACK_KEY + ':at', String(Date.now()));
+          localStorage.setItem(SCHEMA_KEY, SCHEMA);
+          if (full) sessionStorage.removeItem(BASE_KEY);
+        } catch (e) {}
+        try {
+          window.dispatchEvent(new CustomEvent(full ? 'tariff-pack-complete' : 'tariff-pack-partial', {
+            detail: { version: safeVersion, count: applied, total: packages.length,
+                      partial: !full, failed: failed }
+          }));
+        } catch (e) {}
+      }).then(function () { packBusy(false); }, function () { packBusy(false); });
+    }).catch(function () { packBusy(false); });
+  }
+
+
+  /* 更新包完整落盘后：整页刷新一次，刷新前保存现场，刷新后由页面脚本恢复。
+     同一站点同一版本只执行一次，避免 SW/多包事件造成反复刷新。 */
+  var RELOAD_KEY = 'tariffAutoReload.v1:' + SITE;
+  /* 短窗口去重：更新包客户端与历史小包客户端共用一次整页刷新，
+     4 秒内已有刷新就不再各刷一次（避免打断用户浏览与重复下载）。 */
+  var RELOAD_AT_KEY = 'tariffAutoReloadAt.v1:' + SITE;
+  function packBusy(v) { try { window.__tariffPackBusy = v; } catch (e) {} }
+  /* 与 framework-guard 一致：流式落盘期间挂起整页刷新。
+     否则「历史小包完全落盘」触发的刷新会掐断正在下载的更新包 gzip 流，
+     造成同一个包重复下载、页面被连刷两次。 */
+  function packsBusy() { return !!(window.__tariffPackBusy || window.__tariffHistBusy); }
+  function waitIdle(cb, deadline) {
+    if (!packsBusy() || Date.now() > deadline) { cb(); return; }
+    setTimeout(function () { waitIdle(cb, deadline); }, 300);
+  }
+  function reloadOnce(version) {
+    version = String(version || '');
+    if (!version) return;
+    try {
+      if (localStorage.getItem(RELOAD_KEY) === version) return;
+      var at = parseInt(sessionStorage.getItem(RELOAD_AT_KEY) || '0', 10) || 0;
+      if (Date.now() - at < 4000) return;
+      localStorage.setItem(RELOAD_KEY, version);
+    } catch (e) {}
+    function doReload() {
+      /* 执行时才写去重标记：两条链路等空闲期间先到者刷新，后者 4 秒内跳过 */
+      try {
+        var at = parseInt(sessionStorage.getItem(RELOAD_AT_KEY) || '0', 10) || 0;
+        if (Date.now() - at < 4000) return;
+        sessionStorage.setItem(RELOAD_AT_KEY, String(Date.now()));
+      } catch (e) {}
+      try {
+        if (window.__saveUiState) window.__saveUiState();
+      } catch (e) {}
+      var u = location.href.split('#')[0]
+        .replace(/([?&])_(t|fresh|sync|r)=[^&]*/g, '$1')
+        .replace(/[?&]$/, '').replace(/\?&/g, '?');
+      u += (u.indexOf('?') >= 0 ? '&' : '?') + '_fresh=1&_t=' + Date.now();
+      location.replace(u);
+    }
+    if (document.visibilityState === 'hidden') {
+      var onVis = function () {
+        document.removeEventListener('visibilitychange', onVis);
+        doReload();
+      };
+      document.addEventListener('visibilitychange', onVis);
+      return;
+    }
+    setTimeout(function () { waitIdle(doReload, Date.now() + 90000); }, 600);
+  }
+  window.__tariffReloadOnce = reloadOnce;
+  window.addEventListener('tariff-pack-complete', function (ev) {
+    reloadOnce(ev && ev.detail && ev.detail.version);
+  });
+
+  if (document.readyState === 'complete') run();
+  else window.addEventListener('load', run);
+
+  /* 页面长时间停留时也要能发现新落盘的包：每 10 分钟静默检查一次，
+     回到前台立即检查。已有版本会直接返回，不会重复下载或刷新。 */
+  setInterval(function () {
+    if (document.visibilityState === 'visible') run();
+  }, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') run();
+  });
+})();

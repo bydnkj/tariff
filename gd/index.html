@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light" data-op="broadnet">
+<html lang="zh-CN" data-fw-hash="a705a378" data-theme="light" data-op="broadnet">
 <head>
 <script>
 /* 多线路跳线守卫：当前只启用 GitHub Pages 直连，其余线路为预留接口（enabled:false）。
@@ -1107,6 +1107,8 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 .mini-bars > * + *{margin-left:3px}
 .bars > * + *{margin-top:11px}
 </style>
+  <script src="../line-router.js"></script>
+  <script src="../framework-guard.js"></script>
 </head>
 <body>
 <div class="aurora"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
@@ -1353,7 +1355,7 @@ var DATA_BASE = "./data/";
 var SYNC_FRESH = /[?&]_sync=1/.test(location.search);
 /* 纠偏刷新只在最初 60 秒内强制直取数据，之后回归缓存，避免整场会话都走网络 */
 if(SYNC_FRESH){ setTimeout(function(){ SYNC_FRESH = false; }, 60000); }
-var APP_VER = "ff734ba50e";
+var APP_VER = "eb13f358a3";
 function bjTime(s){
   // 数据文件里的时间戳是 UTC，展示层统一转北京时间；解析不了就原样返回
   var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(String(s || ""));
@@ -1366,27 +1368,81 @@ function bjTime(s){
 }
 var CK_WF = "gb-build.yml";
 var REAL_OK = false;
-function __j(u){
+function __dec(j){
+  /* v3 紧凑板块：字段名抽成 f、重复值抽成 d，这里还原成 {name,fields}。
+     页面其余逻辑仍按原结构使用，搜索/筛选/详情不需要改。 */
+  if(j && j.v === 4 && Array.isArray(j.sf) && j.maps){
+    /* v4 历史分片：23 个字段名与大量重复值只存一份。 */
+    var sk = j.sf, sdict = j.sd || {};
+    Object.keys(j.maps).forEach(function(prov){
+      var block = j[prov] || (j[prov] = {});
+      Object.keys(j.maps[prov]).forEach(function(cat){
+        var spec = j.maps[prov][cat], out = {};
+        Object.keys(spec.rows || {}).forEach(function(biz){
+          var row = spec.rows[biz], fields = {};
+          for(var i=0;i<sk.length;i++){
+            var v = row[i], k = sk[i];
+            if(v === null || v === undefined || v === "") continue;
+            if(typeof v === "number" && sdict[k] && sdict[k][v] !== undefined) v = sdict[k][v];
+            fields[k] = v;
+          }
+          out[biz] = (spec.m === "i") ? {name: biz, fields: fields} : fields;
+        });
+        block[cat] = out;
+      });
+    });
+    return j;
+  }
+  if(!j || j.v !== 3 || !Array.isArray(j.f) || !Array.isArray(j.items)) return j;
+  var keys = j.f, dicts = j.d || {}, objMode = (j.m === "o");
+  j.items = j.items.map(function(row){
+    var o = objMode ? {} : {name: row[0], fields: {}};
+    for(var i=0;i<keys.length;i++){
+      var v = objMode ? row[i] : row[i+1], k = keys[i];
+      if(v === null || v === undefined || v === "") continue;
+      if(typeof v === "number" && dicts[k] && dicts[k][v] !== undefined) v = dicts[k][v];
+      if(objMode){
+        var ps = k.split("."), cur = o;
+        for(var pi=0; pi<ps.length-1; pi++){
+          if(!cur[ps[pi]] || typeof cur[ps[pi]] !== "object") cur[ps[pi]] = {};
+          cur = cur[ps[pi]];
+        }
+        cur[ps[ps.length-1]] = v;
+      } else o.fields[k] = v;
+    }
+    return o;
+  });
+  return j;
+}
+function __j(u, fresh){
   // 统一按天版本号请求，允许浏览器与 Service Worker 缓存：
   //   老用户先读本地缓存秒开，SW 后台静默回源比对，服务端有更新则覆盖缓存（增量更新）。
   //   跨天版本号变化自动取新；实时性由 SW 的后台更新保证，不再对小文件 no-store 强制回源。
   var sep = (u.indexOf("?") >= 0) ? "&" : "?";
   var d = new Date();
   var q = "_d=" + d.getFullYear() + (d.getMonth() + 1) + d.getDate();
-  if(SYNC_FRESH){ q += "&_fresh=1"; }   /* 自动纠偏刷新时绕过 SW 缓存 */
-  return fetch(u + sep + q, {cache:"default"}).then(function(r){
+  if(SYNC_FRESH || fresh){ q += "&_fresh=1"; }   /* 自动纠偏刷新时绕过 SW 缓存 */
+  if(fresh){ q += "&_=" + Date.now(); }
+  return fetch(u + sep + q, {cache: fresh ? "no-store" : "default"}).then(function(r){
     if(!r.ok){ throw new Error(u + " HTTP " + r.status); }
-    return r.json();
+    return r.json().then(__dec);
   });
 }
-function __loadSec(sec){
+function __loadSec(sec, force){
+  /* 切换省份必须拿该省完整业务列表：force=true 走 _fresh 网络优先。 */
+  if(force){
+    return fetch(DATA_BASE + sec + ".json?_fresh=1&_=" + Date.now(), {cache:"no-store"})
+      .then(function(r){ if(!r.ok){ throw new Error("HTTP " + r.status); } return r.json(); })
+      .then(__dec)
+      .then(function(j){ return (j && j.items) ? j.items : []; });
+  }
   return __j(DATA_BASE + sec + ".json").then(function(j){ return (j && j.items) ? j.items : []; });
 }
 var __provP = {}, __qP = null;
-function __ensureProv(sec){
+function __ensureProv(sec, force){
   sec = sec || state.prov;
   if(__provP[sec]){ return __provP[sec]; }
-  __provP[sec] = __loadSec(sec).then(function(pi){
+  __provP[sec] = __loadSec(sec, force).then(function(pi){
     var items = __normItems(pi || []); __tag(items);
     if(sec === state.prov){
       D.items = items; D._provReady = true;
@@ -1400,9 +1456,9 @@ function __ensureProv(sec){
   }).catch(function(){ if(sec === state.prov){ D._provReady = true; try{ renderList("p"); }catch(e){} } __provP[sec] = null; return []; });
   return __provP[sec];
 }
-function __ensureQuan(){
+function __ensureQuan(force){
   if(__qP){ return __qP; }
-  __qP = __loadSec("quanguo").then(function(qi){
+  __qP = __loadSec("quanguo", force).then(function(qi){
     D.qitems = __normItems(qi || []); __tag(D.qitems); D._qReady = true;
     if(!D.stats.quanguo_total && D.qitems){ D.stats.quanguo_total = D.qitems.length; }
     var e2 = true;
@@ -1529,8 +1585,9 @@ function __fail(e){
   var t = document.getElementById("toast");
   if(t){ t.textContent = msg; t.classList.add("on"); }
 }
-function __bootReal(){
-  return __j(DATA_BASE + "latest.json").then(function(latest){
+function __bootReal(opts){
+  opts = opts || {};
+  return __j(DATA_BASE + "latest.json", opts.fresh).then(function(latest){
     latest = latest || {};
     D.updated = latest.updated || "";
     var ps = latest.prov_stats || {};
@@ -1576,14 +1633,66 @@ function __bootReal(){
       });
     })();
     rebuildProv();
-    state.prov = def;
-    D.items = [];
-    D.qitems = null;
+    if(!opts.keepState){ state.prov = def; }
+    if(!opts.keepData){ D.items = []; D.qitems = null; }
     D.history = __normHist(D.history);
     REAL_OK = true;
-    try { boot(); } catch(e) { if(window.console){ console.error(e); } }
+    if(!opts.silent){ try { boot(); } catch(e) { if(window.console){ console.error(e); } } }
   }).catch(__fail);
 }
+
+function __refreshChrome(){
+  try{
+    var u = document.getElementById("updTxt");
+    if(u){ u.textContent = "更新于 " + (bjTime(D.updated) || "—"); }
+    var nc = document.getElementById("navCnt");
+    if(nc){ var t = (D.stats && (D.stats.total || D.stats.hunan_total)) || 0; nc.textContent = fmt(t); }
+    setNum(document.getElementById("stQuanguo"), (D.stats && D.stats.quanguo_total) || 0);
+    setNum(document.getElementById("stProvSum"), (D.stats && D.stats.prov_total) || 0);
+    setPickText(document.getElementById("ovProv"), NAME_MAP[state.prov], fmt((PROV_MAP[state.prov] || {}).total || 0));
+    setPickText(document.getElementById("pvProv"), NAME_MAP[state.prov], fmt((PROV_MAP[state.prov] || {}).total || 0));
+  }catch(e){}
+}
+var __softRefreshP = null;
+var __softPending = false;
+function __tariffSoftRefresh(){
+  if(__softRefreshP) return __softRefreshP;
+  var sx = window.scrollX, sy = window.scrollY;
+  var view = state.view, prov = state.prov;
+  __softRefreshP = __bootReal({silent:true, keepState:true, keepData:true, fresh:true}).then(function(){
+    state.view = view; state.prov = prov;
+    __refreshChrome();
+    if(view === "overview"){ renderOverview(); }
+    else if(view === "prov"){ __provP[prov] = null; D._provReady = false; __ensureProv(prov, true); }
+    else if(view === "quanguo"){ __qP = null; D._qReady = false; __ensureQuan(true); }
+    else if(view === "history"){ if(typeof HIST_LOADED !== "undefined" && HIST_LOADED){ HIST_LOADED = false; HIST_P = null; loadHistory(); } else { renderHistory(); } }
+    else if(view === "announce"){ renderAnnounce(); }
+    else if(view === "custom"){ try{ cuRender(); cuEnsure(); }catch(e){} }
+    window.scrollTo(sx, sy);
+  }).catch(function(){}).then(function(){ __softRefreshP = null; });
+  return __softRefreshP;
+}
+var __packAppliedTimer = 0;
+var __packFirstDone = false;
+window.addEventListener('tariff-pack-first', function(){
+  /* 首个更新包落盘即立刻软重绘：先展示刚加载出来的最新数据，
+     不等后续包、也不等合并计时，避免用户以为页面卡顿。
+     本次会话只响应一次；后续包仍由 tariff-pack-applied 合并刷新。 */
+  if(__packFirstDone) return;
+  __packFirstDone = true;
+  if(document.visibilityState !== 'visible' || !REAL_OK){ return; }
+  try{ __tariffSoftRefresh(); }catch(e){}
+});
+window.addEventListener('tariff-pack-applied', function(){
+  /* 最新包先写入缓存后先重绘；多个包连续到达时合并为一次，减少打扰。 */
+  if(document.visibilityState !== 'visible' || !REAL_OK){ return; }
+  clearTimeout(__packAppliedTimer);
+  __packAppliedTimer = setTimeout(function(){ __tariffSoftRefresh(); }, 1200);
+});
+window.addEventListener('tariff-pack-complete', function(e){
+  /* 完整包落盘后只做一次整页刷新；刷新前保存现场，由页面恢复标签/滚动节点。 */
+  if(window.__tariffReloadOnce){ window.__tariffReloadOnce(e.detail && e.detail.version); }
+});
 
 var OPS = [
   { key:"mobile", name:"中国移动", short:"移动", logo:"移", c1:"#0085d0", c2:"#4cc9f0", ready:true, src:"实时抓取 · 自动更新", href:"../index.html" },
@@ -1985,23 +2094,75 @@ function updNavChg(){
   nx.textContent = t ? (t + " 条") : "\u2014";
 }
 var HIST_P = null;
+/* 历史加载失败自愈：绝不清空已渲染的条目，退避重试直到成功（与主站一致）。 */
+var HIST_FAILS = 0, HIST_RETRY_T = null;
+function scheduleHistRetry(){
+  HIST_FAILS++;
+  if(HIST_RETRY_T){ return; }
+  var delay = Math.min(15000 * HIST_FAILS, 90000);
+  HIST_RETRY_T = setTimeout(function(){
+    HIST_RETRY_T = null;
+    HIST_P = null; HIST_LOADED = false;
+    loadHistory();
+  }, delay);
+}
 function loadHistory(){
   if(HIST_P){ return HIST_P; }
   if(HIST_LOADED){ return Promise.resolve(D.history); }
-  HIST_P = __j(DATA_BASE + "history.json").then(function(hist){
+  /* 变化历史已改为按天小压缩包：优先从本地框架已落盘的小包合并，
+     无小包能力/首次打开时回落普通 history.json，绝不白屏。 */
+  HIST_P = (window.__tariffHistory ? window.__tariffHistory.load()
+              : __j(DATA_BASE + "history.json")).then(function(hist){
+    HIST_P = null;
+    HIST_FAILS = 0;
     D.history = __normHist(hist || []);
     HIST_LOADED = true; HIST_INIT = false;
     updNavChg();
     renderHistory();
     return D.history;
   }).catch(function(){
-    HIST_LOADED = true;
+    HIST_P = null;
+    var had = !!(D.history && D.history.length);
+    if(had){ HIST_LOADED = true; }
     var b = document.getElementById("tlBox");
-    if(b){ b.innerHTML = '<div class="ti-none">变更记录加载失败</div>'; }
+    if(b && !had){
+      b.innerHTML = '<div class="ti-none">正在加载变更记录…（网络较慢时请稍候）<a href="javascript:;" id="histRetry">点击重试</a></div>';
+      var a = document.getElementById("histRetry");
+      if(a){ a.addEventListener("click", function(){ HIST_P=null; HIST_LOADED=false; HIST_FAILS=0; loadHistory(); }); }
+    }
+    scheduleHistRetry();
     return D.history;
   });
   return HIST_P;
 }
+
+/* 已打开页面低成本发现历史更新：只取 1KB 的 history_version.json，
+   last_ts 变化后才重新拉大文件，避免长期停留在旧快照。 */
+var HIST_VER_BUSY = false;
+function checkHistoryVersion(){
+  if(HIST_VER_BUSY || !HIST_LOADED || document.visibilityState === "hidden"){ return; }
+  HIST_VER_BUSY = true;
+  fetch(DATA_BASE + "history_version.json?_fresh=1&_t=" + Date.now(), {cache:"no-store"})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){
+      if(!j || !j.last_ts){ return; }
+      var cur = (D.history && D.history[0] && D.history[0].ts) || "";
+      /* history.json 的 ts 是 UTC，子站展示层统一转北京时间(+8)。
+         直接拿原始 last_ts 比会永远不等，导致每 5 分钟/每次切回页面
+         都强制重载整份历史大文件，慢网下正是「加载失败」的高频诱因。 */
+      if(j.last_ts !== cur && bjTime(j.last_ts) !== cur){
+        HIST_P = null; HIST_LOADED = false;
+        loadHistory();
+      }
+    })
+    .catch(function(){})
+    .then(function(){ HIST_VER_BUSY = false; });
+}
+setInterval(checkHistoryVersion, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "visible"){ checkHistoryVersion(); }
+});
+
 /* ══════════ 变化分类：预计上架 / 新增上架 / 历史补录 / 字段修改 / 下线停售 ══════════
    判定基准是本条记录自己的抓取日（recDate），不是查看时的时间：
      上架日期 > 抓取日 → 预计上架；= → 新增上架；< → 历史补录
@@ -2120,8 +2281,12 @@ function renderHistory(){
   }
   if(tg){ tg.style.display = ""; }
   if(!HIST_LOADED){
-    box.innerHTML = '<div class="ti-none">正在加载变更记录…</div>';
-    hint.textContent = ""; return;
+    /* 软刷新会重拉整份历史；已有条目时保留已渲染的时间线，
+       不要把它覆盖成加载态，避免用户看到「条目突然全没了」 */
+    if(!(D.history && D.history.length)){
+      box.innerHTML = '<div class="ti-none">正在加载变更记录…</div>';
+      hint.textContent = ""; return;
+    }
   }
   var list = [];
   D.history.forEach(function(h, hi){
@@ -2142,7 +2307,7 @@ function renderHistory(){
   hint.textContent = "共 " + list.length + " 次变更记录";
   if(!list.length){ box.innerHTML = '<div style="color:var(--tx3);font-size:13px">暂无变更记录</div>'; return; }
   if(!HIST_INIT){
-    HIST_INIT = true; HIST_ALL = false; HIST_SHOW = 15;
+    HIST_INIT = true; HIST_ALL = false; HIST_SHOW = list.length;  /* 与主站一致：全部展示，不截断历史 */
     HIST_OPEN = {}; HIST_POPEN = {};
     for(var q0 = 0; q0 < list.length; q0++){ HIST_OPEN[list[q0].hi] = (q0 === 0); }
   }
@@ -2167,49 +2332,33 @@ function histToggleAll(){
     rec.classList.toggle("open", HIST_ALL);
     var bd = rec.querySelector(".ti-bd");
     if(bd){
+      /* 首次展开补上懒加载明细，否则「全部展开」只会展开一排空壳 */
       if(HIST_ALL && bd.getAttribute("data-lazy")){
         bd.innerHTML = histFill(hi, false);
         bd.removeAttribute("data-lazy");
       }
       bd.style.display = HIST_ALL ? "" : "none";
     }
-    if(!HIST_ALL){
-      var ps0 = rec.querySelectorAll(".tg");
-      for(var j0 = 0; j0 < ps0.length; j0++){
-        HIST_POPEN[ps0[j0].getAttribute("data-pk")] = false;
-        ps0[j0].classList.remove("open");
-        var pb0 = ps0[j0].querySelector(".tg-bd");
-        if(pb0){ pb0.style.display = "none"; }
-      }
-    }
-  }
-  var tg2 = document.getElementById("hTogAll");
-  if(tg2){ tg2.textContent = HIST_ALL ? "全部收起" : "全部展开"; }
-}
-function histToggleAll(){
-  HIST_ALL = !HIST_ALL;
-  var tl = document.getElementById("tlBox");
-  if(!tl){ return; }
-  var recs = tl.querySelectorAll(".ti");
-  for(var i = 0; i < recs.length; i++){
-    var rec = recs[i];
-    var hi = parseInt(rec.getAttribute("data-hi"), 10);
-    HIST_OPEN[hi] = HIST_ALL;
-    rec.classList.toggle("open", HIST_ALL);
-    var bd = rec.querySelector(".ti-bd");
-    if(bd){ bd.style.display = HIST_ALL ? "" : "none"; }
     var ps = rec.querySelectorAll(".tg");
     for(var j = 0; j < ps.length; j++){
       var pk = ps[j].getAttribute("data-pk");
       HIST_POPEN[pk] = HIST_ALL;
       ps[j].classList.toggle("open", HIST_ALL);
       var pbd = ps[j].querySelector(".tg-bd");
-      if(pbd){ pbd.style.display = HIST_ALL ? "" : "none"; }
+      if(pbd){
+        if(HIST_ALL && pbd.getAttribute("data-lazy")){
+          var seg = String(pk).split("_");
+          var cc = ((D.history[seg[0]] || {}).changes || [])[seg[1]];
+          if(cc){ pbd.innerHTML = provBody(seg[0], seg[1], cc); pbd.removeAttribute("data-lazy"); }
+        }
+        pbd.style.display = HIST_ALL ? "" : "none";
+      }
     }
   }
   var tg2 = document.getElementById("hTogAll");
   if(tg2){ tg2.textContent = HIST_ALL ? "全部收起" : "全部展开"; }
 }
+
 /* ---------- 视图切换 ---------- */
 function setView(v){
   state.view = v;
@@ -3436,8 +3585,11 @@ document.addEventListener("click", function(e){
         setPickText(document.getElementById("pvProv"), NAME_MAP[v], fmt((PROV_MAP[v] || {}).total || 0));
         if(other){ /* 两个联动，已统一设置 */ }
         renderOverview();
-        toast("正在加载 " + (NAME_MAP[v] || v) + " 数据…");
-        __loadSec(v).then(function(it){
+        toast("正在加载 " + (NAME_MAP[v] || v) + " 完整业务列表…");
+        D._provReady = false;
+        D.items = [];
+        try{ renderList("p"); }catch(e){}
+        __loadSec(v, true).then(function(it){
           D.items = __normItems(it); D._provReady = true;
           __tag(D.items);
           state.p.search = ""; state.p.own = ""; state.p.type = ""; state.p.page = 1;
@@ -3595,40 +3747,19 @@ function syncCheck(){
       var p2 = function(n){ return (n < 10 ? "0" : "") + n; };
       var dver = String(bd.getUTCFullYear()) + p2(bd.getUTCMonth() + 1) + p2(bd.getUTCDate())
         + "T" + p2(bd.getUTCHours()) + p2(bd.getUTCMinutes()) + p2(bd.getUTCSeconds());
-      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_v=" + dver + "&_sync=1");
+      /* 静默策略：数据更新只写缓存，不再自动跳转刷新页面。 */
+      return;
     })
     .catch(function(){});
 }
 
 
-/* HTML 指纹变化才刷新：version.json 里的 html 与页面内嵌 APP_VER 不一致时，
-   带 _fresh 重载一次（不动链接里的数据版本号）；5 分钟内不重复尝试。 */
-var APP_VER_KEY = "appVerCheck.v1";
-function checkHtmlVer(){
-  fetch("version.json?_fresh=1&_t=" + Date.now(), {cache:"no-store"})
-    .then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(j){
-      if(!j || !j.html || j.html === APP_VER){ return; }
-      try{
-        var last = JSON.parse(sessionStorage.getItem(APP_VER_KEY) || "null");
-        if(last && last.h === j.html && Date.now() - last.t < 300000){ return; }
-        sessionStorage.setItem(APP_VER_KEY, JSON.stringify({ h: j.html, t: Date.now() }));
-      }catch(e){}
-      var u = location.href.split("#")[0]
-        .replace(/([?&])_(t|fresh|sync)=[^&]*/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
-      location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_fresh=1&_t=" + Date.now());
-    })
-    .catch(function(){});
-}
 
 function boot(){
   if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?")); }catch(e){} }
   D.items.forEach(function(x,n){ x.__i = n; });
   document.getElementById("updTxt").textContent = "更新于 " + (bjTime(D.updated) || "—");
   try{ syncCheck(); }catch(e){}
-  setTimeout(checkHtmlVer, 3000);
-  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible"){ checkHtmlVer(); } });
-  setInterval(checkHtmlVer, 600000);
 
   updNavChg();
   (function(){
@@ -3692,10 +3823,10 @@ if(document.readyState === "loading"){
       var cur = j.updated;
       var old = "";
       try { old = localStorage.getItem(KEY) || ""; } catch(e){}
+      /* 静默策略：不弹“立即刷新”提示，数据包在后台写入缓存，
+         用户下次进入页面时自然读到新数据。 */
       if(old && old !== cur){
-        showTip("已有新数据（" + bjTime(cur) + "），点此立即刷新");
-        var t = document.getElementById("newTip");
-        if(t) t.onclick = hardReload;
+        // 只更新本地时间戳，不打断当前浏览
       }
       try { localStorage.setItem(KEY, cur); } catch(e){}
     });
@@ -3716,7 +3847,8 @@ if(document.readyState === "loading"){
     navigator.serviceWorker.register('sw.js').then(function () {
       return navigator.serviceWorker.ready;
     }).then(function (reg) {
-      if (reg && reg.active) reg.active.postMessage({ type: 'cache-page', url: location.href });
+      /* 每次打开顺带检查 SW 是否更新，避免新策略要等 24 小时才生效 */
+      if (reg && reg.update) reg.update().catch(function () {});
     }).catch(function () {});
   });
 })();
@@ -3738,13 +3870,27 @@ if(document.readyState === "loading"){
     for(var i = 0; i < tabs.length; i++){ if(tabs[i].classList.contains("on")){ return tabs[i]; } }
     return null;
   };
-  /* 记录现场：标签页 + 滚动位置。主动刷新、关页、切后台都要能存下来，
-     之前只在版本跳转时调用，手动刷新就丢现场。 */
+  /* 记录现场：标签页 + 当前省份 + 滚动位置 + 视口顶部卡片。
+     单纯记 y 在数据更新后卡片高度变化时会漂移，补一个卡片名作为锚点。 */
+  function anchorOf(){
+    try{
+      var x = Math.max(20, Math.min((window.innerWidth || 360) / 2, (window.innerWidth || 360) - 20));
+      var el = document.elementFromPoint(x, 120);
+      var card = el && el.closest ? el.closest(".card,.qrow") : null;
+      if(!card) return null;
+      var nm = card.querySelector(".cn,.qn");
+      var name = nm ? String(nm.textContent || "").trim() : "";
+      if(!name) return null;
+      return { n: name.slice(0, 160), o: Math.round(card.getBoundingClientRect().top) };
+    }catch(e){ return null; }
+  }
   function saveState(){
     try{
       var t = tabOf();
       write(SK, { y: window.scrollY || 0,
                   v: t ? (t.getAttribute("data-v") || "") : "",
+                  pv: (typeof state !== "undefined" && state) ? state.prov : "",
+                  a: anchorOf(),
                   ts: Date.now(),
                   p: location.pathname.replace(/\/index\.html$/, "/") });
     }catch(e){}
@@ -3775,6 +3921,7 @@ if(document.readyState === "loading"){
     /* 同一浏览器里四个站点共用 sessionStorage，必须按路径隔离 */
     if(s.p && s.p !== location.pathname.replace(/\/index\.html$/, "/")){ return; }
     try{
+      if(s.pv && typeof state !== "undefined" && state){ state.prov = s.pv; }
       var tabs = document.querySelectorAll(".tab");
       var t = null;
       if(s.v){ t = document.querySelector('.tab[data-v="' + s.v + '"]'); }
@@ -3785,8 +3932,7 @@ if(document.readyState === "loading"){
         setTimeout(function(){ window.__restoring = false; }, 120);
       }
     }catch(e){ window.__restoring = false; }
-    var want = s.y || 0;
-    if(want <= 0){ return; }
+    if(!s.y && !s.a){ return; }
     var done = false;
     var stop = function(){ done = true; };
     ["wheel", "touchstart", "keydown"].forEach(function(ev){
@@ -3795,6 +3941,17 @@ if(document.readyState === "loading"){
     var n = 0;
     var apply = function(){
       if(done || n++ > 100){ return; }
+      var want = s.y || 0;
+      if(s.a && s.a.n){
+        var cards = document.querySelectorAll(".card,.qrow");
+        for(var ci = 0; ci < cards.length; ci++){
+          var nm = cards[ci].querySelector(".cn,.qn");
+          if(nm && String(nm.textContent || "").trim() === s.a.n){
+            want = cards[ci].getBoundingClientRect().top + (window.scrollY || 0) - (s.a.o || 0);
+            break;
+          }
+        }
+      }
       if(Math.abs((window.scrollY || 0) - want) < 4){ done = true; return; }
       window.scrollTo(0, want);   // 内容异步渲染，高度不够时持续重试
     };
@@ -3832,6 +3989,9 @@ if(document.readyState === "loading"){
   setTimeout(cleanUrl, 1500);
 })();
 </script>
+<script src="../history-pack-client.js" defer></script>
+<script src="../update-client.js" defer></script>
+<script src="../prefetch.js" defer></script>
 </body>
 
 </html>

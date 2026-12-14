@@ -329,14 +329,9 @@ def _preserve_key(it):
 def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
     """把本轮没采到、但未到期的存量业务并回本轮结果继续保留。
 
-    下线判定：
-      - 条目自带下线日期已到期（<= 今天）：直接回收；
-      - 连续 MISS_ROUNDS（默认 3）轮未检索到：回收，视为下线停售；
-      - 其余（首轮缺失、无日期、未来日期）：继续保留。
-    miss_state 传入 dict（key -> 连续缺失轮数）时按轮次累计并重置；传 None
-    时退化为旧行为（只按日期回收）。
-
-    返回 (merged_items, kept_count, expired_count)。
+    下架只由「单省围栏」确认：调用方先用 fence.confirm_removed 复查，
+    把确认下架的条目从 prev_items 里剔除，再调用本函数做并集。
+    这里只处理「下线日期已到期」的确定下架，不再按连续缺失轮数回收。
     """
     today = today or time.strftime("%Y-%m-%d")
     prev_map, cur_map = {}, {}
@@ -346,44 +341,13 @@ def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
         k = _preserve_key(x)
         prev_map.pop(k, None)
         cur_map[k] = x
-    if miss_state is not None:
-        for k in cur_map:
-            miss_state[k] = 0
     merged, kept, expired = list(cur_map.values()), 0, 0
-    pending = []
     for k, x in prev_map.items():
         if is_off_expired(x, today):
             expired += 1
-            if miss_state is not None:
-                miss_state.pop(k, None)
             continue
-        if miss_state is not None:
-            miss_state[k] = int(miss_state.get(k) or 0) + 1
-            if miss_state[k] >= MISS_ROUNDS:
-                pending.append(k)
-                continue
         merged.append(x)
         kept += 1
-    # 批量护栏：一次回收太多只能是本轮采样残缺，保留条目并把计数压回 1
-    if pending and len(pending) > max(MISS_BULK_MIN, int((len(merged) + len(pending)) * MISS_BULK_RATIO)):
-        print("  [护栏] 本轮候选回收 %d / %d 条，判断为采样残缺，保留不回收"
-              % (len(pending), len(merged) + len(pending)))
-        for k in pending:
-            if miss_state is not None:
-                miss_state[k] = 1
-            merged.append(prev_map[k])
-            kept += 1
-    else:
-        for k in pending:
-            expired += 1
-            if miss_state is not None:
-                miss_state.pop(k, None)
-    if miss_state is not None:
-        # 只保留仍有缺失计数的键：0 表示本轮已采到，下一轮缺失时从 1 重新累计
-        alive = {_preserve_key(x) for x in merged}
-        for k in list(miss_state):
-            if k not in alive or not miss_state.get(k):
-                miss_state.pop(k, None)
     return merged, kept, expired
 
 
@@ -661,16 +625,34 @@ def split_history(data_dir: str, shift_hours: int = 8, fill_dates: bool = True) 
             if d2:
                 det[sec] = d2
         slim_all.append(slim)
+        p = os.path.join(hist_dir, fn)
         if det:
-            p = os.path.join(hist_dir, fn)
             tmp = p + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(det, f, ensure_ascii=False, separators=(",", ":"))
             os.replace(tmp, p)
+        elif not os.path.isfile(p):
+            # 该轮没有任何字段明细时也要留一个空分片：前端点开条目会按 ts
+            # 请求 hist/<ts>.json，文件缺失就是一次 404（并让详情弹窗空转）。
+            # 只在文件不存在时补，绝不覆盖已有详情分片。
+            with open(p + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({}, f)
+            os.replace(p + ".tmp", p)
     tmp = hp + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(slim_all, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp, hp)
+    # 历史版本指纹：页面低成本轮询，发现 last_ts 变化才重新拉大文件。
+    last_ts = ""
+    for rec in slim_all:
+        ts = str(rec.get("ts") or "")
+        if ts > last_ts:
+            last_ts = ts
+    vp = os.path.join(data_dir, "history_version.json")
+    with open(vp + ".tmp", "w", encoding="utf-8") as f:
+        json.dump({"count": len(slim_all), "last_ts": last_ts}, f,
+                  ensure_ascii=False, separators=(",", ":"))
+    os.replace(vp + ".tmp", vp)
     # 清掉已滚出历史窗口的分片，避免仓库无限增长。
     # 只按日期前缀清理更早的分片：历史已被瘦身、详情只存在于分片里，
     # 若按“文件名不在本轮 keep 中”来判断，命名口径一变（或换了时区基准）
@@ -682,3 +664,9 @@ def split_history(data_dir: str, shift_hours: int = 8, fill_dates: bool = True) 
         if oldest and fn[:10] >= oldest:
             continue
         os.remove(os.path.join(hist_dir, fn))
+    # 分片里的 23 个字段名同样只存一份（v4），页面 __j() 会自动还原。
+    try:
+        from site_compact import compact_hist_dir
+        compact_hist_dir(hist_dir)
+    except Exception as e:
+        print("  [history 拆分] 紧凑编码跳过：%s" % e)

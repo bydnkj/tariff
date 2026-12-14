@@ -12,7 +12,6 @@ _SSL_CNF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "openssl_leg
 if os.path.exists(_SSL_CNF):
     os.environ.setdefault("OPENSSL_CONF", _SSL_CNF)
 
-import random
 import time
 
 import fetcher
@@ -97,6 +96,9 @@ def run_once(send_mail=True):
         empty_cats = new_data.get("empty_categories") or []
         suspect_cats = list(dict.fromkeys(failed_cats + empty_cats))
         total_cats = int(new_data.get("categories_total") or 0) or len(fetcher.TYPE_COMBOS)
+        # 只有「报错分类过半」才判定整板块不完整。源站按 IP+UA 限流时，
+        # 单个分类 0 条/报错是常态，snapshot.check_section 已按分类用基线补齐，
+        # 不会把没采到的业务误报为下架；因此少数分类失败不应阻断整个板块。
         if failed_cats and len(failed_cats) * 2 >= total_cats:
             print(f"  [不完整] 板块 {section} 有 {len(failed_cats)}/{total_cats} 个分类报错，保留旧快照")
             diag["sections"][section]["reason"] = "partial"
@@ -110,54 +112,53 @@ def run_once(send_mail=True):
             first_time = True
             continue
 
-        r = snapshot.check_section(section, new_data, suspect_cats)
+        attr, pcode = fetcher._section_map().get(section, ("1", "731"))
+        fence_fetch = None
+        if section != "quanguo":
+            fence_fetch = lambda sec=section, code=pcode: fetcher.fetch_section(sec, code)
+        r = snapshot.check_section(section, new_data, suspect_cats, fence_fetch=fence_fetch)
         if r:
             reports.append(r)
 
-    # 连续多轮大量缺失：抽样补抓复核，避免把源站子集波动当成集体下架。
-    # 复核由 snapshot 的 _verify.json 驱动：连续 MISS_ROUNDS 次触发批量护栏后，
-    # 这里再单独补抓该板块一次，随机抽几条核对是否真的还在架。
-    for sec in snapshot.verify_needed():
-        pending = snapshot.verify_items(sec)
-        if not pending:
-            snapshot.verify_resolve(sec, True)
-            continue
-        n = min(int(os.getenv("VERIFY_SAMPLE") or "3"), len(pending))
-        sample = random.sample(pending, n)
-        print(f"[复核] 板块 {sec} 累计多次大量缺失，抽样 {n} 条补抓核对")
-        try:
-            attr, code = fetcher._section_map().get(sec, ("1", "731"))
-            fresh = fetcher.fetch_section(sec, code)
-        except Exception as e:
-            print(f"[复核] 板块 {sec} 补抓失败：{e}（保持观察，下轮再试）")
-            continue
-        fresh_keys = {snapshot._key_of(x) for x in (fresh.get("items") or [])}
-        # 补抓本身必须是一份完整样本，否则不能用来判「业务真的没了」：
-        # 源站对个别大分类会偶发返回空集（河南个人套餐），整板块补抓可能缺分类。
-        fresh_failed = fresh.get("failed_categories") or []
-        if not (fresh.get("items") or []) or fresh_failed:
-            n = len(pending)
-            snapshot.verify_abort(sec)
-            print(f"[复核] 板块 {sec} 补抓不完整（{len(fresh.get('items') or [])} 条，"
-                  f"{len(fresh_failed)} 个分类报错），不做下架判定，保留 {n} 条观察")
-            d0 = diag["sections"].setdefault(sec, {})
-            d0["verify"] = {"aborted": True, "pending": n}
-            continue
-        hits = [x for x in sample if snapshot._key_of(x) in fresh_keys]
-        dropped = snapshot.verify_resolve(sec, bool(hits))
-        if hits:
-            print(f"[复核] 板块 {sec}：抽样 {n} 条中 {len(hits)} 条仍在架 → 判为误判，撤销批量下架")
-        else:
-            print(f"[复核] 板块 {sec}：抽样 {n} 条均未检出 → 确认下线，移出快照 {dropped} 条")
-        d0 = diag["sections"].setdefault(sec, {})
-        d0["verify"] = {"sample": [x.get("name") for x in sample], "hits": len(hits), "dropped": dropped}
+    # 旧的多轮缺失抽样复核已停用：下架统一由 check_section 内的单省围栏确认。
 
+    # ── 停更修复（2026-12-13）────────────────────────────────────────
+    # 旧逻辑：只要 skipped 非空就 raise，导致源站限流时「某个省分类报错」
+    # 让整轮抓取失败、构建/提交步骤全部跳过，四站数据连续数小时不更新。
+    # 新逻辑：先对失败板块定点重抓（换 UA 池、最多 2 次），仍有失败的板块
+    # 继续保留旧快照（不写空数据、不参与 diff），只要失败板块数量未超过
+    # 容忍上限就照常提交其余省份；真正的大面积故障（反爬/断网）才整轮失败。
     if skipped:
-        # 用户要求：不再推送"抓取不全/故障"类提醒，避免与正常变更消息重复打扰（仅保留运行日志）
-        print(f"[无数据] 板块 {len(skipped)} 个: {skipped}")
-        skipped_this_round = True
-    else:
-        skipped_this_round = False
+        max_skipped = int(os.getenv("MAX_SKIPPED_SECTIONS", "3") or 3)
+        still = []
+        for section in skipped:
+            attr, pcode = fetcher._section_map().get(section, ("1", "731"))
+            retry_data = None
+            try:
+                retry_data = fetcher.fetch_section_with_retry(section, pcode, attempts=2)
+            except Exception as exc:
+                print(f"  [定点重抓] 板块 {section} 异常: {str(exc)[:120]}")
+            items = (retry_data or {}).get("items") or []
+            fails = (retry_data or {}).get("failed_categories") or []
+            if items and not fails:
+                print(f"  [定点重抓] 板块 {section} 成功，{len(items)} 条")
+                diag["sections"][section]["reason"] = "retry_ok"
+                if snapshot.load_snapshot(section) is not None:
+                    fence = None
+                    if section != "quanguo":
+                        fence = lambda sec=section, code=pcode: fetcher.fetch_section(sec, code)
+                    r = snapshot.check_section(section, retry_data, [], fence_fetch=fence)
+                    if r:
+                        reports.append(r)
+                continue
+            still.append(section)
+        if len(still) > max_skipped:
+            print(f"[无数据] 板块 {len(still)} 个（超过容忍上限 {max_skipped}）: {still}")
+            raise RuntimeError("移动全量抓取不完整: %s" % ",".join(still))
+        if still:
+            print(f"[warn] 本轮 {len(still)} 个板块保留旧快照（不写空数据）: {still}；其余板块照常提交")
+        skipped = still
+    skipped_this_round = bool(skipped)
 
     if _self_notify_disabled():
         if send_mail:

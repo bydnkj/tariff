@@ -20,6 +20,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
+sys.path.insert(0, os.path.join(ROOT, "pipelines"))
+from site_compact import unpack_obj  # noqa: E402
 
 SECTION_NAMES = {
     "quanguo": "全网(全国)",
@@ -46,7 +48,7 @@ def sec_name(sec):
 def load(p):
     try:
         with open(p, encoding="utf-8") as f:
-            return json.load(f)
+            return unpack_obj(json.load(f))
     except Exception:
         return None
 

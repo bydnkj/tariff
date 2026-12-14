@@ -169,3 +169,28 @@ jobs:
                  json.dumps(body).encode("utf-8"))
           print("已提交 data/fetch_status.json")
           PY
+
+      - name: 触发变化历史小包同步
+        # 抓取状态是每轮抓取的统一收尾节拍；此处再补一枪，确保即使 build 侧的
+        # dispatch 丢失，当天小包 / 30 天版本号台账 / 框架哈希也会随本轮抓取更新。
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pending=$(curl -fsSL --max-time 30 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/history-pack-sync.yml/runs?per_page=5" \
+            | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 0)
+          if [ "${pending:-0}" = "0" ]; then
+            curl -fsS --max-time 30 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/history-pack-sync.yml/dispatches" \
+              -d '{"ref":"main"}' >/dev/null
+            echo "已触发 History Day Packs & Version Days"
+          else
+            echo "小包同步已有 ${pending} 个运行，跳过本次派发"
+          fi

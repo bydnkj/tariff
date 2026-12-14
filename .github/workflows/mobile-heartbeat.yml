@@ -11,9 +11,8 @@ name: Mobile Heartbeat
 # 现改为单个长驻运行内部循环：等线上数据够旧 → 触发一轮抓取 → 等它结束 →
 # 重复。运行接近 6 小时上限前用 workflow_dispatch 续期一个新心跳运行
 # （workflow_dispatch 是 GITHUB_TOKEN 允许级联的例外，已实测可用），
-# 循环永续，不再依赖 schedule 与 workflow_run。workflow_run 触发保留
-# 作为入口：手动/schedule 触发的抓取结束后自动拉起或重启心跳。
-# 循环中断时由 build-watchdog 兜底；两路触发撞车由 mobile-build 并发组去重。
+# 循环永续，不再依赖 schedule 与 workflow_run 事件。
+# 循环中断时由 build-watchdog 的「心跳保活」步骤补发；不再有 workflow_run 撞车。
 #
 # 每轮等待的时长按 latest.json 的 updated 倒推，而不是固定睡 95 分钟：
 # 320 分钟预算耗尽时由新心跳接管，固定睡眠会让新心跳重新睡满一轮。
@@ -21,10 +20,15 @@ name: Mobile Heartbeat
 # 新心跳 11:55Z 才醒，中间只等到一次碰巧准点的 schedule）。
 
 on:
-  workflow_run:
-    workflows: ["Mobile Fetch & Build"]
-    types: [completed]
+  # 不再用 workflow_run 触发：Mobile Fetch & Build 每跑完一轮就重启一次心跳，
+  # 循环刚进入等待就被 cancel-in-progress 杀掉（近 24h 24 次运行 21 次 cancelled，
+  # 仅 2 次真正跑完），兜底形同虚设。改由本工作流自续期 + build-watchdog 保活，
+  # 与 ops-heartbeat.yml 的已验证做法一致。
   workflow_dispatch:
+  # 不再挂 schedule：4 小时定时轮会与 100 分钟自续期点撞车，
+  # 同组 cancel-in-progress 把刚续期的心跳直接取消（运行记录里成片 cancelled）。
+  # 冷启动/断链兜底交给 Build Watchdog 的「心跳保活」（每 15 分钟检查一次），
+  # 比 4 小时一次的 schedule 更及时且不会重复拉起。
 
 permissions:
   actions: write

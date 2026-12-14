@@ -23,6 +23,9 @@ import sys
 import time
 import datetime
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from site_compact import unpack_obj  # noqa: E402
+
 # 源站(移动网关) TLS legacy renegotiation 兼容(与 main.py 同款处理)
 _SSL_CNF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mobile", "openssl_legacy.cnf")
 if os.path.exists(_SSL_CNF):
@@ -268,7 +271,7 @@ def fetch_list(sec, code, abbr, name):
 def _load_json(path):
     try:
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            return unpack_obj(json.load(f))
     except Exception:
         return None
 

@@ -1,0 +1,260 @@
+{
+  "repo": "rdtscx/tariff",
+  "since": "2026-12-12T00:00:00+00:00",
+  "until": "2026-12-12T18:00:57.839750+00:00",
+  "runs": 238,
+  "by_name": {
+    "pages build and deployment": 83,
+    "Fetch Status": 56,
+    "Build Watchdog": 15,
+    "GB Fetch & Build": 11,
+    "Telecom Fetch & Build": 11,
+    "Unicom Fetch & Build": 10,
+    "Mobile Fetch & Build": 12,
+    "Sync Source Zip": 4,
+    "Mobile Heartbeat": 18,
+    "Ops Heartbeat": 14,
+    "Tariff Notify": 2,
+    "Announce Sync": 2
+  },
+  "by_conclusion": {
+    "success": 151,
+    "cancelled": 80,
+    "None": 5,
+    "failure": 2
+  },
+  "bugs": {
+    "STRICT_GATE": [
+      "raise RuntimeError(\"移动全量抓取不完整: %s\" % \",\".join(skipped))"
+    ],
+    "TIMEOUT": [
+      "[fetch] 请求失败，2s 后重试(2/6): <urlopen error timed out>",
+      "=== tianjin 完成，用时 195.8s ===",
+      "[下架围栏] fujian 第 1 次复查 53 条，用时 2.8s",
+      "右邻 快装快修超时送流量-1G流量包"
+    ],
+    "STEP_FAIL": [
+      "##[error]Process completed with exit code 1."
+    ],
+    "PACK_STALE": [
+      "[update-pack] gb semantic changes: 0, skip"
+    ],
+    "HTTP_ERR": [
+      "发现疑似漏抓编号 128752 个 —— 极可能是源站限流返回了确定性子集，",
+      "发现疑似漏抓编号 128790 个 —— 极可能是源站限流返回了确定性子集，"
+    ]
+  },
+  "details": [
+    {
+      "id": 48989552088,
+      "name": "Mobile Fetch & Build",
+      "conclusion": "failure",
+      "created_at": "2026-12-12T15:08:17Z",
+      "main_count": 22
+    },
+    {
+      "id": 48959900992,
+      "name": "Unicom Fetch & Build",
+      "conclusion": "failure",
+      "created_at": "2026-12-12T09:50:49Z",
+      "main_count": 12
+    },
+    {
+      "id": 49006674117,
+      "name": "GB Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T17:54:59Z",
+      "main_count": 22
+    },
+    {
+      "id": 49005850881,
+      "name": "GB Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T17:46:49Z",
+      "main_count": 22
+    },
+    {
+      "id": 49001344641,
+      "name": "Telecom Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T17:03:30Z",
+      "main_count": 22
+    },
+    {
+      "id": 49001027668,
+      "name": "Mobile Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T17:00:33Z",
+      "main_count": 22
+    },
+    {
+      "id": 48997698989,
+      "name": "Unicom Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T16:28:08Z",
+      "main_count": 22
+    },
+    {
+      "id": 48997689004,
+      "name": "Mobile Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T16:28:02Z",
+      "main_count": 22
+    },
+    {
+      "id": 48989565109,
+      "name": "GB Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T15:08:25Z",
+      "main_count": 21
+    },
+    {
+      "id": 48989562006,
+      "name": "Telecom Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T15:08:23Z",
+      "main_count": 20
+    },
+    {
+      "id": 48973506446,
+      "name": "Mobile Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T12:20:33Z",
+      "main_count": 22
+    },
+    {
+      "id": 48973502126,
+      "name": "GB Fetch & Build",
+      "conclusion": "success",
+      "created_at": "2026-12-12T12:20:30Z",
+      "main_count": 20
+    },
+    {
+      "id": 49006875554,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:57:00Z",
+      "main_count": 22
+    },
+    {
+      "id": 49006875488,
+      "name": "Fetch Status",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:57:00Z",
+      "main_count": 22
+    },
+    {
+      "id": 49006657167,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:54:49Z",
+      "main_count": 0
+    },
+    {
+      "id": 49006643079,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:54:40Z",
+      "main_count": 22
+    },
+    {
+      "id": 49006609360,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:54:19Z",
+      "main_count": 22
+    },
+    {
+      "id": 49005831282,
+      "name": "Mobile Heartbeat",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:46:37Z",
+      "main_count": 0
+    },
+    {
+      "id": 49005823185,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:46:32Z",
+      "main_count": 22
+    },
+    {
+      "id": 49005823060,
+      "name": "Fetch Status",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:46:32Z",
+      "main_count": 22
+    },
+    {
+      "id": 49003716694,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:26:05Z",
+      "main_count": 22
+    },
+    {
+      "id": 49002727357,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:16:42Z",
+      "main_count": 22
+    },
+    {
+      "id": 49001331280,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:03:23Z",
+      "main_count": 22
+    },
+    {
+      "id": 49001020425,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T17:00:29Z",
+      "main_count": 22
+    },
+    {
+      "id": 49000200787,
+      "name": "Mobile Heartbeat",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T16:52:18Z",
+      "main_count": 22
+    },
+    {
+      "id": 48991542482,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T15:27:44Z",
+      "main_count": 12
+    },
+    {
+      "id": 48990968790,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T15:22:05Z",
+      "main_count": 12
+    },
+    {
+      "id": 48989865160,
+      "name": "Mobile Heartbeat",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T15:11:21Z",
+      "main_count": 22
+    },
+    {
+      "id": 48980582515,
+      "name": "pages build and deployment",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T13:36:01Z",
+      "main_count": 12
+    },
+    {
+      "id": 48980582512,
+      "name": "Fetch Status",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-12T13:36:01Z",
+      "main_count": 12
+    }
+  ],
+  "report": "reports/log-report-20261212.md"
+}

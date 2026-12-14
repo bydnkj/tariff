@@ -24,6 +24,7 @@ UI_PATHS = [
     "sw.js",
     "_headers",
     "logo.png",
+    "prefetch.js",
     "icons",
     # 只保护子站页面本身：整个目录会把 lt/dx/gd 下的 data/ 也一起还原，
     # 补录脚本写进去的子站数据会被静默丢掉。

@@ -47,6 +47,13 @@ API_URL = (
     "https://h.app.coc.10086.cn/website/nrapigate/nrtariff/new/Tariff/"
     "getTariffListInfo"
 )
+# 动态分类目录：与官网页面同源，按省返回该省实际存在的
+# (tariffAttr,type1,type2) 组合。只抓固定 10 个组合会漏掉
+# 本省「全网资费(attr=1)」等分类，导致多数省份只有同类站 15%~50% 的量。
+TYPE2_URL = (
+    "https://h.app.coc.10086.cn/website/nrapigate/nrtariff/new/Tariff/"
+    "getType2List"
+)
 PAGE_URL = (
     "https://h.app.coc.10086.cn/cmcc-app/pc-pages/"
     "tariffZonePers.html?pageId=834148205904408576&prov=731&channelId=P00000010677"
@@ -144,6 +151,11 @@ SECTION_INTERVAL = float(os.getenv("SECTION_INTERVAL") or "2.0")
 # 默认 3（保守，兼顾速度与安全）；实测抓取不全时可下调为 1（退化为串行）。
 # 设为 1 即完全等价于旧的串行行为，可随时回退。
 FETCH_WORKERS = max(1, int(os.getenv("FETCH_WORKERS") or "3"))
+PROVINCE_WORKERS = max(1, int(os.getenv("PROVINCE_WORKERS") or "1"))
+# 整轮抓取硬截止（秒）。超过后不再发起新请求，保留已抓到的板块，避免单轮卡死。
+# 0 表示不启用；默认 3000 秒（50 分钟），为构建和提交留出余量。
+_FETCH_DEADLINE_SECONDS = float(os.getenv("FETCH_DEADLINE_SECONDS") or "3000")
+_DEADLINE_AT = 0.0
 # ---- 收敛式多轮抓取（根治漏抓的核心）----
 # 背景：源站按「IP + UA 指纹」隔离限流配额，配额耗尽时返回**确定性子集**，
 # 表现为「某批业务从来抓不到」：条数只是略少（躲过降级告警），且从未抓到过
@@ -282,7 +294,7 @@ def _is_conn_error(e) -> bool:
     return "Network is unreachable" in s or "Errno 101" in s or "timed out" in s.lower()
 
 
-def _post(opener, body_hex: str, ua: str = None) -> str:
+def _post(opener, body_hex: str, ua: str = None, url: str = None) -> str:
     """POST 加密请求。单请求 60s 超时。
 
     ua: 本次请求使用的 UA 指纹（由 _pick_ua() 轮换得到）。
@@ -295,9 +307,11 @@ def _post(opener, body_hex: str, ua: str = None) -> str:
     其他（业务/解密）错误维持 3/6/12s 共 4 次，避免个别分类连续退避拖垮整轮。"""
     last = None
     for i in range(6):
+        if _DEADLINE_AT and time.time() >= _DEADLINE_AT:
+            raise TimeoutError("fetch deadline reached")
         try:
             req = urllib.request.Request(
-                API_URL, data=body_hex.encode(), method="POST", headers={
+                url or API_URL, data=body_hex.encode(), method="POST", headers={
                     "User-Agent": ua or UA,
                     "Referer": PAGE_URL,
                     "Accept": "application/json, text/plain, */*",
@@ -319,6 +333,69 @@ def _post(opener, body_hex: str, ua: str = None) -> str:
             else:
                 break
     raise last
+
+
+_CATEGORY_CACHE = {}
+_CATEGORY_LOCK = threading.Lock()
+
+
+def _categories(prov_code: str, opener, attr: str = None):
+    """读取某省真实分类目录，返回 [(tariffAttr,type1,type2)]。
+
+    官网分类不是固定 10 个：不同省会在 attr=1（全网）/2（本省）
+    下挂不同 type1/type2。此前只按 attr=2 抓 10 个固定组合，导致
+    除北京外多数省份只有同类站 15%~50% 的数据。
+    """
+    key = str(prov_code)
+    with _CATEGORY_LOCK:
+        if key in _CATEGORY_CACHE:
+            return _CATEGORY_CACHE[key]
+    params = {"province": key, "isPublic": "1", "xk": str(uuid.uuid4())}
+    try:
+        plain = _post(opener, _encrypt(params), _pick_ua(), TYPE2_URL)
+        data = json.loads(plain)
+        cats = []
+        seen = set()
+        skipped_attr = set()
+        for it in (data.get("data") or []):
+            ta = _s(it.get("tariffAttr"))
+            t1 = _s(it.get("type1"))
+            t2 = _s(it.get("type2"))
+            if not ta or not t1 or not t2:
+                continue
+            # 动态目录会混入 attr=3 等“目录占位”节点（湖北 3/1/3、3/2/1
+            # 实测恒返回 0 条），保留会把空分类误记成抓取不完整。
+            # 移动资费只有 attr=1（全网）/2（本省）两套，其余直接跳过。
+            if ta not in ("1", "2"):
+                skipped_attr.add(ta)
+                continue
+            combo = (ta, t1, t2)
+            if combo in seen:
+                continue
+            seen.add(combo)
+            cats.append(combo)
+        if cats:
+            cats.sort(key=lambda x: (x[0], x[1], x[2]))
+            with _CATEGORY_LOCK:
+                _CATEGORY_CACHE[key] = cats
+            print("[fetch] 板块 prov=%s 动态分类 %d 个: %s"
+                  % (key, len(cats), ",".join("%s/%s/%s" % c for c in cats)))
+            if skipped_attr:
+                print("[fetch] 板块 prov=%s 已忽略无效 attr: %s"
+                      % (key, ",".join(sorted(skipped_attr))))
+            return cats
+        print("[fetch] 板块 prov=%s 动态分类为空，回退固定组合" % key)
+    except Exception as e:
+        print("[fetch] 板块 prov=%s 动态分类失败，回退固定组合: %r" % (key, e))
+
+    # 回退：保留旧行为，并补上本省 attr=1，避免接口临时异常时再次漏掉全网资费。
+    fallback = [(attr or "2", t1, t2) for t1, t2 in TYPE_COMBOS]
+    if (attr or "2") != "1":
+        fallback += [("1", t1, t2) for t1, t2 in TYPE_COMBOS]
+    fallback = sorted(set(fallback), key=lambda x: (x[0], x[1], x[2]))
+    with _CATEGORY_LOCK:
+        _CATEGORY_CACHE[key] = fallback
+    return fallback
 
 
 def _fetch_cell(opener, tariff_attr: str, type1: str, type2: str,
@@ -393,7 +470,8 @@ def _section_map() -> dict:
     return m
 
 
-def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> tuple:
+def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None,
+                 combos=None) -> tuple:
     """抓取单个板块六大分类并合并（fetch_all / fetch_section 共用）。
 
     并发度 FETCH_WORKERS：同一板块内并行发起多个分类请求，每个分类用独立 UA 指纹。
@@ -406,8 +484,10 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
     empty_keys = set()
     lock = threading.Lock()
 
-    def work(t1, t2):
-        key = f"{t1},{t2}"
+    combos = list(combos or [(attr, t1, t2) for t1, t2 in TYPE_COMBOS])
+
+    def work(ta, t1, t2):
+        key = f"{ta},{t1},{t2}"
         round_sizes = []
         cell_items = {}
         last_err = None
@@ -419,7 +499,7 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
             ua = _pick_ua()
             before = len(cell_items)
             try:
-                items = _fetch_cell(opener, attr, t1, t2, code, ua)
+                items = _fetch_cell(opener, ta, t1, t2, code, ua)
                 # 空结果换 UA 重试：源站偶发返回空集，不能当成「该分类没有业务」。
                 # 重试用尽仍空才落到 empty_keys（可能与基线比对后按「抓空」处理）。
                 for _try in range(EMPTY_RETRY):
@@ -428,7 +508,7 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
                     print(f"[fetch] 板块 {sec} 分类({t1},{t2}) 返回 0 条，"
                           f"{EMPTY_RETRY_WAIT:g}s 后换 UA 重试({_try + 1}/{EMPTY_RETRY})")
                     time.sleep(EMPTY_RETRY_WAIT)
-                    items = _fetch_cell(opener, attr, t1, t2, code, _pick_ua())
+                    items = _fetch_cell(opener, ta, t1, t2, code, _pick_ua())
                 round_sizes.append(len(items))
                 for it in items:
                     # 跨分类同编号只留首个；同名但编号不同都要保留
@@ -455,13 +535,12 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
                     failed_keys.add(key)
                 else:
                     empty_keys.add(key)
-                err = (f"[{TYPE1_CN.get(t1, t1)}/{TYPE2_CN.get(t2, t2)}] "
+                err = (f"[attr={ta}/{TYPE1_CN.get(t1, t1)}/{TYPE2_CN.get(t2, t2)}] "
                        f"{last_err or '空结果'}")
                 if err not in errors:
                     errors.append(err)
             print(f"[fetch] 板块 {sec} 分类({t1},{t2}) "
-                  + ("源站返回空（UA 重试后仍 0 条），无新增；"
-                     "快照层按分类沿用基线（若有）"
+                  + ("抓空（重试后仍 0 条），按分类沿用基线"
                      if last_err is None else f"抓取失败: {last_err}"))
             return
         with lock:
@@ -476,11 +555,10 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
                       f"各轮条数 {round_sizes} —— 源站返回不一致子集，"
                       f"已取并集 {len(cell_items)} 条（单轮最多 {hi}）")
 
-    workers = min(FETCH_WORKERS, len(TYPE_COMBOS))
+    workers = min(FETCH_WORKERS, max(1, len(combos)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
         # 逐批提交：每批 workers 个分类并发，批间留 FETCH_INTERVAL 降温，
         # 避免一次性 6 并发被源站判定为异常流量。
-        combos = list(TYPE_COMBOS)
         for i in range(0, len(combos), workers):
             batch = combos[i:i + workers]
             list(ex.map(lambda c: work(*c), batch))
@@ -490,14 +568,14 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None) -> 
     return list(merged.values()), errors, failed_keys, empty_keys
 
 
-def _pack(sec: str, items: list, errors: list, failed_keys=None, empty_keys=None) -> dict:
+def _pack(sec: str, items: list, errors: list, failed_keys=None, empty_keys=None,
+          categories_total=None) -> dict:
     """打包单板块抓取结果。
 
     failed_categories：请求抛异常的分类（接口挂了）。
     empty_categories ：请求成功但返回 0 条的分类（可能真没业务，也可能被限流）。
     下游用它们区分「源站这批业务真没了」和「这个接口本轮没返回」：前者可以
-    整板块跳过等下一轮，后者交由快照层按分类沿用基线（无基线条目则跳过），
-    不能把整块判成没数据。
+    整板块跳过等下一轮，后者只能按分类沿用基线，不能把整块判成没数据。
     """
     return {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -506,7 +584,7 @@ def _pack(sec: str, items: list, errors: list, failed_keys=None, empty_keys=None
         "error": ("；".join(errors)) if errors else None,
         "failed_categories": sorted(failed_keys or []),
         "empty_categories": sorted(empty_keys or []),
-        "categories_total": len(TYPE_COMBOS),
+        "categories_total": categories_total if categories_total is not None else len(TYPE_COMBOS),
     }
 
 
@@ -517,9 +595,33 @@ def fetch_section(sec: str, prov_code: str = "731") -> dict:
     else:
         attr, code = "2", prov_code
     opener = _build_opener()
+    combos = _categories(code, opener, attr)
+    if sec == "quanguo":
+        combos = [c for c in combos if c[0] == "1"]
     _rounds = QW_ROUNDS if sec == "quanguo" else None
-    items, errors, failed, empty = _fetch_board(sec, attr, code, opener, _rounds)
-    return _pack(sec, items, errors, failed, empty)
+    items, errors, failed, empty = _fetch_board(sec, attr, code, opener, _rounds, combos)
+    return _pack(sec, items, errors, failed, empty, len(combos))
+
+
+def fetch_section_with_retry(sec: str, prov_code: str = "731", attempts: int = 3) -> dict:
+    """单省抓取失败自动重试，最多 attempts 次；返回最后一次结果。"""
+    best = None
+    for attempt in range(1, attempts + 1):
+        d = fetch_section(sec, prov_code)
+        failed = d.get("failed_categories") or []
+        items = d.get("items") or []
+        if items and not failed:
+            return d
+        # 保留条数最多的那次，避免重试反而更差
+        if best is None or len(items) > len(best.get("items") or []):
+            best = d
+        print(f"[fetch] 板块 {sec} 第 {attempt} 次不完整"
+              f"（{len(items)} 条，失败分类 {len(failed)}），重试")
+        if _DEADLINE_AT and time.time() > _DEADLINE_AT:
+            break
+        if attempt < attempts:
+            time.sleep(3.0 * attempt)
+    return best or fetch_section(sec, prov_code)
 
 
 def fetch_all() -> dict:
@@ -531,29 +633,55 @@ def fetch_all() -> dict:
       - 分类并发抓取（FETCH_WORKERS，默认 3），把单轮从 ~25min sleep 压到分钟级；
       - 不做条数阈值拦截：抓到多少就交多少，失败分类只记 error 不丢已抓到的数据。
     """
+    global _DEADLINE_AT
     SECTIONS_MAP = _section_map()
+    _DEADLINE_AT = (time.time() + _FETCH_DEADLINE_SECONDS) if _FETCH_DEADLINE_SECONDS > 0 else 0.0
+    if _DEADLINE_AT:
+        print("[fetch] 整轮硬截止：%d 分钟" % int(_FETCH_DEADLINE_SECONDS / 60))
     result = {}
-    try:
-        opener = _build_opener()
-        for sec in SECTIONS:
-            attr, code = SECTIONS_MAP.get(sec, ("1", "731"))
-            _rounds = QW_ROUNDS if sec == "quanguo" else None
-            items, errors, failed_keys, empty_keys = _fetch_board(
-                sec, attr, code, opener, _rounds)
+    fallback_cats = ["1," + k for k in [f"{a},{b}" for a, b in TYPE_COMBOS]]
+    fallback_cats += ["2," + k for k in [f"{a},{b}" for a, b in TYPE_COMBOS]]
 
-            # 板块之间休息降温（无论是否降级都要休眠：降级时源站压力大，更该缓一缓）
-            if sec != SECTIONS[-1]:
-                time.sleep(SECTION_INTERVAL)
+    def one(sec):
+        attr, code = SECTIONS_MAP.get(sec, ("1", "731"))
+        return sec, fetch_section_with_retry(sec, code)
 
-            result[sec] = _pack(sec, items, errors, failed_keys, empty_keys)
-            status = (f"（{len(failed_keys)} 个分类抓取失败，已尽力重试）"
-                      if failed_keys else "")
-            print(f"[fetch] 板块 {sec} 抓取 {len(items)} 条{status}")
-    except Exception as e:
-        print(f"[fetch] 抓取整体失败: {e}")
-        all_cats = [f"{a},{b}" for a, b in TYPE_COMBOS]
-        for sec in SECTIONS:
-            result[sec] = _pack(sec, [], [str(e)], all_cats)
+    if PROVINCE_WORKERS <= 1:
+        try:
+            for sec in SECTIONS:
+                attr, code = SECTIONS_MAP.get(sec, ("1", "731"))
+                combos = _categories(code, _build_opener(), attr)
+                if sec == "quanguo":
+                    combos = [c for c in combos if c[0] == "1"]
+                _rounds = QW_ROUNDS if sec == "quanguo" else None
+                result[sec] = fetch_section_with_retry(sec, code)
+                print(f"[fetch] 板块 {sec} 抓取 {len(result[sec].get('items') or [])} 条")
+                if sec != SECTIONS[-1]:
+                    time.sleep(SECTION_INTERVAL)
+        except Exception as e:
+            print(f"[fetch] 抓取整体失败: {e}")
+            for sec in SECTIONS:
+                result[sec] = _pack(sec, [], [str(e)], fallback_cats,
+                                    categories_total=len(fallback_cats))
+        _DEADLINE_AT = 0.0
+        return result
+
+    # 31 省 + 全网按板块并行：每省内部仍是 FETCH_WORKERS 个分类并发。
+    # 31 省串行在 Actions 上会逼近 70 分钟闸门，并行后通常 15~25 分钟。
+    print(f"[fetch] 板块并行度={PROVINCE_WORKERS}，分类并发度={FETCH_WORKERS}")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=PROVINCE_WORKERS) as ex:
+        futs = {ex.submit(one, sec): sec for sec in SECTIONS}
+        for fut in concurrent.futures.as_completed(futs):
+            sec = futs[fut]
+            try:
+                s, d = fut.result()
+                result[s] = d
+                print(f"[fetch] 板块 {s} 抓取 {len(d.get('items') or [])} 条")
+            except Exception as e:
+                print(f"[fetch] 板块 {sec} 失败: {repr(e)[:160]}")
+                result[sec] = _pack(sec, [], [str(e)], fallback_cats,
+                                    categories_total=len(fallback_cats))
+    _DEADLINE_AT = 0.0
     return result
 
 

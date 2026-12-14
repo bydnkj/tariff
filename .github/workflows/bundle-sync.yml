@@ -1,0 +1,139 @@
+name: Framework Hash & Site Bundle
+# 每次主站点或子站内容更新（数据产物 push 到 main）时：
+#   1) 主动缓存一次当前四站点所有内容 → site-bundle.json 内容索引 + site-bundle.zip 本地框架包
+#   2) 计算当前哈希取前八位作为版本号 → framework.json + 主站关于页「版本号：xxxxxxxx」
+#   3) 前端 framework-guard.js 比对本地/线上哈希，不一致主动刷新本地资源
+# 哈希计算与补齐方式参考 tc 站点二级设置页（占位符归一化，幂等）。
+#
+# 脚本幂等：内容不变则产物字节完全一致，本工作流自己提交不会再次触发死循环。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/**'
+      - 'lt/data/**'
+      - 'dx/data/**'
+      - 'gd/data/**'
+      - 'index.html'
+      - 'lt/index.html'
+      - 'dx/index.html'
+      - 'gd/index.html'
+      - 'sw.js'
+      - 'lt/sw.js'
+      - 'dx/sw.js'
+      - 'gd/sw.js'
+      - 'line-router.js'
+      - 'update-client.js'
+      - 'prefetch.js'
+      - 'framework-guard.js'
+      - 'history-pack-client.js'
+      - 'version-days.json'
+      - 'scripts/build_history_packs.py'
+      - 'scripts/gen_version_days.py'
+      - 'version.json'
+      - 'lt/version.json'
+      - 'dx/version.json'
+      - 'gd/version.json'
+      - 'scripts/build_site_bundle.py'
+      - 'scripts/gen_framework_hash.py'
+      - '.github/workflows/bundle-sync.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: framework-bundle
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 缓存四站点内容并重算框架版本号
+        run: |
+          set -e
+          # 四站任一处出现新的变化历史小包就重新生成小包并轮更 30 天版本号台账
+          python3 scripts/build_history_packs.py
+          # 两轮保证「写版本号 → 重打包 → 重算哈希 → 记台账」收敛；脚本幂等
+          python3 scripts/build_site_bundle.py
+          python3 scripts/gen_framework_hash.py
+          python3 scripts/gen_version_days.py
+          python3 scripts/build_site_bundle.py
+          python3 scripts/gen_framework_hash.py
+          python3 scripts/gen_version_days.py
+
+      - name: 自检（包可解压、四页哈希一致、版本号已补齐）
+        run: |
+          set -e
+          python3 scripts/gen_framework_hash.py --check
+          python3 scripts/build_history_packs.py --check
+          python3 - <<'PY'
+          import json, re, zipfile, hashlib, pathlib
+          fw = json.load(open('framework.json', encoding='utf-8'))
+          bm = json.load(open('site-bundle.json', encoding='utf-8'))
+          assert re.fullmatch(r'[0-9a-f]{8}', fw['hash']), 'framework hash 非 8 位'
+          assert re.fullmatch(r'[0-9a-f]{8}', bm['hash']), 'bundle hash 非 8 位'
+          assert bm['file'] == 'site-bundle.zip' and bm['size'] > 0
+          assert len(bm['contents']) > 100, '内容索引异常'
+          for p in ['index.html', 'lt/index.html', 'dx/index.html', 'gd/index.html']:
+              h = re.search(r'data-fw-hash="([0-9a-f]{8})"', pathlib.Path(p).read_text('utf-8'))
+              assert h and h.group(1) == fw['hash'], '%s 本地哈希与 framework.json 不一致' % p
+          ab = pathlib.Path('index.html').read_text('utf-8')
+          assert 'id="fwHash">%s<' % fw['hash'] in ab, '关于页版本号未补齐'
+          z = zipfile.ZipFile('site-bundle.zip')
+          assert z.testzip() is None, '站点包损坏'
+          names = z.namelist()
+          for must in ['index.html', 'lt/index.html', 'dx/index.html', 'gd/index.html']:
+              assert must in names, '站点包缺少 ' + must
+          print('[bundle-check] 版本', fw['hash'], '| 包', bm['hash'],
+                '| 包内', len(names), '文件 | 内容索引', len(bm['contents']), '项 | 四页哈希一致')
+          PY
+
+      - name: 提交产物
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "tariff-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add framework.json site-bundle.json site-bundle.zip version-days.json \
+                  index.html lt/index.html dx/index.html gd/index.html \
+                  data/hpacks lt/data/hpacks dx/data/hpacks gd/data/hpacks
+          BAD="$(git diff --cached --name-only | grep -vE '^(framework\.json|site-bundle\.json|site-bundle\.zip|version-days\.json|(index\.html|lt/index\.html|dx/index\.html|gd/index\.html)|((lt|dx|gd)/)?data/hpacks/)' || true)"
+          if [ -n "$BAD" ]; then echo "::error::检测到非预期文件被暂存，已中止"; echo "$BAD"; exit 1; fi
+          if git diff --cached --quiet; then
+            echo "内容无变化，跳过提交"
+            exit 0
+          fi
+          HASH="$(python3 -c "import json;print(json.load(open('framework.json'))['hash'])")"
+          git commit -q -m "chore(framework): 缓存四站点内容并重算版本号 $HASH"
+          PUSHED=0
+          for i in 1 2 3 4 5; do
+            if git push origin main; then echo "已推送 $HASH"; PUSHED=1; break; fi
+            echo "[warn] push 失败，重新对齐后重试 ($i/5)"
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            python3 scripts/build_history_packs.py
+            python3 scripts/build_site_bundle.py
+            python3 scripts/gen_framework_hash.py
+            python3 scripts/gen_version_days.py
+            python3 scripts/build_site_bundle.py
+            python3 scripts/gen_framework_hash.py
+            python3 scripts/gen_version_days.py
+            git add framework.json site-bundle.json site-bundle.zip version-days.json \
+                    index.html lt/index.html dx/index.html gd/index.html \
+                    data/hpacks lt/data/hpacks dx/data/hpacks gd/data/hpacks
+            BAD="$(git diff --cached --name-only | grep -vE '^(framework\.json|site-bundle\.json|site-bundle\.zip|version-days\.json|(index\.html|lt/index\.html|dx/index\.html|gd/index\.html)|((lt|dx|gd)/)?data/hpacks/)' || true)"
+            if [ -n "$BAD" ]; then echo "::error::重试时检测到非预期文件，已中止"; echo "$BAD"; exit 1; fi
+            git commit -q -m "chore(framework): 缓存四站点内容并重算版本号 retry$i" || true
+            sleep 8
+          done
+          [ "$PUSHED" -eq 1 ] || { echo "::error::多次推送失败"; exit 1; }

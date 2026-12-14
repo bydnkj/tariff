@@ -16,8 +16,11 @@
 用法:
   python3 telecom_pipeline.py --prev-dir PATH --out-dir PATH
 """
+import os
 import urllib.request, json, time, base64, hashlib, os, sys, argparse, random
 
+from site_compact import pack_obj, unpack_obj
+from fence import confirm_removed
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot,
                              preserve_missing, is_off_expired, prev_lookup, modified_snapshots, split_history)
@@ -160,23 +163,39 @@ def parse_item(x):
     }
 
 
-def fetch_scope(scope, prov):
+def fetch_scope(scope, prov, meta=None):
     rc = home(prov)
     sess = rc.get("sessionid")
     boards = rc.get("lableOneList") or []
     items = []
+    failed_boards = 0
+    if meta is not None:
+        meta["failed"] = 0
     print("[%s] session=%s boards=%s" % (scope, sess, [b.get("name") for b in boards]))
     if not boards:
         print("  !! home 未返回板块，provCode=%s 可能受限" % prov)
+        if meta is not None:
+            meta["failed"] = 1
         return []
     for b in boards:
         l1 = b["id"]
         rq = query(sess, prov, l1)
         lst = rq.get("zoneTitleList") or []
+        if not isinstance(lst, list):
+            failed_boards += 1
+            lst = []
+        expected = rq.get("zoneTitleListCount")
+        try:
+            if expected is not None and int(expected) > 0 and not lst:
+                failed_boards += 1
+        except Exception:
+            pass
         for x in lst:
             items.append(parse_item(x))
         print("  [%s] count=%s got=%d" % (b.get("name"), rq.get("zoneTitleListCount"), len(lst)))
         time.sleep(random.uniform(0.8, 1.5))
+    if meta is not None:
+        meta["failed"] = failed_boards
     seen, uniq = set(), []
     for it in items:
         if it["id"] in seen:
@@ -187,13 +206,13 @@ def fetch_scope(scope, prov):
 
 def load(path):
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return unpack_obj(json.load(f))
 
 
 def save(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(pack_obj(obj), f, ensure_ascii=False, separators=(",", ":"))
 
 
 def digest_item(it):
@@ -287,20 +306,46 @@ def main():
     prev_data = {sc: (load(os.path.join(prev_dir, sc + ".json")) if os.path.exists(os.path.join(prev_dir, sc + ".json")) else None) for sc in scopes}
     # 本轮抓取为空的板块（接口异常 / WAF 拦截）：绝不落盘，否则会把线上正常数据覆盖成 0 条
     empty_scopes = set()
+    failed_scopes = []
     for scope in scopes:
         print("=== 抓取 %s (%s) ===" % (scope, SCOPES[scope]["name"]))
-        items = fetch_scope(scope, SCOPES[scope]["prov"])
-        # 剔除官方混入的测试/作废业务，避免其被当作真实变更写进 history 与推送
-        items = filter_test_items(items)
-        if not items:
-            print("[%s] !! 本轮抓取 0 条，保留旧数据不覆盖（接口异常或受 WAF 拦截）" % scope)
+        items, meta = [], {}
+        # 单省份失败自动重试：单板块空返回/分类失败，最多重跑 3 次；
+        # 仍失败则整轮失败，禁止把缺省当“全量”提交。
+        for attempt in range(1, 4):
+            meta = {}
+            try:
+                items = fetch_scope(scope, SCOPES[scope]["prov"], meta)
+            except Exception as e:
+                print("[%s] !! 第 %d 次抓取异常: %s" % (scope, attempt, str(e)[:160]))
+                items = []
+                meta = {"failed": 1}
+            items = filter_test_items(items)
+            if items and not meta.get("failed"):
+                break
+            print("[%s] !! 第 %d 次抓取不完整（%d 条，失败板块 %s），重试" % (
+                scope, attempt, len(items), meta.get("failed")))
+            if attempt < 3:
+                time.sleep(random.uniform(3.0, 6.0) * attempt)
+        if not items or meta.get("failed"):
+            print("[%s] !! 重试 3 次仍失败，拒绝写入半成品" % scope)
+            failed_scopes.append(scope)
             empty_scopes.add(scope)
-            time.sleep(random.uniform(2.0, 3.5))
             continue
         data = {"scope": scope, "timestamp": now, "items": items}
         save(os.path.join(out_dir, scope + ".json"), data)
         print("[%s] total=%d" % (scope, len(items)))
         time.sleep(random.uniform(2.0, 3.5))
+    # 停更修复：少数省份失败时保留上版数据并照常提交其余省份，
+    # 只有大面积失败（超过容忍上限）才判定为反爬/断网，整轮拒绝提交。
+    max_failed = int(os.getenv("MAX_FAILED_SCOPES", "3") or 3)
+    if len(failed_scopes) > max_failed:
+        print("::error::电信大面积板块抓取失败(%d/%d): %s" % (
+            len(failed_scopes), len(scopes), ",".join(failed_scopes)))
+        sys.exit(1)
+    if failed_scopes:
+        print("[warn] 电信本轮 %d 个板块保留上版数据（不写空数据）: %s；其余照常提交" % (
+            len(failed_scopes), ",".join(failed_scopes)))
     hp = os.path.join(out_dir, "history.json")
     if args.rebuild:
         print("== 重建基线模式：跳过对比与历史，仅刷新数据/latest ==")
@@ -327,10 +372,37 @@ def main():
             kept = filter_test_items(prev_clean["items"], verbose=False)
             if len(kept) != len(prev_clean["items"]):
                 prev_clean = dict(prev_clean, items=kept)
-        # 并集保留：本轮没采到但未到期的存量业务并回本轮快照继续在架，
-        # 只有下线日期已到期的条目才不再保留（下架唯一依据是下线日期）。
+        # 下架围栏：本轮没采到、且未到期的业务，先只复查本省。
+        # >50 条连续复查两次，<=50 条复查一次，搜不到才生效。
+        prev_items = (prev_clean or {}).get("items") or []
+        cur_items = list(cur.get("items") or [])
+        confirmed = []
+        if prev_items and sc != "quanguo":
+            have = {digest_stable(x) for x in cur_items}
+            missing = [x for x in prev_items
+                       if digest_stable(x) not in have and not is_off_expired(x)]
+            if missing:
+                def _telecom_fence():
+                    meta = {}
+                    items = fetch_scope(sc, SCOPES[sc]["prov"], meta)
+                    return {"items": items, "partial": bool(meta.get("failed"))}
+                confirmed, kept, _st = confirm_removed(
+                    missing, _telecom_fence, label=sc)
+                if _st.get("aborted"):
+                    kept = missing
+                for x in kept:
+                    if digest_stable(x) not in have:
+                        cur_items.append(x)
+                        have.add(digest_stable(x))
+                if confirmed:
+                    print("  [下架围栏] %s 确认下架 %d 条，恢复保留 %d 条" % (sc, len(confirmed), len(kept)))
+        cur = dict(cur, items=cur_items)
+        save(cur_path, cur)
+        # 并集保留：兜底处理下线日期已到期的存量业务（围栏已处理未到期缺失）。
+        confirmed_keys = {digest_stable(x) for x in confirmed}
+        prev_keep = [x for x in prev_items if digest_stable(x) not in confirmed_keys]
         merged, kept_missing, expired = preserve_missing(
-            (prev_clean or {}).get("items") or [], cur.get("items") or [],
+            prev_keep, cur_items,
             miss_state=miss_all.setdefault(sc, {}))
         save(miss_path, miss_all)
         if kept_missing:
@@ -348,9 +420,9 @@ def main():
         entry = {"ts": now}
         entry.update(changes)
         history.append(entry)
-        # history 会随轮次无限增长（names/details 全量保存），
-        # 前端需一次性下载，不截断最终会让移动端打不开页面。
-        history = history[-int(os.getenv("HISTORY_LIMIT") or "30"):]
+        # 保留最近 240 轮摘要；详情已拆分到 hist/，避免省份历史被过早
+        # 截断后长期显示 0（30 轮约 5 天，低活跃省份会被误判为“从未变化”）。
+        history = history[-int(os.getenv("HISTORY_LIMIT") or "240"):]
         print("检测到变化:", {k: "add%d/rm%d/mod%d" % (v["added"], v["removed"], v["modified"]) for k, v in changes.items()})
     else:
         print("本次检测：无变化")

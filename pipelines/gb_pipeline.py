@@ -15,8 +15,11 @@
 用法:
   python3 gb_pipeline.py --prev-dir PATH --out-dir PATH [--scopes hunan,quanguo] [--rebuild]
 """
+import os
 import json, time, os, sys, urllib.request, ssl, hashlib, argparse
 
+from site_compact import pack_obj, unpack_obj
+from fence import confirm_removed
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot,
                              preserve_missing, is_off_expired, prev_lookup, modified_snapshots, split_history)
@@ -88,7 +91,38 @@ def _post(path, body):
 
 
 def query(page_tree, area):
-    """抓取一份完整 scope 数据，返回 (items, failed_leaf_count)"""
+    """抓取一份完整 scope 数据，返回 (items, failed_leaf_count)。
+
+    2026-12-10 对齐同类站：广电接口的 type1=GZ/ZQ + type2/type3 留空
+    一次就返回该区划全部在售资费，type2/parentTypeCode 自带分类，
+    不需要再按静态 15 个叶子逐类请求。旧写法会漏掉静态树未列出的
+    二级分类（山西 26/45、西藏 17/30、湖北 71/86）。
+    """
+    body = {
+        "channelId": CHANNEL, "type1": "GZ", "type2": "", "type3": "",
+        "productName": "", "stateFlag": "1", "minPrice": "", "maxPrice": "",
+        "applicableArea": area, "pageNum": 1, "pageSize": 10000,
+        "timestamp": int(time.time() * 1000),
+    }
+    try:
+        d = _post("queryTariffAllByCond", body)
+        if d.get("ok") is False:
+            raise RuntimeError("接口返回 ok=false: %s" % d.get("message"))
+        raw = d.get("data") or []
+        items, seen = [], set()
+        for x in raw:
+            x["_gb_key"] = x.get("type2") or "GZ"
+            x["_gb_subkey"] = x.get("parentTypeCode") or ""
+            if x.get("id") in seen:
+                continue
+            seen.add(x.get("id"))
+            items.append(x)
+        print("  [%s] 顶部目录一次抓取 %d 条" % (area, len(items)))
+        return items, 0
+    except Exception as e:
+        print("    [%s] 顶部目录失败，回退静态分类树: %s" % (area, repr(e)[:100]))
+
+    # 回退：旧静态树逐叶抓取，保证接口异常时不至于整板块空转。
     items, seen, failed = [], set(), 0
     leaves = []
     for t1, _c, subs in page_tree:
@@ -109,8 +143,7 @@ def query(page_tree, area):
             print("    %s/%s/%s 失败: %s" % (t1 or "-", t2 or "-", t3 or "-", repr(e)[:80]))
             failed += 1
             continue
-        lst = d.get("data") or []
-        for x in lst:
+        for x in (d.get("data") or []):
             x["_gb_key"] = t2 or t1
             x["_gb_subkey"] = t3 or (t2 if t1 != "ZQ" else "")
             if x.get("id") in seen:
@@ -150,9 +183,9 @@ def _price_str(p):
 def parse_item(x):
     t2 = x.get("_gb_key") or x.get("type2") or ""
     t3 = x.get("_gb_subkey") or x.get("parentTypeCode") or ""
-    first = FIRST_MAP.get(t2, "其他")
+    first = FIRST_MAP.get(t2, "政企" if str(t2).startswith("ZQ") else "其他")
     second = SECOND_MAP.get(t3, "其他")
-    if t2 == "ZQ" and second == "其他":
+    if str(t2).startswith("ZQ") and second == "其他":
         second = "政企"
     price = _price_str(x.get("productPrice"))
     unit_raw = x.get("productPriceUnit") or "月"
@@ -283,13 +316,13 @@ def diff_scope(prev, cur):
 
 def load(path):
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return unpack_obj(json.load(f))
 
 
 def save(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(pack_obj(obj), f, ensure_ascii=False, separators=(",", ":"))
 
 
 def build_latest(scopes, datadir):
@@ -368,11 +401,25 @@ def main():
     for it in ((prev_data_raw.get("quanguo") or {}).get("items") or []):
         qu_fp.add(digest_stable(it))
 
+    area_map = {k: c for k, c, _ in AREAS}
     saved_scopes, failed_scopes = [], []
     for sc in scopes:
         area = dict((k, c) for k, c, _ in AREAS)[sc]
         print("=== 抓取 %s (%s) ===" % (sc, KEY2NAME[sc]))
-        items, failed = fetch_scope(sc, area)
+        items, failed = [], 1
+        # 单省份失败自动重试：只要有分类失败或整省为空，最多重跑 3 次。
+        for attempt in range(1, 4):
+            try:
+                items, failed = fetch_scope(sc, area)
+            except Exception as e:
+                print("  !! %s 第 %d 次抓取异常: %s" % (sc, attempt, str(e)[:160]))
+                items, failed = [], 1
+            if failed == 0 and items:
+                break
+            print("  !! %s 第 %d 次抓取不完整（%d 条，失败分类 %d），重试" % (
+                sc, attempt, len(items), failed))
+            if attempt < 3:
+                time.sleep(3.0 * attempt)
         ok = (failed == 0) or (len(items) > 0)
         data = {"scope": sc, "timestamp": now, "items": items}
         if sc == "quanguo":
@@ -412,10 +459,23 @@ def main():
                     os.remove(os.path.join(out_dir, sc + ".json"))
 
     # 省板块 diff 前剔除全网业务
-    def clean_scope(snap):
+    def clean_scope(snap, scope=None):
         if snap is None:
             return None
-        return {"items": [x for x in (snap.get("items") or []) if digest_stable(x) not in qu_fp]}
+        out = dict(snap)
+        # 旧版本 clean_scope 曾把 scope/timestamp 一并丢掉，导致省份文件只剩
+        # items，latest.sections[].updated 长期为空。这里统一补齐，旧文件下一轮
+        # 会自动恢复元数据。
+        if scope:
+            out.setdefault("scope", scope)
+        if not out.get("timestamp"):
+            out["timestamp"] = now
+        # 全国板块本身就是全网业务的归属地，不能再按 qu_fp 过滤，否则
+        # quanguo.json 会被写成空数组（线上曾出现 quanguo=0 / 143 条被清空）。
+        if scope == "quanguo":
+            return out
+        out["items"] = [x for x in (snap.get("items") or []) if digest_stable(x) not in qu_fp]
+        return out
 
     hp = os.path.join(out_dir, "history.json")
     if args.rebuild:
@@ -424,7 +484,18 @@ def main():
         print("完成(重建)")
         return
 
-    prev_data = {sc: clean_scope(prev_data_raw[sc]) for sc in scopes}
+    # 停更修复：少数 scope 失败时保留上版数据并照常提交其余 scope。
+    # 上面已有「过半失败退守全国+湖南」的护栏，这里只拦截真正的大面积故障。
+    max_failed = int(os.getenv("MAX_FAILED_SCOPES", "3") or 3)
+    if len(failed_scopes) > max_failed:
+        print("::error::广电大面积板块抓取失败(%d/%d): %s" % (
+            len(failed_scopes), len(scopes), ",".join(failed_scopes)))
+        sys.exit(1)
+    if failed_scopes:
+        print("[warn] 广电本轮 %d 个板块保留上版数据（不写空数据）: %s；其余照常提交" % (
+            len(failed_scopes), ",".join(failed_scopes)))
+
+    prev_data = {sc: clean_scope(prev_data_raw[sc], sc) for sc in scopes}
     history = load(hp) if os.path.exists(hp) else []
     changes = {}
     miss_path = os.path.join(out_dir, "_miss.json")
@@ -434,7 +505,7 @@ def main():
         if not os.path.exists(p):
             continue
         prev_use = prev_data[sc]
-        cur_use = clean_scope(load(p))
+        cur_use = clean_scope(load(p), sc)
         if prev_use is None:
             print("  %s 首次，建基线（不记变化）" % sc)
             continue
@@ -442,10 +513,35 @@ def main():
             kept = filter_test_items(prev_use["items"], verbose=False)
             if len(kept) != len(prev_use["items"]):
                 prev_use = dict(prev_use, items=kept)
-        # 并集保留：本轮没采到但未到期的存量业务并回本轮快照继续在架，
-        # 只有下线日期已到期的条目才不再保留（下架唯一依据是下线日期）。
+        # 下架围栏：本轮没采到、且未到期的业务，先只复查本省。
+        prev_items = (prev_use or {}).get("items") or []
+        cur_items = list(cur_use.get("items") or [])
+        confirmed = []
+        if prev_items and sc != "quanguo":
+            have = {digest_stable(x) for x in cur_items}
+            missing = [x for x in prev_items
+                       if digest_stable(x) not in have and not is_off_expired(x)]
+            if missing:
+                def _fence_fetch(sc=sc):
+                    its, failed = fetch_scope(sc, area_map[sc])
+                    return {"items": its,
+                            "failed_categories": (["partial"] if failed else [])}
+                confirmed, kept, _st = confirm_removed(
+                    missing, _fence_fetch, label=sc)
+                if _st.get("aborted"):
+                    kept = missing
+                for x in kept:
+                    if digest_stable(x) not in have:
+                        cur_items.append(x)
+                        have.add(digest_stable(x))
+                if confirmed:
+                    print("  [下架围栏] %s 确认下架 %d 条，恢复保留 %d 条" % (sc, len(confirmed), len(kept)))
+        cur_use = dict(cur_use, items=cur_items)
+        save(p, cur_use)
+        confirmed_keys = {digest_stable(x) for x in confirmed}
+        prev_keep = [x for x in prev_items if digest_stable(x) not in confirmed_keys]
         merged, kept_missing, expired = preserve_missing(
-            (prev_use or {}).get("items") or [], cur_use.get("items") or [],
+            prev_keep, cur_items,
             miss_state=miss_all.setdefault(sc, {}))
         save(miss_path, miss_all)
         if kept_missing:
@@ -475,9 +571,9 @@ def main():
             history[-1] = entry          # 仅把时间戳推进到本轮
         else:
             history.append(entry)
-        # 与电信/联通对齐：只保留最近 N 条，避免 history 无限膨胀
-        # （前端需一次性下载，过大则移动端打不开）
-        history = history[-int(os.getenv("HISTORY_LIMIT") or "30"):]
+        # 与电信/联通对齐：保留最近 240 轮摘要；详情已拆分到 hist/，
+        # 30 轮只有约 5 天，低活跃省份会被误显示为“从未变化”。
+        history = history[-int(os.getenv("HISTORY_LIMIT") or "240"):]
         print("检测到变化:", {k: "add%d/rm%d/mod%d" % (v["added"], v["removed"], v["modified"]) for k, v in changes.items()})
     else:
         print("本次检测：无变化")

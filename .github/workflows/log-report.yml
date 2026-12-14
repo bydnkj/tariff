@@ -1,0 +1,128 @@
+name: Log File Audit & Report
+# 定时任务：2026-12-20 23:00（北京时间 / 15:00 UTC）自动触发一次，
+# 检查本站点从 2026-12-12 起至该时刻之间的全部 Actions 日志文件，
+# 识别错误逻辑 / bug 并自动修复可修复项，生成详细日志文件报表。
+
+on:
+  schedule:
+    - cron: "0 15 20 12 *"
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "检查起点（ISO 8601 UTC）"
+        type: string
+        default: "2026-12-12T00:00:00Z"
+      until:
+        description: "检查终点（ISO 8601 UTC，留空为当前时刻）"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: tariff-log-report
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 目标日期为 2026-12-20 23:00（北京）的一次性检查；避免 cron 在后续年份重复触发。
+      - name: 一次性年份守卫
+        id: guard
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%Y)" != "2026" ]; then
+            echo "非 2026 年，跳过本次定时检查"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 自检并自动修复更新包清单错误
+        if: steps.guard.outputs.ok == 'true'
+        id: repair
+        shell: bash
+        run: |
+          set +e
+          echo "## 五、本次定时任务自动修复执行记录" > /tmp/repair.md
+          echo "" >> /tmp/repair.md
+          any=0
+          for cfg in "mobile data" "unicom lt/data" "telecom dx/data" "gb gd/data"; do
+            set -- $cfg
+            if python3 scripts/check_update_pack.py --site "$1" --dir "$2"; then
+              echo "- \`$1\` 清单自检通过，无需修复" >> /tmp/repair.md
+            else
+              echo "::warning::$1 更新包清单自检失败，执行自动重建"
+              any=1
+              python3 scripts/build_update_pack.py --site "$1" --dir "$2" --force
+              if python3 scripts/check_update_pack.py --site "$1" --dir "$2"; then
+                echo "- \`$1\` 清单自检失败 → 已自动重建并通过复检" >> /tmp/repair.md
+              else
+                echo "- \`$1\` 清单自检失败 → 自动重建后仍未通过，需人工介入" >> /tmp/repair.md
+              fi
+            fi
+          done
+          echo "" >> /tmp/repair.md
+          echo "自动修复触发站点数：$any 个（0 表示全部健康）" >> /tmp/repair.md
+          echo "any=$any" >> "$GITHUB_OUTPUT"
+
+      - name: 检查日志文件并生成详细报表
+        if: steps.guard.outputs.ok == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          SINCE="${{ inputs.since }}"
+          UNTIL="${{ inputs.until }}"
+          [ -z "$SINCE" ] && SINCE="2026-12-12T00:00:00Z"
+          ARGS="--since $SINCE --out reports/log-report-20261220.md --json-out reports/log-report-20261220.json --max-logs 24"
+          [ -n "$UNTIL" ] && ARGS="$ARGS --until $UNTIL"
+          python3 scripts/log_audit.py $ARGS
+          cat /tmp/repair.md >> reports/log-report-20261220.md
+          echo "" >> reports/log-report-20261220.md
+
+      - name: 上传报表产物
+        if: steps.guard.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tariff-log-report-20261220
+          path: |
+            reports/log-report-20261220.md
+            reports/log-report-20261220.json
+          retention-days: 90
+
+      - name: 提交报表与修复结果
+        if: steps.guard.outputs.ok == 'true'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/ data/updates/ lt/data/updates/ dx/data/updates/ gd/data/updates/
+          if git diff --cached --quiet; then
+            echo "无文件变更，跳过提交"
+          else
+            git commit -m "chore(report): 12-20 定时日志文件检查报表与自动修复结果"
+            git push
+          fi
+
+      - name: 输出摘要
+        if: steps.guard.outputs.ok == 'true'
+        run: |
+          echo "### 日志文件检查报表已生成" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 触发类型：${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 报表：reports/log-report-20261220.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 自动修复触发：${{ steps.repair.outputs.any }}" >> "$GITHUB_STEP_SUMMARY"

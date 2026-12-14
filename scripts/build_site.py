@@ -18,11 +18,14 @@ import json
 import os
 import shutil
 import re
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SNAP = os.path.join(ROOT, "snapshots")
 PREV = os.path.join(ROOT, "_prev")
 SITE = os.path.join(ROOT, "_site")
+sys.path.insert(0, os.path.join(ROOT, "pipelines"))
+from site_compact import compact_dir, compact_hist_dir, unpack_shard, unpack_obj  # noqa: E402
 # 注：原 SITE_SRC（site/ 目录）已移除。
 # site/ 是历史遗留的静态页面副本，内容比仓库根目录的 index.html 旧
 # （例：根目录已修「变化历史里无变化板块不占位」，site/ 仍是旧逻辑）。
@@ -73,7 +76,7 @@ def all_sections():
 def load(path):
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            return unpack_obj(json.load(f))
     except Exception:
         return None
 
@@ -110,6 +113,64 @@ def _hist_ts_file(ts):
     return re.sub(r"[^0-9A-Za-z]", "-", str(ts)) + ".json"
 
 
+def _restore_history_from_shards(history, data_dir):
+    """把 data/hist 里仍存在、但 history.json 已缺失的真实记录补回来。
+
+    历史的详情分片是“已发生变更”的证据；摘要记录即便被某次清理误删，
+    分片还在就应恢复。空分片（无 added/removed/modified 明细）跳过，
+    避免把无变化轮次重新变成噪声。
+    """
+    hist_dir = os.path.join(data_dir, "hist")
+    if not os.path.isdir(hist_dir):
+        return history
+    have = {str(r.get("ts")) for r in history if isinstance(r, dict)}
+    added = []
+    for fn in sorted(os.listdir(hist_dir)):
+        if not fn.endswith(".json"):
+            continue
+        m = re.match(r"(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})-(\d{2})", fn)
+        if not m:
+            continue
+        ts = "%s %s:%s:%s" % (m.group(1), m.group(2), m.group(3), m.group(4))
+        if ts in have:
+            continue
+        try:
+            with open(os.path.join(hist_dir, fn), encoding="utf-8") as f:
+                details = unpack_shard(json.load(f) or {})
+        except Exception:
+            continue
+        rec = {"ts": ts, "recovered": True}
+        total = 0
+        for sec, blk in (details or {}).items():
+            if not isinstance(blk, dict):
+                continue
+            add = blk.get("added_details") or {}
+            rem = blk.get("removed_details") or {}
+            mb = blk.get("modified_before") or {}
+            ma = blk.get("modified_after") or {}
+            n_add = len(add) if isinstance(add, dict) else 0
+            n_rem = len(rem) if isinstance(rem, dict) else 0
+            names = sorted(set((mb.keys() if isinstance(mb, dict) else [])) |
+                           set((ma.keys() if isinstance(ma, dict) else [])))
+            n_mod = len(names)
+            if not (n_add or n_rem or n_mod):
+                continue
+            rec[sec] = {"added": n_add, "removed": n_rem, "modified": n_mod,
+                        "added_names": list(add) if isinstance(add, dict) else [],
+                        "removed_names": list(rem) if isinstance(rem, dict) else [],
+                        "modified_names": names,
+                        "note": "restored-from-shard"}
+            total += n_add + n_rem + n_mod
+        if total:
+            added.append(rec)
+            have.add(ts)
+    if added:
+        history.extend(added)
+        history.sort(key=lambda r: str(r.get("ts") or ""))
+        print("[历史修复] 从分片补回 %d 条缺失记录" % len(added))
+    return history
+
+
 def _write_history_split(data_dir, history):
     """写摘要 history.json + 每条记录一个详情分片 data/hist/<ts>.json。
 
@@ -144,13 +205,20 @@ def _write_history_split(data_dir, history):
                 det[sec] = d2
         slim_all.append(slim)
         keep.add(_hist_ts_file(ts))
+        p = os.path.join(hist_dir, _hist_ts_file(ts))
         if det:
-            p = os.path.join(hist_dir, _hist_ts_file(ts))
             tmp = p + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(det, f, ensure_ascii=False, separators=(",", ":"))
             os.replace(tmp, p)
+        elif not os.path.isfile(p):
+            # 无字段明细的轮次也要留空分片，避免前端按 ts 请求时 404；
+            # 只在文件不存在时补，不覆盖已有详情分片。
+            with open(p + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({}, f)
+            os.replace(p + ".tmp", p)
         # 摘要
+    compact_hist_dir(hist_dir)
     tmp_h = os.path.join(data_dir, "history.json.tmp")
     with open(tmp_h, "w", encoding="utf-8") as f:
         json.dump(slim_all, f, ensure_ascii=False, separators=(",", ":"))
@@ -165,11 +233,32 @@ def _write_history_split(data_dir, history):
     sz = os.path.getsize(os.path.join(data_dir, "history.json"))
     print("  history 摘要 %.2f MB（详情分片按需加载）" % (sz / 1048576.0))
     _write_history_recent(data_dir, slim_all)
+    _write_history_version(data_dir, slim_all)
     return sz
 
 
 HIST_RECENT_DAYS = int(os.getenv("HIST_RECENT_DAYS") or 7)
 HIST_RECENT_MIN = int(os.getenv("HIST_RECENT_MIN") or 30)
+
+
+def _write_history_version(data_dir, slim_all):
+    """写一个极小的历史版本指纹，供已打开页面低成本轮询。
+
+    历史文件本身 13MB，不能每次轮询整份；页面只取这个 1KB 文件，
+    last_ts 变化后才重新拉 history.json。避免用户长期停在旧快照上，
+    看起来像“历史被删了一截”。
+    """
+    last_ts = ""
+    for rec in (slim_all or []):
+        ts = str(rec.get("ts") or "")
+        if ts > last_ts:
+            last_ts = ts
+    ver = {"count": len(slim_all or []), "last_ts": last_ts}
+    p = os.path.join(data_dir, "history_version.json")
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(ver, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, p)
 
 
 def _write_history_recent(data_dir, slim_all):
@@ -530,8 +619,10 @@ def clean_upgrade_false_records(history, st):
             if total and mod >= total * 0.9:
                 suspicious = True
                 break
-        if not suspicious:
-            cleaned.append(rec0)
+        # 不再删除整条历史记录：即使 modified 占比异常，也可能是一次真实的
+        # 大批量调价。删除会让用户看到“历史变化少了一截”，且分片随后被清理，
+        # 无法恢复。保留原记录，宁可多一条噪声，也不能丢历史。
+        cleaned.append(rec0)
     return cleaned
 
 
@@ -563,7 +654,7 @@ def clean_shell_modified_records(history):
             fp = os.path.join(ROOT, "data", "hist", _hist_ts_file(ts))
             if os.path.exists(fp):
                 with open(fp, encoding="utf-8") as f:
-                    d = json.load(f) or {}
+                    d = unpack_shard(json.load(f) or {})
         except Exception:
             d = {}
         _shard_cache[ts] = d
@@ -904,10 +995,6 @@ def main():
         _p = os.path.join(DATA, sec + ".json")
         _out = dict(_j or {})
         _out["items"] = _merged
-        # 线上文件含全网并入条目，记录合并前条数供 selfcheck 做同口径比较；
-        # 否则「省份快照 1395」会被拿去和「含全网 4329」比，误报缩水。
-        _out["province_total"] = len(_items)
-        _out["qw_merged_total"] = len(_merged)
         with open(_p, "w", encoding="utf-8") as f:
             json.dump(_out, f, ensure_ascii=False, separators=(",", ":"))
 
@@ -960,6 +1047,7 @@ def main():
 
     # 3) 变化历史：逐板块对比上次快照副本（_prev/），rec 含全部板块变更 + 字段级修改明细
     history = load(os.path.join(PREV, "history.json")) or []
+    history = _restore_history_from_shards(history, DATA)
     # 清理历史上因字段结构升级产生的全量误报记录（如采集字段新增"其他说明"时全量 modified）
     _pre_clean = len(history)
     history = clean_upgrade_false_records(history, st)
@@ -1126,6 +1214,11 @@ def main():
     # history.json 只写摘要，详情拆到 data/hist/<ts>.json 按需加载。
     # 原来单文件 15MB，前端一次性下载 + 解析导致「变化历史」打开卡十几分钟。
     _write_history_split(DATA, history)
+
+    # 3.5) 板块数据紧凑编码：字段名/重复值只存一份，显著缩小 JSON。
+    _n = compact_dir(DATA)
+    _a = compact_dir(os.path.join(DATA, "announce"))
+    print(f"  [紧凑编码] {_n} 个板块文件，{_a} 个公告文件")
 
     # 4) 保存本次快照副本到站点 prev/（下次 diff 用）
     for sec in sections:

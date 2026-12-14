@@ -18,6 +18,8 @@ fake = types.ModuleType("fetcher")
 fake.SECTIONS = []
 fake.FETCH = {}
 fake.fetch_all = lambda: fake.FETCH
+fake._section_map = lambda: {}
+fake.fetch_section = lambda sec, code="731": {"items": [], "failed_categories": ["test"]}
 sys.modules["fetcher"] = fake
 
 notifier = types.ModuleType("notifier")
@@ -80,8 +82,8 @@ check("整板块空：山西基线保持 8 条", len(shanxi) == 8, str(len(shanx
 fake.FETCH = {"hunan": pack("hunan", a + b), "henan": pack("henan", a + b), "shanxi": pack("shanxi", a + b)}
 reports = []
 _orig = snapshot.check_section
-def spy(section, new_data, failed=None):
-    r = _orig(section, new_data, failed)
+def spy(section, new_data, failed=None, **kw):
+    r = _orig(section, new_data, failed, **kw)
     if r:
         reports.append(r)
     return r

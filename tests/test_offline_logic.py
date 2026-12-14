@@ -91,8 +91,8 @@ def case_union_accumulate():
     check("子集：不判下架", r2 is None or r2["removed"] == [], str(r2))
     check("子集：基线仍保留 10 条", len(snapshot_items()) == 10, str(len(snapshot_items())))
 
-    age_seen(tmp)                                        # 模拟保留期（2 天）已过
-    r3 = snapshot.check_section("hunan", pack(base[:5]))
+    # 围栏复查：本省仍只搜到 5 条 → 确认另外 5 条下架
+    r3 = snapshot.check_section("hunan", pack(base[:5]), fence_fetch=lambda: pack(base[:5]))
     removed = names(r3["removed"]) if r3 else []
     check("超期未再出现：判下架 5 条", sorted(removed) == sorted(names(base[5:])), str(removed))
     check("回收后基线只剩 5 条", len(snapshot_items()) == 5, str(len(snapshot_items())))
@@ -151,8 +151,7 @@ def case_future_off_date():
     snapshot.check_section("hunan", pack([future, stay]))
     r1 = snapshot.check_section("hunan", pack([stay]))
     held_ok = (not r1 or not (r1.get("removed") or [])) and len(snapshot_items()) == 2
-    age_seen(tmp)
-    r2 = snapshot.check_section("hunan", pack([stay]))
+    r2 = snapshot.check_section("hunan", pack([stay]), fence_fetch=lambda: pack([stay]))
     removed = names(r2["removed"]) if r2 else []
     check("未来下线日期：保留期内不删", held_ok, str(r1))
     check("未来下线日期：超期判下架", removed == ["F-future"], str(removed))

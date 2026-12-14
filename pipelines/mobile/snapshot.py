@@ -2,7 +2,12 @@
 import json
 import os
 import re
+import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from fence import confirm_removed  # noqa: E402
+from site_compact import unpack_obj  # noqa: E402
 
 SNAPSHOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "snapshots")
 os.makedirs(SNAPSHOT_DIR, exist_ok=True)
@@ -31,7 +36,7 @@ def load_snapshot(section: str):
         return None
     try:
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            return unpack_obj(json.load(f))
     except Exception:
         return None
 
@@ -461,7 +466,7 @@ def verify_resolve(section, still_present):
     return removed
 
 
-def check_section(section: str, new_data: dict, failed_categories=None):
+def check_section(section: str, new_data: dict, failed_categories=None, fence_fetch=None):
     """对比某板块变化，返回变化报告 dict 或 None。
 
     三层护栏，目的都是把「接口没返回数据」和「业务真的下架」分开：
@@ -478,7 +483,10 @@ def check_section(section: str, new_data: dict, failed_categories=None):
     old = load_snapshot(section)
     prev_items = (old or {}).get("items") or []
     cur = dict(new_data or {})
-    items = list(cur.get("items") or [])
+    _today = time.strftime("%Y-%m-%d")
+    items = [x for x in (cur.get("items") or [])
+             if not (_off_date(x) and _off_date(x) <= _today)]
+    cur["items"] = items
 
     if prev_items and failed_categories:
         merged_items, merged = merge_failed_categories(prev_items, items, set(failed_categories))
@@ -494,12 +502,44 @@ def check_section(section: str, new_data: dict, failed_categories=None):
         print("  [空扫描] 板块 %s 本轮 0 条、基线 %d 条，保留旧快照" % (section, len(prev_items)))
         return None
 
-    # 并集：源站只给子集时，用基线里仍在保留期内的条目补齐（同时按保留期/下线日期回收）
-    items, held, dropped = union_with_baseline(section, prev_items, items)
-    cur["items"] = items
-    if held or dropped:
-        print("  [并集] 板块 %s 本轮采到 %d 条，沿用基线 %d 条，回收 %d 条"
-              % (section, len(items) - held, held, dropped))
+    # 下架围栏：本轮没采到、且下线日期未到期的条目，先只复查本省。
+    # >50 条连续复查两次；<=50 条复查一次；复查不完整则全部保留。
+    held, dropped = 0, 0
+    if prev_items:
+        cur_keys = {_key_of(x) for x in items}
+        today = time.strftime("%Y-%m-%d")
+        missing = []
+        for x in prev_items:
+            k = _key_of(x)
+            if k in cur_keys:
+                continue
+            off = _off_date(x)
+            if off and off <= today:
+                dropped += 1
+                continue
+            missing.append(x)
+        if missing:
+            if section != "quanguo" and fence_fetch is not None:
+                confirmed, kept, stats = confirm_removed(
+                    missing, fence_fetch, label=section)
+                if stats.get("aborted"):
+                    kept = missing
+                have = {_key_of(x) for x in items}
+                for x in kept:
+                    k = _key_of(x)
+                    if k not in have:
+                        items.append(x)
+                        have.add(k)
+                held = len(kept)
+                dropped += len(confirmed)
+            else:
+                # 没有复查回调时不主动判下架，避免把抓取残缺当成下线。
+                items.extend(missing)
+                held = len(missing)
+        cur["items"] = items
+        if held or dropped:
+            print("  [下架围栏] 板块 %s 保留 %d 条、确认下架 %d 条"
+                  % (section, held, dropped))
 
     # 若旧快照格式与新数据不兼容（如升级前的字符串快照），先重建基线不通知。
     if old is not None and not _same_structure(prev_items, items):

@@ -69,9 +69,10 @@ concurrency:
   # 最终 history.json 里的 ts 与分片文件名对不上，前端按 ts 取分片 404，
   # 表现为「有变动记录但点开没有修改前/后详情」。
   group: tariff-build
-  # 与 mobile-build.yml 同理：卡死的旧运行必须能被新运行踢掉，
-  # 否则 group 排死会让两边都停摆（线上数据停更的根因之一）。
-  cancel-in-progress: true
+  # 与 mobile-build.yml 共用 group，且同样禁止取消：
+  # 任何新运行都不能掐断正在执行的下架围栏复查。
+  # 卡死运行由 Build Watchdog 统一清理。
+  cancel-in-progress: false
 
 jobs:
 

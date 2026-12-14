@@ -10,8 +10,11 @@
 用法:
   python3 unicom_pipeline.py --prev-dir PATH --out-dir PATH [--scopes hunan,quanguo]
 """
-import json, time, os, sys, urllib.request, http.cookiejar, hashlib, argparse, math
+import os
+import json, time, os, sys, urllib.request, urllib.parse, http.cookiejar, hashlib, argparse, math
 
+from site_compact import pack_obj, unpack_obj
+from fence import confirm_removed
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key,
                              is_off_expired, MISS_ROUNDS, prev_lookup, modified_snapshots, split_history)
@@ -48,6 +51,18 @@ FIRST_LEVELS = ["套餐", "加装包", "营销活动", "标准资费", "港澳�
 # history.json 体积上限（字节）。超过则对存量历史做压缩自愈，
 # 防止前端一次性全量下载几十 MB 导致页面在移动端打不开。
 HIST_MAX_BYTES = int(os.getenv("UNICOM_HIST_MAX_BYTES") or str(3 * 1024 * 1024))
+# 整轮抓取的硬预算（秒）。必须小于 workflow 的 110 分钟 timeout，
+# 否则一个慢板块会把整轮拖到被取消，什么都提交不了。到点后保留未完成板块的旧数据。
+TOTAL_BUDGET = float(os.getenv("UNICOM_TOTAL_BUDGET") or "5100")
+# 精确目录模式版本。旧版用 TariffMenuDataRetrieval 单分类随机抽样，
+# 只能拿到全量目录的一个子集，且会混入其它资费属性；升级后首次运行
+# 只重建基线，不把“补齐长期缺失的存量业务”误报成新增。
+CATALOG_VERSION = 3
+# 首次精确目录迁移时，只把最近 N 天内上线的条目计为新增；
+# 更早的缺口视为旧管线漏采，避免一次刷出上千条假新增。
+CATALOG_MIGRATION_NEW_DAYS = int(os.getenv("UNICOM_CATALOG_NEW_DAYS") or "30")
+# 精确目录单次请求间隔（秒）。同一省份分类串行，避免触发上游风控。
+CATALOG_INTERVAL = float(os.getenv("UNICOM_CATALOG_INTERVAL") or "0.35")
 
 
 def _get(path, q=""):
@@ -55,6 +70,16 @@ def _get(path, q=""):
     req = urllib.request.Request(url, headers=HDRS)
     with _op.open(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+def err_text(e, limit=60):
+    """异常描述安全转字符串：URLError.reason 可能是 ConnectionResetError 等
+    异常对象，直接切片会抛 "'ConnectionResetError' object is not subscriptable"，
+    把真实网络错误伪装成 TypeError 并让重试日志中断。"""
+    try:
+        return str(getattr(e, "reason", None) or e)[:limit]
+    except Exception:
+        return "unknown error"
 
 
 def api(path, q="", retries=5):
@@ -66,7 +91,31 @@ def api(path, q="", retries=5):
                 raise
             wait = 1.5 * (a + 1)
             print("[fetch] %s 失败(%s)，%.1fs 后重试(%d/%d)" % (
-                path, (getattr(e, "reason", None) or str(e))[:60], wait, a + 2, retries))
+                path, err_text(e), wait, a + 2, retries))
+            time.sleep(wait)
+
+
+def _post(path, data, retries=5):
+    """POST 表单接口（联通 threeLevelName / operateData 使用）。"""
+    body = urllib.parse.urlencode(data).encode("utf-8")
+    headers = dict(HDRS)
+    headers["Content-Type"] = "application/x-www-form-urlencoded"
+    headers["Origin"] = "https://img.client.10010.com"
+    headers["X-Requested-With"] = "com.android.browser"
+    for a in range(retries):
+        try:
+            req = urllib.request.Request(BASE_API + path, data=body, headers=headers, method="POST")
+            with _op.open(req, timeout=45) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            if not isinstance(d, dict) or not d.get("code"):
+                raise ValueError("empty response")
+            return d
+        except Exception as e:
+            if a == retries - 1:
+                raise
+            wait = 1.5 * (a + 1)
+            print("[post] %s 失败(%s)，%.1fs 后重试(%d/%d)" % (
+                path, err_text(e), wait, a + 2, retries))
             time.sleep(wait)
 
 
@@ -81,8 +130,86 @@ def build_jobs():
     return jobs
 
 
+def build_categories():
+    """按 indexData.levelList 生成全部 22 个 first/second 分类组合。
+
+    这是联通官网资费目录的完整枚举：4 个套餐、6 个加装包、2 个营销活动、
+    4 个港澳台/国际、1 个标准资费、5 个停售套餐。旧管线只请求
+    1/1001，接口返回的是随机子集，因此永远只能看到一小部分省份数据。
+    """
+    d = api("indexData")
+    cats = []
+    for level in (d.get("data") or {}).get("levelList") or []:
+        fl = str(level.get("firstLevel") or "")
+        fln = str(level.get("firstLevelName") or "")
+        for sl in level.get("secondLevels") or []:
+            slc = str(sl.get("secondLevel") or "")
+            sln = str(sl.get("secondLevelName") or "")
+            if fl and slc:
+                cats.append({"first": fl, "second": slc,
+                             "first_name": fln, "second_name": sln})
+    return cats
+
+
+def fetch_exact_pool(province_id, city_id, attr, categories, partial=None, deadline=None):
+    """按完整目录枚举抓取菜单 ID（threeLevelName），不做随机分页。
+
+    返回 {id: {id,title,first,second,first_name,second_name}}。
+    22 个分类各请求一次，接口会返回该分类下的完整 dataList（可超过 500 条），
+    再交给 operateData 批量取详情。相比旧 TariffMenuDataRetrieval 的随机
+    500 条分页，这样得到的才是该省份/资费的完整全集。
+    """
+    seen = {}
+    if not categories:
+        if isinstance(partial, dict):
+            partial["failed"] = True
+        return seen
+    for idx, cat in enumerate(categories):
+        if deadline and time.time() > deadline:
+            if isinstance(partial, dict):
+                partial["budget"] = True
+            print("    ⏱ 达到整轮预算，停止分类抓取（已处理 %d/%d）" % (idx, len(categories)))
+            return seen
+        payload = {
+            "provinceId": province_id, "cityId": city_id,
+            "tariffAttributes": int(attr) if str(attr) in ("1", "2") else 1,
+            "firstLevel": cat["first"], "secondLevel": cat["second"],
+        }
+        try:
+            d = _post("threeLevelName", payload)
+            code = str(d.get("code") or "")
+            msg = str(d.get("msg") or "")
+            if code == "0001" and msg == "当前目录下暂无资费信息":
+                lst = []
+            elif code == "0000":
+                lst = ((d.get("data") or {}).get("dataList") or [])
+            else:
+                raise RuntimeError("code=%s msg=%s" % (code, msg[:80]))
+        except Exception as e:
+            print("    ✗ 分类 %s/%s 抓取失败: %s" % (cat.get("first_name"), cat.get("second_name"), str(e)[:120]))
+            if isinstance(partial, dict):
+                partial["failed"] = True
+            return seen
+        for x in lst:
+            mid = x.get("id")
+            if not mid:
+                continue
+            if mid not in seen:
+                seen[mid] = {
+                    "id": mid, "title": x.get("name", ""),
+                    "first": cat["first"], "second": cat["second"],
+                    "first_name": cat.get("first_name", ""),
+                    "second_name": cat.get("second_name", ""),
+                }
+        print("    分类 %s/%s: %d 条，累计 %d" % (
+            cat.get("first_name"), cat.get("second_name"), len(lst), len(seen)))
+        if idx < len(categories) - 1:
+            time.sleep(max(0.05, CATALOG_INTERVAL))
+    return seen
+
+
 def fetch_pool(province_id, city_id, attr, pages=20, passes=12, min_rounds=60, empty_stop=30,
-               page_size=500, stale_stop=60, time_budget=300, partial=None):
+               page_size=500, stale_stop=60, time_budget=300, partial=None, deadline=None):
     """采集板块套餐池：接口为随机子集轮换(非严格分页，pageSize 硬限 500)。
 
     策略：循环多轮遍历 pageNum(1..pages) 反复采样，按 id 去重累积，
@@ -109,6 +236,11 @@ def fetch_pool(province_id, city_id, attr, pages=20, passes=12, min_rounds=60, e
     t_start = time.time()
     for _ in range(passes):
         for pn in range(1, pages + 1):
+            if deadline and time.time() > deadline:
+                if isinstance(partial, dict):
+                    partial["budget"] = True
+                print("    ⏱ 达到整轮预算，终止该板块（已跑 %d 轮，cum=%d）" % (rounds, len(seen)))
+                return seen
             rounds += 1
             q = ("provinceId=%s&cityId=%s&tariffAttributes=%s&firstLevel=1&secondLevel=%s"
                  "&name=&startFee=0&endFee=999999&pageNum=%d&pageSize=%d") % (
@@ -116,7 +248,7 @@ def fetch_pool(province_id, city_id, attr, pages=20, passes=12, min_rounds=60, e
             try:
                 d = api("TariffMenuDataRetrieval", q)
             except Exception as e:
-                print("    round %d 失败: %s" % (rounds, (getattr(e, "reason", None) or e)))
+                print("    round %d 失败: %s" % (rounds, err_text(e, 120)))
                 # 中途失败：只采到部分数据。此前直接 return seen，下游照常 diff，
                 # 基线 1000 条 → 本轮 300 条会被记成「下架 700」。
                 # 这里回传标记，由调用方决定跳过（不落盘、不 diff）。
@@ -131,6 +263,20 @@ def fetch_pool(province_id, city_id, attr, pages=20, passes=12, min_rounds=60, e
                     "firstLevel": x.get("firstLevel", ""), "secondLevel": x.get("secondLevel", ""),
                 }
             added = len(seen) - before
+
+            # 接口的 total 在多数省份是真实总量：达到总量就没必要继续盲采。
+            # 注意 quanguo/北京等板块 total 可能恒等于 pageSize，此时不采用该信号。
+            try:
+                total_hint = int((d.get("data") or {}).get("total") or 0)
+            except Exception:
+                total_hint = 0
+            if total_hint > page_size and len(seen) >= total_hint:
+                print("    达到接口总量 %d 条，停止该板块采集" % total_hint)
+                return seen
+
+            # 保留完整分页遍历：接口的 pageNum 在部分省份会随机返回子集，
+            # 不能因为连续空页就提前结束本轮，否则会把省份数据截断在 500 条左右。
+            # 收敛仍由 empty_run / stale_run / 时间预算控制。
 
             # 本轮返回条目的指纹（判断是否与上一轮完全相同 = 服务端无视 pageNum）
             sig = hash(tuple(sorted(str(x.get("id")) for x in lst)))
@@ -215,16 +361,32 @@ def _extract(dl, item):
     }
 
 
-def fetch_detail(ids, batch=10):
+def fetch_detail(ids, batch=100, partial=None, deadline=None, province_id="", city_id=""):
     out = {}
     for i in range(0, len(ids), batch):
+        if deadline and time.time() > deadline:
+            if isinstance(partial, dict):
+                partial["budget"] = True
+            print("    ⏱ 达到整轮预算，停止抓明细（已抓 %d/%d）" % (i, len(ids)))
+            return out
         chunk = ids[i:i + batch]
         try:
-            d = api("operateData/" + "_".join(chunk))
+            d = _post("operateData/" + "_".join(chunk), {
+                "provinceId": province_id, "cityId": city_id,
+                "page": 1, "size": 10000,
+            })
         except Exception:
+            # 批次失败逐个重试，避免一个坏 ID 毁掉 100 条明细
             for cid in chunk:
+                if deadline and time.time() > deadline:
+                    if isinstance(partial, dict):
+                        partial["budget"] = True
+                    return out
                 try:
-                    d2 = api("operateData/" + cid)
+                    d2 = _post("operateData/" + cid, {
+                        "provinceId": province_id, "cityId": city_id,
+                        "page": 1, "size": 10000,
+                    })
                     data = d2.get("data") or {}
                     dlist = data.get("dataList") or (data.get("detailList") if isinstance(data.get("detailList"), list) else [])
                     for item in dlist:
@@ -233,7 +395,7 @@ def fetch_detail(ids, batch=10):
                             out[cid] = _extract(dl, item)
                 except Exception:
                     pass
-                time.sleep(0.3)
+                time.sleep(0.15)
             continue
         data = d.get("data") or {}
         dlist = data.get("dataList") or (data.get("detailList") if isinstance(data.get("detailList"), list) else [])
@@ -243,26 +405,115 @@ def fetch_detail(ids, batch=10):
             dl = (item.get("detailsList") or [{}])[0] or {}
             key = chunk[idx] if idx < len(chunk) else (item.get("id") or item.get("reportNo") or item.get("name"))
             out[key] = _extract(dl, item)
-        time.sleep(0.3)
+        time.sleep(0.15)
     return out
 
 
-def build_scope(scope, province_id, city_id, attr):
+def build_scope(scope, province_id, city_id, attr, deadline=None, categories=None):
     _partial = {}
-    pool = fetch_pool(province_id, city_id, attr, partial=_partial)
+    if categories:
+        # 联通的 tariffAttributes 有两套目录：1=各省通用/全国，2=本省专属。
+        # 旧管线只按 build_jobs 给的单个 attr 抓，云南只拿到 1435 条，
+        # 而联通官方 44 个目录（22 分类 × 2 属性）合计约 7784 条。
+        # 两套都抓并按 id 去重，才能把「各省通用」里新增的业务补回来。
+        attrs = [1, 2] if str(attr) in ("1", "2") else [attr]
+        pool = {}
+        for a in attrs:
+            got = fetch_exact_pool(province_id, city_id, a, categories,
+                                   partial=_partial, deadline=deadline)
+            for k, v in got.items():
+                pool.setdefault(k, v)
+            print("  scope %s attr=%s 累计唯一 %d 条" % (scope, a, len(pool)))
+            if _partial.get("budget") or _partial.get("failed"):
+                break
+    else:
+        pool = fetch_pool(province_id, city_id, attr, partial=_partial, deadline=deadline)
     ids = list(pool.keys())
     print("  scope %s 列表共 %d 条，抓明细..." % (scope, len(ids)))
-    detail = fetch_detail(ids)
+    detail = fetch_detail(ids, partial=_partial, deadline=deadline,
+                          province_id=province_id, city_id=city_id)
     print("  明细 %d 条" % len(detail))
-    for k in pool:
-        pool[k]["detail"] = detail.get(k, {})
-        it = pool[k]
+    for k, it in pool.items():
+        it["detail"] = detail.get(k, {})
         if it["detail"]:
-            it["fee"] = it["detail"].get("feesStandard", "") or it["fee"]
+            it["fee"] = it["detail"].get("feesStandard", "") or it.get("fee", "")
+            # threeLevelName 只给 id/name，分类名从目录带下来；
+            # 详情 codeType 更权威（如“标准资费”“停售套餐”）。
+            it["firstLevel"] = it["detail"].get("codeType") or it.get("first_name", "")
+            it["secondLevel"] = it.get("second_name", "") or it.get("secondLevel", "")
+        else:
+            it["firstLevel"] = it.get("first_name", "")
+            it["secondLevel"] = it.get("second_name", "")
+        for _k in ("first", "second", "first_name", "second_name"):
+            it.pop(_k, None)
     items = list(pool.values())
     # 剔除官方混入的测试/作废业务：留着会被 diff 判成真实上下架并推送
     items = filter_test_items(items)
-    return {"scope": scope, "items": items, "partial": bool(_partial.get("failed"))}
+    items = [x for x in items if not _is_wide_content_addon(x)]
+    items = _dedupe_report_items(items)
+    return {"scope": scope, "items": items,
+            "partial": bool(_partial.get("failed") or _partial.get("budget"))}
+
+
+# 参考站把「宽视界大屏端」的第三方 CP 内容包（游戏激活、短剧、K歌、
+# 儿歌绘本等）排除在省级资费清单外；这些不是通信资费，且同一名称会在
+# 31 省重复出现，保留会让云南从 7784 条虚增到 7831 条。可用环境变量关闭。
+_CP_ADDON_WORDS = (
+    "七果短剧", "通通舞蹈", "梨园行", "雷石K歌", "全民K歌", "QQ音乐", "qq音乐",
+    "身材有道", "萌宝绘本", "小鸡模拟器", "云游戏", "飞刀我贼6", "特工队出击",
+    "雪球大冒险", "羊羊大作战", "魔力消除", "挪车大师", "王者枪手", "双枪王者",
+    "极速战机", "粉碎病毒", "徕吧对战", "HIFI音乐", "多瑞儿歌", "百灵K歌", "fiture",
+)
+
+
+def _is_wide_content_addon(it):
+    if os.getenv("UNICOM_EXCLUDE_CP", "0") == "0":
+        return False
+    d = it.get("detail") if isinstance(it.get("detail"), dict) else {}
+    if str(d.get("codeType") or it.get("firstLevel") or "") != "加装包":
+        return False
+    if "宽视界" not in str(d.get("saleChnl") or ""):
+        return False
+    title = str(it.get("title") or it.get("name") or "")
+    return any(w in title for w in _CP_ADDON_WORDS)
+
+
+def _dedupe_report_items(items):
+    """按联通官方方案编号 reportNo 去重。
+
+    同一个资费会在多个 first/second 分类和 attr=1/2 两套目录里重复返回，
+    接口给的是不同 hash id；若直接计数，云南会从 7784 条虚增到 9471 条，
+    diff 也会把同一业务当成多条新增/下架。参考站正是以 reportNo 作为
+    唯一业务 ID（cucc_yn_26JT...），这里按同一口径收敛。
+    """
+    seen = {}
+    for it in items:
+        d = it.get("detail") if isinstance(it.get("detail"), dict) else {}
+        rno = str(d.get("reportNo") or it.get("reportNo") or "").strip()
+        key = ("rno:" + rno) if rno else ("id:" + str(it.get("id") or ""))
+        if not key or key == "id:":
+            continue
+        old = seen.get(key)
+        if old is None:
+            it["reportNo"] = rno
+            if rno:
+                # 参考站用方案编号做业务主键；同一全国产品在 31 省重复出现时，
+                # 必须共享同一个 ID，否则 prov_total 会把 31 份重复计数。
+                it["source_id"] = it.get("id")
+                it["id"] = "cucc_" + rno
+            seen[key] = it
+            continue
+        # 同一方案编号若一条是宽视界大屏、一条是普通渠道，保留普通渠道。
+        old_d = old.get("detail") if isinstance(old.get("detail"), dict) else {}
+        old_wide = "宽视界" in str(old_d.get("saleChnl") or "") or "宽视界" in str(old_d.get("useScope") or "")
+        new_wide = "宽视界" in str(d.get("saleChnl") or "") or "宽视界" in str(d.get("useScope") or "")
+        if old_wide and not new_wide:
+            it["reportNo"] = rno
+            if rno:
+                it["source_id"] = it.get("id")
+                it["id"] = "cucc_" + rno
+            seen[key] = it
+    return list(seen.values())
 
 
 def digest_item(it):
@@ -322,7 +573,7 @@ def _item_date(it, key):
     return str(v)[:10]
 
 
-def filter_sampling_fakes(added, removed, now, grace_days=30):
+def filter_sampling_fakes(added, removed, now, grace_days=30, trust_removed=False):
     """剔除接口随机采样造成的伪新增 / 伪下架。
 
     联通接口 pageSize 有限，服务端每轮返回的是全量里的随机子集，于是：
@@ -346,6 +597,10 @@ def filter_sampling_fakes(added, removed, now, grace_days=30):
         else:
             real_a.append(x)
     for x in removed or []:
+        if trust_removed:
+            # 已由下线日期到期或单省围栏完整复查确认，不能再按日期当伪下架丢掉。
+            real_r.append(x)
+            continue
         off = _item_date(x, "offDate")
         has_off = len(off) == 10 and off[:4].isdigit()
         # 无下线日期、或下线日期在未来：不能证明已下架，按伪下架保留在池内
@@ -378,13 +633,13 @@ def diff_scope(prev, cur):
 
 def load(path):
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return unpack_obj(json.load(f))
 
 
 def save(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(pack_obj(obj), f, ensure_ascii=False, separators=(",", ":"))
 
 
 # ═══════════════ 累积池（采样噪声根治）═══════════════
@@ -601,7 +856,7 @@ def save_pool(datadir, pool, meta=None):
     save(os.path.join(datadir, POOL_FILE), {"pool": pool, "meta": meta or {}})
 
 
-def pool_update(scope, cur_items, pool, meta=None, now=None):
+def pool_update(scope, cur_items, pool, meta=None, now=None, fence_fetch=None):
     """用本轮采集结果更新累积池。
 
     返回 (added_items, removed_items, is_coldstart, is_warmup)
@@ -687,47 +942,38 @@ def pool_update(scope, cur_items, pool, meta=None, now=None):
     else:
         true_plateau = False
 
-    # ── 下架判定：收集候选 → 剥离陈年停售清理 → 限流释放 ──
-    # 下架唯一依据是条目自带下线日期已到期；本轮没采到但未到期（含无下线日期）
-    # 的存量业务一律留池，不再按连续缺失轮数 / 采样阈值判下架。
-    candidates = []
+    # ── 下架判定：单省围栏复查，确认后才生效 ──
+    # 下线日期已到期：直接确认；未到期但本轮没采到：只复查本省一次/两次。
+    removed = []
+    cleared = 0
+    missing = []
     for fp, rec in list(recs.items()):
         if fp in cur_fps:
             continue
         it = rec.get("item") or {}
         if is_off_expired(it):
-            candidates.append((fp, rec))
-        else:
-            # 连续 MISS_ROUNDS 轮未采到 → 判为下线停售；首轮缺失仍留池观察
-            rec["miss"] = int(rec.get("miss") or 0) + 1
-            if rec["miss"] >= MISS_ROUNDS:
-                candidates.append((fp, rec))
-
-    # ① 剥离「陈年停售清理」：早已不在售、只是从公示列表被清出，非业务下架
-    sweep, real_cands, cleared = [], [], 0
-    for fp, rec in candidates:
-        it = rec.get("item") or {}
-        if CLEAR_SWEEP and is_sweep_item(it, now):
-            sweep.append(fp)
-        else:
-            real_cands.append((fp, rec))
-    for fp in sweep:
-        it = (recs.pop(fp, None) or {}).get("item") or {}
-        if it:
+            removed.append(it)
+            recs.pop(fp, None)
             grave[fp] = {"item": it, "miss": 0}
-    cleared = len(sweep)
-    if cleared:
-        print("    [存量清理] %d 条陈年停售/已过期条目从公示列表清出，"
-              "属接口清理而非业务下架 → 不计入资费变化" % cleared)
+        else:
+            missing.append((fp, rec))
 
-    # ② 限流释放：单轮同时跨阈值过多 = 接口口径变化嫌疑，分批报出并留池观察
-    real_cands, _kept = guard_bulk_removal(real_cands, pool_n_before, need, recs)
-    for fp, rec in real_cands:
-        it = rec.get("item") or {}
-        removed.append(it)
-        recs.pop(fp, None)
-        if it:
-            grave[fp] = {"item": it, "miss": 0}
+    if missing:
+        if fence_fetch is None:
+            print("    [下架围栏] 无复查回调，%d 条缺失全部保留观察" % len(missing))
+        else:
+            confirmed, kept, stats = confirm_removed(
+                [r.get("item") or {} for _fp, r in missing],
+                fence_fetch, label=scope)
+            if stats.get("aborted"):
+                confirmed, kept = [], [r.get("item") or {} for _fp, r in missing]
+            conf_fps = {digest_stable(x) for x in confirmed}
+            for fp, rec in missing:
+                if fp in conf_fps:
+                    it = rec.get("item") or {}
+                    removed.append(it)
+                    recs.pop(fp, None)
+                    grave[fp] = {"item": it, "miss": 0}
 
     # ③ 隔离区老化：连续 GRAVE_ROUNDS 轮确实没再采到，才彻底丢弃
     for fp in list(grave.keys()):
@@ -752,7 +998,7 @@ def pool_update(scope, cur_items, pool, meta=None, now=None):
               "本轮新见 %d 条、增长 %.2f%%，其中约 %d 条属建池补齐 → 不计入资费变化"
               % (rounds, pool_n_before, int(est_total), 100.0 * fill_ratio,
                  len(added), 100.0 * grow, int(expected_fill)))
-        return [], [], False, True, cleared
+        return [], removed, False, True, cleared
     # 已收敛：仍可能有零星补齐，只报显著超出补齐预期的部分
     excess = int(len(added) - expected_fill * FILL_MARGIN)
     if excess <= 0:
@@ -777,6 +1023,76 @@ def pool_items(pool, scope):
     """池内全部在售业务的展示条目（供 {板块}.json 与 latest 使用）。"""
     recs = pool.get(scope) or {}
     return [r.get("item") for r in recs.values() if r.get("item")]
+
+
+def _norm_title(s):
+    return "".join(str(s or "").split())
+
+
+def _recent_on_date(item, days):
+    """判断条目上线日期是否在最近 days 天内（用于迁移期识别真新增）。"""
+    import datetime as _dt
+    d = item.get("detail") if isinstance(item.get("detail"), dict) else {}
+    raw = str(d.get("onDate") or item.get("onDate") or "")[:10]
+    if len(raw) != 10 or not raw[:4].isdigit():
+        return False
+    try:
+        day = _dt.date(*map(int, raw.split("-")))
+        return (_dt.date.today() - day).days <= days
+    except Exception:
+        return False
+
+
+def exact_scope_update(scope, cur_items, pool, prev_items=None, migrate=False):
+    """完整目录模式的精确差分。
+
+    旧实现维护“随机采样累积池”，需要 warmup、miss 阈值和隔离区；
+    改成完整目录后一轮就是全集，不需要猜测“没采到”是噪声还是下架。
+    首次迁移只把最近 30 天内上线的缺口计为新增，避免把长期漏采的存量
+    一次性刷成新增；之后严格按全集差分为新增/下架。
+    """
+    # 新旧两侧必须用同一套业务 ID 规则。此前 cur_map 用 reportNo(id)、
+    # old_map 用 digest_stable(字段指纹)，两套键完全不相交，导致每轮把
+    # 整个目录判成「全部新增 + 全部下架」，历史里反复刷同一个版本。
+    def biz_key(x):
+        if not isinstance(x, dict):
+            return digest_stable(x)
+        return str(x.get("id") or "") or digest_stable(x)
+
+    cur_map = {}
+    for x in cur_items:
+        # 联通已在 build_scope 里按 reportNo 收敛为唯一业务 ID；
+        # 这里必须优先用该 ID，不能再退回 title+分类的稳定键，
+        # 否则同名不同方案编号的 253 条真实业务会被合并掉。
+        k = biz_key(x)
+        if k and k not in cur_map:
+            cur_map[k] = x
+    old_items = prev_items if migrate and prev_items is not None else pool_items(pool, scope)
+    old_map = {}
+    old_titles = set()
+    for x in old_items or []:
+        k = biz_key(x)
+        if k and k not in old_map:
+            old_map[k] = x
+        old_titles.add(_norm_title(x.get("title") or x.get("name")) if isinstance(x, dict) else "")
+    if migrate:
+        added = []
+        for k, x in cur_map.items():
+            if k in old_map:
+                continue
+            # 旧数据可能有同名但分类/字段不同的记录，按标题再兜一层，
+            # 避免同一业务因 firstLevel 从空值补全而被误报为新增。
+            if _norm_title(x.get("title") or x.get("name")) in old_titles:
+                continue
+            # 没有上一版数据时只建基线，不能把整库当新增。
+            if prev_items is not None and _recent_on_date(x, CATALOG_MIGRATION_NEW_DAYS):
+                added.append(x)
+        removed = []
+    else:
+        added = [x for k, x in cur_map.items() if k not in old_map]
+        removed = [x for k, x in old_map.items() if k not in cur_map]
+    pool[scope] = {k: {"item": x, "miss": 0} for k, x in cur_map.items()}
+    return added, removed, bool(migrate)
 
 
 def _flush_pool(pool, datadir, now):
@@ -844,6 +1160,11 @@ def main():
     args = ap.parse_args()
     prev_dir, out_dir = args.prev_dir, args.out_dir
     jobs = build_jobs()
+    categories = build_categories()
+    print("目录分类数:", len(categories), "（应为 22）")
+    if len(categories) < 20:
+        print("::error::联通目录分类异常（%d 个），拒绝用残缺目录覆盖数据" % len(categories))
+        sys.exit(1)
     # 板块名可能填错（如省份拼音拼错）：此前直接 sys.exit(1) 会让整轮抓取
     # 全部失败。改为忽略无效项、保留有效项；全部无效时退回全量，避免抓成空集。
     if args.scopes:
@@ -877,11 +1198,32 @@ def main():
 
     partial_scopes = set()
     cur_data = {}
+    run_deadline = time.time() + TOTAL_BUDGET
     for sc in scopes:
+        if time.time() > run_deadline:
+            print("  !! 整轮预算已用完，跳过剩余板块 %s，保留旧数据" % sc)
+            partial_scopes.add(sc)
+            continue
         prov, city, attr = jobs[sc]
         print("=== 抓取 %s (prov=%s city=%s) ===" % (sc, prov or "-", city or "-"))
-        d = build_scope(sc, prov, city, attr)
+        _scope_t0 = time.time()
+        d = None
+        # 单省份失败自动重试：接口偶发限流/单分类超时不应拖垮整轮全量。
+        # 每省最多 3 次，仍不完整才进入 partial_scopes，避免发布半成品。
+        for _attempt in range(1, 4):
+            try:
+                d = build_scope(sc, prov, city, attr, deadline=run_deadline, categories=categories)
+            except Exception as _e:
+                print("  !! %s 第 %d 次抓取异常: %s" % (sc, _attempt, str(_e)[:160]))
+                d = {"scope": sc, "items": [], "partial": True}
+            if not d.get("partial"):
+                break
+            print("  !! %s 第 %d 次抓取不完整，重试" % (sc, _attempt))
+            if time.time() > run_deadline:
+                break
+            time.sleep(min(30, 5 * _attempt))
         d["timestamp"] = now
+        print("  === %s 完成，用时 %.1fs ===" % (sc, time.time() - _scope_t0))
         if d.get("partial"):
             # 采集不完整：本轮结果不可信，保留旧数据、不参与 diff，避免假下架
             print("  !! %s 本轮采集不完整（中途请求失败），保留旧数据、不记变化" % sc)
@@ -891,6 +1233,17 @@ def main():
         # 否则单轮采得少时会把残缺结果存成下轮基线，导致下轮凭空多出大量「新增」。
         cur_data[sc] = d.get("items") or []
         print("  %s 本轮采集 %d 条" % (sc, len(cur_data[sc])))
+
+    # 停更修复：少数板块不完整时保留旧数据（下面 diff 已跳过 partial_scopes），
+    # 照常提交其余板块；只有大面积不完整才判定为反爬/断网并整轮拒绝。
+    max_failed = int(os.getenv("MAX_FAILED_SCOPES", "3") or 3)
+    if len(partial_scopes) > max_failed:
+        print("::error::联通大面积板块未完成(%d/%d): %s，拒绝写入/提交半成品数据"
+              % (len(partial_scopes), len(scopes), ",".join(sorted(partial_scopes))))
+        sys.exit(1)
+    if partial_scopes:
+        print("[warn] 联通本轮 %d 个板块保留旧数据（不写空数据）: %s；其余照常提交"
+              % (len(partial_scopes), ",".join(sorted(partial_scopes))))
 
     # 全网产品指纹全集（上轮 ∪ 本轮 ∪ 累积池），供省板块剔除全网产品
     for it in (cur_data.get("quanguo") or []):
@@ -928,48 +1281,42 @@ def main():
             if sc in partial_scopes or sc not in cur_data:
                 continue
             cur_items = cur_data[sc]
-            if sc != "quanguo":
-                cur_items = [x for x in cur_items if digest_stable(x) not in qu_fp]
             pool[sc] = {digest_stable(x): {"item": x, "miss": 0} for x in cur_items}
             print("  %s 重建基线 %d 条" % (sc, len(pool[sc])))
         _flush_pool(pool, out_dir, now)
+        meta["_catalog_version"] = CATALOG_VERSION
+        meta["_catalog_updated"] = now
         save_pool(out_dir, pool, meta)
         # 传全量板块（而非本轮 scopes）：focus 模式下未抓的省份仍保留在页面上
         build_latest(list(pool.keys()), out_dir)
         print("完成(重建)，history 保持现有 %d 条" % len(load(hp) if os.path.exists(hp) else []))
         return
 
-    # ── 用累积池判变化（替代单轮 diff）──
+    # ── 完整目录精确差分 ──
+    # 不再使用随机采样池的 warmup/miss/围栏；本轮 22 个分类全部成功时，
+    # cur_items 就是该板块的全集，直接和上一轮全集比较。
     history = load(hp) if os.path.exists(hp) else []
     changes = {}
     _DET_LIMIT = int(os.getenv("UNICOM_DETAILS_LIMIT") or "200")
+    catalog_migrate = meta.get("_catalog_version") != CATALOG_VERSION
+    if catalog_migrate:
+        print("== 首次启用精确目录：重建基线，只把最近 %d 天上线且旧版缺失的条目记为新增 =="
+              % CATALOG_MIGRATION_NEW_DAYS)
     for sc in scopes:
         if sc in partial_scopes or sc not in cur_data:
             continue
-        cur_items = cur_data[sc]
-        if sc != "quanguo":
-            # 省板块对比口径：剔除全网产品（与原逻辑一致）
-            cur_items = [x for x in cur_items if digest_stable(x) not in qu_fp]
-        cur_items = filter_test_items(cur_items, verbose=False)
-        added, removed, cold, warm, cleared = pool_update(sc, cur_items, pool, meta, now=now)
-        # 采样轮换会产生大量假变更：老业务被记成新增、仍在架的被记成下架。
-        # 先按上下线日期剔除，再决定是否记录本轮。
-        added, removed, _fakes = filter_sampling_fakes(added, removed, now)
-        if _fakes["fake_added"] or _fakes["fake_removed"]:
-            print("  %s 剔除采样噪声：伪新增 %d / 伪下架 %d"
-                  % (sc, _fakes["fake_added"], _fakes["fake_removed"]))
-        if cold:
-            print("  %s 首次，累积池建基线（不记变化），入池 %d 条" % (sc, len(pool.get(sc) or {})))
-            continue
-        if warm:
-            print("  %s 池补齐中，本轮不记变化（池内 %d 条）" % (sc, len(pool.get(sc) or {})))
-            continue
+        cur_items = filter_test_items(cur_data[sc], verbose=False)
+        prev_items = (prev_data_raw.get(sc) or {}).get("items") if prev_data_raw.get(sc) else None
+        added, removed, migrated = exact_scope_update(
+            sc, cur_items, pool, prev_items=prev_items, migrate=catalog_migrate)
+        cleared = 0
+        if migrated:
+            print("  %s 精确目录迁移：入池 %d 条，识别近期新增 %d 条，不记存量缺口"
+                  % (sc, len(pool.get(sc) or {}), len(added)))
+        else:
+            print("  %s 新增 %d / 下架 %d（池内 %d 条）"
+                  % (sc, len(added), len(removed), len(pool.get(sc) or {})))
         if not added and not removed:
-            if cleared:
-                print("  %s 无资费变化（清理陈年停售 %d 条，池内 %d 条）"
-                      % (sc, cleared, len(pool.get(sc) or {})))
-            else:
-                print("  %s 无变化（池内 %d 条）" % (sc, len(pool.get(sc) or {})))
             continue
         r = {
             "added": len(added), "removed": len(removed), "modified": 0,
@@ -984,19 +1331,29 @@ def main():
             "removed_list": [_brief(x) for x in removed],
             "modified_list": [],
         }
-        print("  %s 新增 %d / 下架 %d%s（池内 %d 条）"
-              % (sc, len(added), len(removed),
-                 " / 清理陈年停售 %d" % cleared if cleared else "",
-                 len(pool.get(sc) or {})))
         r = slim_change(r)
         if has_real_change(r):
             changes[sc] = r
+    meta["_catalog_version"] = CATALOG_VERSION
+    meta["_catalog_updated"] = now
+    # 幂等护栏：本轮变化与上一轮记录完全一致 = 同一批业务被反复判成
+    # 「新增 + 下架」的重复快照（历史上曾因差分键口径不一致出现）。
+    # 正常业务不可能连续两轮在 32 个省份产生逐条完全相同的变更，
+    # 命中即跳过写历史，避免变化历史被同一个版本刷屏。
+    if changes and history:
+        prev_changes = {k: v for k, v in history[-1].items()
+                       if k not in ("ts", "recovered")}
+        if json.dumps(prev_changes, sort_keys=True, ensure_ascii=False) == \
+           json.dumps(changes, sort_keys=True, ensure_ascii=False):
+            print("  [护栏] 本轮变化与上一条完全相同，判定为重复快照，跳过写入历史")
+            changes = {}
     if changes:
         entry = {"ts": now}
         entry.update(changes)
         history.append(entry)
-        # 历史记录长期增长会导致 history.json 无限膨胀（names/details 已全量），保留最近 N 条即可
-        history = history[-int(os.getenv("UNICOM_HISTORY_LIMIT") or "30"):]
+        # 保留最近 240 轮摘要；详情已拆分到 hist/，30 轮只有约 5 天，
+        # 低活跃省份会被误显示为“从未变化”。
+        history = history[-int(os.getenv("UNICOM_HISTORY_LIMIT") or "240"):]
         print("检测到变化:", {k: "add%d/rm%d/mod%d" % (v["added"], v["removed"], v["modified"]) for k, v in changes.items()})
     else:
         print("本次检测：无变化")

@@ -26,6 +26,8 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
+sys.path.insert(0, os.path.join(ROOT, "pipelines"))
+from site_compact import unpack_obj  # noqa: E402
 
 # 方案编号形如 26HN200910 / 24HN203498 / 25GD000123
 # 结构：<2位年份><2位省码><6位序号>
@@ -51,7 +53,7 @@ def load_sections(latest_path):
 
 def iter_items(path):
     with open(path, "r", encoding="utf-8") as f:
-        d = json.load(f)
+        d = unpack_obj(json.load(f))
     if isinstance(d, dict):
         return d.get("items") or []
     return d if isinstance(d, list) else []
