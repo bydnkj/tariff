@@ -64,10 +64,19 @@
     try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {}
   }
 
-  /* ── 流式 gzip 解压 ── */
-  function readGzip(resp, meta) {
+  /* ── 流式 gzip 解压（Streams API）──
+     与《声明式部分更新》一文一致：响应体用 pipeThrough 串起解压与解码，
+     字符串块边到边处理，不等待整包下载/解压完成：
+       resp.body.pipeThrough(new DecompressionStream('gzip'))
+               .pipeThrough(new TextDecoderStream())
+     onChunk 可把每个字符串块交给后续的 HTML 流式插入通道。 */
+  function readGzip(resp, meta, onChunk) {
+    function emit(text) {
+      if (onChunk) { try { onChunk(text); } catch (e) {} }
+      return text;
+    }
     if (resp.headers && (resp.headers.get('content-encoding') || '').toLowerCase() === 'gzip') {
-      return resp.text();
+      return resp.text().then(emit);
     }
     if (!window.DecompressionStream || !resp.body) {
       return Promise.reject(new Error('DecompressionStream unavailable'));
@@ -88,16 +97,30 @@
       });
       src = resp.body.pipeThrough(counter);
     } catch (e) { src = resp.body; }
-    var stream = src.pipeThrough(new DecompressionStream('gzip'));
-    var reader = stream.getReader(), chunks = [];
+    var decompressed = src.pipeThrough(new DecompressionStream('gzip'));
+    if (window.TextDecoderStream) {
+      var text = decompressed.pipeThrough(new TextDecoderStream());
+      var tr = text.getReader(), out = '';
+      function pumpText() {
+        return tr.read().then(function (r) {
+          if (r.done) return out;
+          out += r.value;
+          emit(r.value);
+          return pumpText();
+        });
+      }
+      return pumpText();
+    }
+    /* 无 TextDecoderStream 的旧浏览器：手动累积字节再解码，行为等价 */
+    var reader = decompressed.getReader(), chunks = [];
     function pump() {
       return reader.read().then(function (r) {
         if (r.done) {
-          var size = 0, i, out, off = 0;
+          var size = 0, i, buf, off = 0;
           for (i = 0; i < chunks.length; i++) size += chunks[i].length;
-          out = new Uint8Array(size);
-          for (i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
-          return new TextDecoder('utf-8').decode(out);
+          buf = new Uint8Array(size);
+          for (i = 0; i < chunks.length; i++) { buf.set(chunks[i], off); off += chunks[i].length; }
+          return emit(new TextDecoder('utf-8').decode(buf));
         }
         chunks.push(r.value);
         return pump();
@@ -249,16 +272,25 @@
   /* ── 刷新：先让 SW 重新缓存导航页（更新关于页版本号展示），再整页刷新 ── */
   function refreshPage() {
     function afterCache() {
-      /* 复用 update-client 的统一刷新去重逻辑，避免两个客户端各刷一次 */
-      if (typeof window.__tariffReloadOnce === 'function') {
-        window.__tariffReloadOnce(state.reloadVersion);
-      } else {
-        var u = location.href.split('#')[0]
-          .replace(/([?&])_(t|fresh|hpacks|r)=[^&]*/g, '$1')
-          .replace(/[?&]$/, '').replace(/\?&/g, '?');
-        u += (u.indexOf('?') >= 0 ? '&' : '?') + '_hpacks=1&_t=' + Date.now();
-        location.replace(u);
+      /* 声明式部分更新优先：小包完全落盘后，partial-stream.js 已用
+         streamHTMLUnsafe 把历史区逐块流式写入；成功就不再整页刷新，
+         只有该通道不可用/失败时才回落到原来的统一刷新去重逻辑。 */
+      var pending = window.__tariffPartialPending;
+      function fallback() {
+        if (typeof window.__tariffReloadOnce === 'function') {
+          window.__tariffReloadOnce(state.reloadVersion);
+        } else {
+          var u = location.href.split('#')[0]
+            .replace(/([?&])_(t|fresh|hpacks|r)=[^&]*/g, '$1')
+            .replace(/[?&]$/, '').replace(/\?&/g, '?');
+          u += (u.indexOf('?') >= 0 ? '&' : '?') + '_hpacks=1&_t=' + Date.now();
+          location.replace(u);
+        }
       }
+      if (pending && typeof pending.then === 'function') {
+        pending.then(function (ok) { if (!ok) fallback(); }, fallback);
+      } else fallback();
+      window.__tariffPartialPending = null;
     }
     if (!('serviceWorker' in navigator)) { afterCache(); return; }
     navigator.serviceWorker.ready.then(function (reg) {

@@ -116,8 +116,16 @@ def build_site(site, d, tz, check=False):
             continue
         by_day.setdefault(day, []).append(e)
 
-    today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=tz)))
-    cutoff = (today - datetime.timedelta(days=KEEP_DAYS - 1)).strftime("%Y%m%d")
+    # 轮更窗口必须以最新历史条目为准：移动站的 ts 是北京时间墙钟时间，
+    # 而脚本运行在 UTC；若按运行机当前日期切窗，跨时区/延迟抓取会把 31 个
+    # 自然日误判为“近 30 天”，导致 History Day Packs 自检持续失败。
+    if by_day:
+        latest_day = max(by_day)
+        cutoff = (datetime.datetime.strptime(latest_day, "%Y%m%d")
+                  - datetime.timedelta(days=KEEP_DAYS - 1)).strftime("%Y%m%d")
+    else:
+        today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=tz)))
+        cutoff = (today - datetime.timedelta(days=KEEP_DAYS - 1)).strftime("%Y%m%d")
 
     days, archive = [], []
     changed = []

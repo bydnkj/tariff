@@ -59,6 +59,21 @@
       src = response.body.pipeThrough(counter);
     } catch (e) { src = response.body; }
     var stream = src.pipeThrough(new DecompressionStream('gzip'));
+    /* 与《声明式部分更新》一文的 Streams API 用法一致：
+       解压流再 pipeThrough(new TextDecoderStream())，逐块处理字符串，
+       不等待整个包下载/解压完成才开工。 */
+    if (window.TextDecoderStream) {
+      var text = stream.pipeThrough(new TextDecoderStream());
+      var tr = text.getReader(), out = '';
+      function pumpText() {
+        return tr.read().then(function (r) {
+          if (r.done) return out;
+          out += r.value;
+          return pumpText();
+        });
+      }
+      return pumpText();
+    }
     var reader = stream.getReader();
     var chunks = [];
     function pump() {
@@ -66,9 +81,9 @@
         if (r.done) {
           var size = 0, i;
           for (i = 0; i < chunks.length; i++) size += chunks[i].length;
-          var out = new Uint8Array(size), off = 0;
-          for (i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
-          return new TextDecoder('utf-8').decode(out);
+          var buf = new Uint8Array(size), off = 0;
+          for (i = 0; i < chunks.length; i++) { buf.set(chunks[i], off); off += chunks[i].length; }
+          return new TextDecoder('utf-8').decode(buf);
         }
         chunks.push(r.value);
         return pump();

@@ -85,7 +85,8 @@ function offlineResponse() {
 }
 
 /* 框架文件预缓存：页面骨架、公共图标/manifest、预取脚本都放进主站同一份缓存 */
-var FRAMEWORK = ['index.html', '../manifest.json', '../logo.png', '../prefetch.js'];
+var FRAMEWORK = ['index.html', '../manifest.json', '../logo.png', '../prefetch.js',
+  '../html-setters-polyfill.js', '../template-for-polyfill.js', '../partial-stream.js'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -335,7 +336,7 @@ self.addEventListener('fetch', function (event) {
   }
 
   /* 预取脚本本身走网络优先，保证策略修复能立即生效，不被旧缓存挡住 */
-  if (/\/(prefetch|update-client|history-pack-client|framework-guard)\.js$/.test(url.pathname)) {
+  if (/\/(prefetch|update-client|history-pack-client|framework-guard|partial-stream)\.js$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, url));
     return;
   }

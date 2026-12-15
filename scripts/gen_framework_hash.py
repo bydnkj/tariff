@@ -29,6 +29,7 @@ PLACEHOLDER = "__FRAMEWORK_HASH__"
 # 参与哈希的框架文件（有序，缺文件跳过但不改变其它文件顺序）
 FRAMEWORK_FILES = [
     "index.html", "sw.js", "line-router.js", "update-client.js",
+    "html-setters-polyfill.js", "template-for-polyfill.js", "partial-stream.js",
     "prefetch.js", "framework-guard.js", "history-pack-client.js", "manifest.json", "version.json",
     "nav.html", "push-center.html",
     "lt/index.html", "lt/sw.js", "lt/version.json",

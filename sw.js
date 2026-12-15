@@ -86,6 +86,7 @@ function offlineResponse() {
 /* 框架文件（页面骨架、导航、图标、manifest）随 SW 一起预缓存，离线也能直接打开 */
 var FRAMEWORK = ['index.html', 'nav.html', 'manifest.json', 'logo.png', 'prefetch.js', 'update-client.js', 'line-router.js', 'framework-guard.js',
   'history-pack-client.js',
+  'html-setters-polyfill.js', 'template-for-polyfill.js', 'partial-stream.js',
   'lt/index.html', 'dx/index.html', 'gd/index.html']; /* 三个子站框架也一并缓存，切换即时出壳 */
 
 self.addEventListener('install', function (event) {
@@ -348,7 +349,7 @@ self.addEventListener('fetch', function (event) {
   }
 
   /* 预取/更新客户端脚本走网络优先，保证策略修复能立即生效，不被旧缓存挡住 */
-  if (/\/(prefetch|update-client|history-pack-client|framework-guard)\.js$/.test(url.pathname)) {
+  if (/\/(prefetch|update-client|history-pack-client|framework-guard|partial-stream)\.js$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, url));
     return;
   }
