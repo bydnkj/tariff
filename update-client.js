@@ -18,6 +18,34 @@
   var BOOT_LOCAL = '';
   try { BOOT_LOCAL = localStorage.getItem(PACK_KEY) || ''; } catch (e) {}
 
+  /* 「已落盘更新包」以 CacheStorage 为真值：每次成功落盘一个包，就在共享缓存里
+     写一个 data/updates/.pack-state/<to>.json 标记。localStorage 台账被清（手机
+     浏览器常见）时，扫一遍本地缓存即可知道哪些包已经存在，只下载本地没有的包，
+     不会把已有资源压缩更新包再拉一遍。 */
+  var PACK_STATES = null;
+  function packStateUrl(v) {
+    return abs('data/updates/.pack-state/' + encodeURIComponent(String(v)) + '.json');
+  }
+  function ensurePackStates() {
+    if (PACK_STATES) return Promise.resolve(PACK_STATES);
+    PACK_STATES = Object.create(null);
+    if (!('caches' in window) || !caches.keys) return Promise.resolve(PACK_STATES);
+    return caches.keys().then(function (ks) {
+      return Promise.all(ks.filter(function (k) { return /^tariff-site-v/.test(k); })
+        .map(function (k) { return caches.open(k).then(function (c) { return c.keys(); }).catch(function () { return []; }); }));
+    }).then(function (arrs) {
+      arrs.forEach(function (keys) {
+        keys.forEach(function (r) {
+          var m = /\/data\/updates\/\.pack-state\/(.+)\.json$/.exec(r.url);
+          if (m) {
+            try { PACK_STATES[decodeURIComponent(m[1])] = 1; } catch (e) { PACK_STATES[m[1]] = 1; }
+          }
+        });
+      });
+      return PACK_STATES;
+    }).catch(function () { return PACK_STATES; });
+  }
+
   function norm(v) {
     var s = String(v || '').replace(/[^0-9]/g, '');
     if (s.length === 8) s += '000000';
@@ -117,7 +145,7 @@
     packBusy(true);
     var files = [], seen = Object.create(null);
     var packages = (manifest.packages || []).filter(function (p) {
-      return p && p.to && norm(p.to) > localN;
+      return p && p.to && norm(p.to) > localN && !PACK_STATES[String(p.to)];
     }).sort(function (a, b) {
       return norm(b.to).localeCompare(norm(a.to));
     });
@@ -174,6 +202,11 @@
     for (var i = 0; i < 4; i++) workers.push(worker());
     return Promise.all(workers).then(function () {
       if (failed || done !== total) return false;
+      /* 写缓存标记：下次即便台账被清，也能从 CacheStorage 认出已落盘的包 */
+      if (packages.length) {
+        applyFiles([{ url: packStateUrl(packages[0].to), body: '{"ok":1}' }]).catch(function () {});
+        PACK_STATES[String(packages[0].to)] = 1;
+      }
       try {
         localStorage.setItem(PACK_KEY, bootstrap ? String(packages[0].to) : String(manifest.version));
         localStorage.setItem(PACK_KEY + ':at', String(Date.now()));
@@ -191,6 +224,10 @@
 
   function run() {
     if (!navigator.onLine || !('serviceWorker' in navigator)) return;
+    /* 先读本地缓存里的包版本标记（纯本地、无网络），再决定是否补包 */
+    ensurePackStates().then(mainRun, mainRun);
+  }
+  function mainRun() {
     var canStream = !!(window.DecompressionStream && window.ReadableStream && window.TextDecoder);
     var local = '';
     var savedBase = '';
@@ -228,6 +265,14 @@
         }
       }
 
+      /* 台账被清但本地缓存已有最新包：自愈台账，不重复下载已有更新包 */
+      if (bootstrap && PACK_STATES[String(manifest.version)]) {
+        try {
+          localStorage.setItem(PACK_KEY, String(manifest.version));
+          localStorage.setItem(SCHEMA_KEY, SCHEMA);
+        } catch (e) {}
+        return;
+      }
       var localN = norm(local), versionN = norm(manifest.version), cutoffN = norm(manifest.cutoff);
       if (localN && versionN && localN >= versionN) {
         try {
@@ -239,7 +284,7 @@
       if (cutoffN && localN && localN < cutoffN) return;
       if (!canStream) return normalApply(manifest, localN, bootstrap);
       var packages = manifest.packages.filter(function (p) {
-        return p && p.to && p.file && norm(p.to) > localN;
+        return p && p.to && p.file && norm(p.to) > localN && !PACK_STATES[String(p.to)];
       }).sort(function (a, b) {
         return norm(b.to).localeCompare(norm(a.to));
       });
@@ -272,8 +317,11 @@
               paths.push(path);
               files.push({ url: abs(path), body: JSON.stringify(bundle.files[path]) });
             });
+            /* 包版本标记随本包一起落盘成功，作为「本地已有」的真值 */
+            files.push({ url: packStateUrl(p.to), body: '{"ok":1}' });
             return applyFiles(files).then(function (ok) {
               if (ok) {
+                PACK_STATES[String(p.to)] = 1;
                 paths.forEach(function(path){ seen[path] = 1; });
                 applied++;
                 /* 先加载出来的数据先展示：首个包落盘立刻发事件，页面软重绘；
@@ -365,7 +413,11 @@
       var u = location.href.split('#')[0]
         .replace(/([?&])_(t|fresh|sync|r)=[^&]*/g, '$1')
         .replace(/[?&]$/, '').replace(/\?&/g, '?');
-      u += (u.indexOf('?') >= 0 ? '&' : '?') + '_fresh=1&_t=' + Date.now();
+      /* 不再带 _fresh：_fresh 会让 SW 对所有走 networkFirst 的资源强制回源，
+         等于每次新包落盘都绕过用户本地缓存重新拉一遍全站。改用普通查询串，
+         SW 的 cacheFirstNav 会忽略查询串命中已缓存的导航页 —— 主动刷新依然
+         发生，但部署来源就是用户本地缓存，随后只补缓存里没有的增量更新包。 */
+      u += (u.indexOf('?') >= 0 ? '&' : '?') + '_r=1&_t=' + Date.now();
       location.replace(u);
     }
     if (document.visibilityState === 'hidden') {

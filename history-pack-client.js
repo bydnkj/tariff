@@ -172,6 +172,58 @@
     return REPO_ROOT + (m ? m[1] + '/' : '');
   }
 
+  /* ── 缓存即真值：探测本地框架里已经落盘了哪些小包 ──
+     旧实现只信 localStorage 台账，手机浏览器清掉站点数据（localStorage 被清、
+     CacheStorage 还在）时，会把 57 个已缓存的小包全部重下一遍；反之缓存被清
+     但台账还在时又会拒绝补包，用户看到的历史永远停在旧版本。
+     现在以 CacheStorage 里 data/hpacks/day-*.json 条目为准：
+       · 落盘时 SW 在条目上写了 X-Tariff-Pack-Hash（= 清单 hash），精确比对；
+       · 老缓存条目没有该头时，按包内 entries 数与清单 count 校验，一致即
+         视为已落盘并原地回写带 hash 的条目（自愈），下次探测直接命中；
+       · 只有真正「本地缓存里没有」的包才进入下载队列，并写回台账便于诊断。 */
+  function openSiteCaches() {
+    if (!('caches' in window) || !caches.keys) return Promise.resolve([]);
+    return caches.keys().then(function (ks) {
+      return Promise.all(ks.filter(function (k) { return /^tariff-site-v/.test(k); })
+        .map(function (k) { return caches.open(k).catch(function () { return null; }); }));
+    }).then(function (arr) { return arr.filter(Boolean); }).catch(function () { return []; });
+  }
+  function probeCachedPacks(items) {
+    var found = Object.create(null);
+    return openSiteCaches().then(function (cachesArr) {
+      if (!cachesArr.length) return found;
+      return Promise.all(items.map(function (item) {
+        var url = packCacheUrl(item);
+        return Promise.all(cachesArr.map(function (c) {
+          return c.match(url).catch(function () { return null; });
+        })).then(function (rs) {
+          var hit = null, owner = null;
+          for (var i = 0; i < rs.length; i++) {
+            if (rs[i] && rs[i].ok) { hit = rs[i]; owner = cachesArr[i]; break; }
+          }
+          if (!hit) return null;
+          var hdr = hit.headers && hit.headers.get('X-Tariff-Pack-Hash');
+          if (hdr) return { item: item, hash: String(hdr) };
+          /* 旧条目：按内容校验并回写 hash 头，避免每次都靠内容比对 */
+          return hit.clone().json().then(function (p) {
+            if (!p || !Array.isArray(p.entries)) return null;
+            if (item.count && p.entries.length !== item.count) return null;
+            try {
+              owner.put(url, new Response(JSON.stringify(p), {
+                headers: { 'Content-Type': 'application/json; charset=utf-8',
+                           'X-Tariff-Pack-Hash': String(item.hash) }
+              }));
+            } catch (e) {}
+            return { item: item, hash: String(item.hash) };
+          }).catch(function () { return null; });
+        }).catch(function () { return null; });
+      })).then(function (rs) {
+        rs.forEach(function (r) { if (r) found[packKey(r.item)] = r.hash; });
+        return found;
+      });
+    }).catch(function () { return found; });
+  }
+
   /* ── 页面历史数据入口：从已落盘小包合并出原始 history 数组 ──
      直接查本地框架 CacheStorage，绝不发 fetch：否则首次打开时部分小包
      还没落盘，data/hpacks/day-*.json 在服务器上并不存在，会产生一串 404，
@@ -253,12 +305,23 @@
           state.mode = 'packs';
           return entries;
         }
-        /* 小包还缺（含首次打开、旧框架被清、清单异常）：以完整 history.json
-           为展示基线，保证一条历史都不少；后台 run() 继续流式补包，
-           完全落盘后自动刷新，下次即可切回 packs 模式。 */
+        /* 小包还缺（含首次打开、旧框架被清、个别归档包失败）：把「本地已缓存
+           的小包」与「完整 history.json 基线」按 ts 取并集，保证一条历史都不少，
+           且刚落盘的新包条目立即出现在展示里；后台 run() 继续流式补包。
+           旧实现直接返回 full，即使新包已落盘也不会更新历史区。 */
         state.expected = expect;
         return fullHistory().then(function (full) {
-          if (full.length) return full;
+          var map = Object.create(null), merged = [];
+          (full || []).concat(entries).forEach(function (e) {
+            if (!e || !e.ts || map[e.ts]) return;
+            map[e.ts] = 1; merged.push(e);
+          });
+          merged.sort(function (a, b) {
+            var x = String(a.ts || ''), y = String(b.ts || '');
+            return x < y ? -1 : (x > y ? 1 : 0);
+          });
+          state.mode = merged.length ? (entries.length ? 'packs' : 'full') : 'pending';
+          if (merged.length) return merged;
           return waitFirstPack().then(function () { return mergePacks(list); }).then(function (e) {
             state.mode = e.length ? 'packs' : 'pending';
             return e;
@@ -288,7 +351,9 @@
         }
       }
       if (pending && typeof pending.then === 'function') {
-        pending.then(function (ok) { if (!ok) fallback(); }, fallback);
+        /* 'noop'（缓存内容与展示一致）与 true（已流式更新）都不刷新；
+           只有 false（声明式通道失败）才回落整页刷新。 */
+        pending.then(function (ok) { if (ok === false) fallback(); }, fallback);
       } else fallback();
       window.__tariffPartialPending = null;
     }
@@ -301,22 +366,19 @@
   }
 
   /* ── 补包主流程 ── */
-  function collectMissing(manifest, vdays, localHash) {
-    var led = ledger();
-    var need = [], seen = Object.create(null);
+  /* 收集所有「应该存在于本地缓存」的候选包；是否真的缺由 probeCachedPacks
+     以 CacheStorage 为真值判定（见 run），台账不再作为跳过依据。 */
+  function collectCandidates(manifest, vdays, localHash) {
+    var items = [], seen = Object.create(null);
     function add(item) {
       var k = packKey(item);
       if (!k || seen[k]) return;
       seen[k] = 1;
-      if (led[k] === item.hash) return;
-      /* 兼容旧台账（键为不带站点前缀的 item.file）：哈希一致时视为已落盘，
-         避免老用户升级后一次性全量重下；哈希不一致说明被子站覆盖过，仍需补。 */
-      if (led[String(item.file || '')] === item.hash) return;
-      need.push(item);
+      items.push(item);
     }
     /* 1) 当前站点清单里的全部小包（近 30 天 + 归档） */
     var own = (manifest.days || []).concat(manifest.archive || []);
-    own.forEach(function (it) { add({ file: it.file, hash: it.hash, day: it.day }); });
+    own.forEach(function (it) { add({ file: it.file, hash: it.hash, day: it.day, count: it.count }); });
 
     /* 2) 七天缺口：本地版本号命中台账近 7 天 → 补齐从那天到今天之间
           「空缺版本号」对应的四站历史小包 */
@@ -340,7 +402,7 @@
         });
       }
     }
-    return { need: need, gap: gap, idx: idx, days: days };
+    return { items: items, gap: gap, idx: idx, days: days };
   }
 
   function run() {
@@ -355,7 +417,21 @@
     ]).then(function (rs) {
       var manifest = rs[0], vdays = rs[1];
       if (!manifest || !Array.isArray(manifest.days)) { setBusy(false); return; }
-      var info = collectMissing(manifest, vdays, localHash);
+      var cand = collectCandidates(manifest, vdays, localHash);
+      /* 先以 CacheStorage 为真值探测已落盘包：只下载「本地缓存里没有」的
+         压缩更新包，台账自动回填自愈，绝不因 localStorage 被清而全量重下。 */
+      return probeCachedPacks(cand.items).then(function (cacheHashes) {
+      var led0 = ledger(), dirty = false;
+      var need = cand.items.filter(function (it) {
+        var k = packKey(it);
+        if (cacheHashes[k] === it.hash) {
+          if (led0[k] !== it.hash) { led0[k] = it.hash; dirty = true; }
+          return false;
+        }
+        return true;
+      });
+      if (dirty) saveLedger(led0);
+      var info = { need: need, gap: cand.gap, idx: cand.idx };
       state.gap = info.gap;
       state.missing = info.need.length;
       if (!info.need.length) { setBusy(false); return; }
@@ -377,7 +453,9 @@
             if (!pack || !Array.isArray(pack.entries)) throw new Error('包内容异常');
             var files = [{
               url: packCacheUrl(item),
-              body: JSON.stringify(pack)
+              body: JSON.stringify(pack),
+              /* 落盘时在缓存条目写入该清单 hash，供下次 probe 精确判定 */
+              hash: item.hash
             }];
             var det = pack.details || {}, base = detailBase(item);
             Object.keys(det).forEach(function (k) {
@@ -412,19 +490,26 @@
       return next(0).then(function () {
         state.applied = applied; state.failed = failed;
         if (!applied) { setBusy(false); return; }
-        /* 严格「完全落盘后」才触发刷新：有失败包时不刷新，避免刷新时
-           台账还没写满、下一轮又得重补一遍；下次 run 补齐后再刷新。 */
+        /* 「落盘即应用」：只要本轮有新包落盘，就用本地缓存里的全部小包
+           合并出最新历史并流式更新页面。旧实现要求零失败才 complete，
+           任一归档包网络抖动/503 就永不触发应用，主站变化历史会一直停在
+           旧内容——正是用户反馈「刷新、重进都不生效」的根因之一。
+           失败包留在队列里后台重试，不阻塞用户看到最新的历史变化记录。 */
         var full = (failed === 0 && applied === info.need.length);
         state.complete = full;
         state.reloadVersion = String(manifest.version || '') + ':' + applied + ':' + (info.gap ? 'gap' : 'full');
         try {
-          window.dispatchEvent(new CustomEvent(full ? 'tariff-hist-pack-complete' : 'tariff-hist-pack-partial', {
+          window.dispatchEvent(new CustomEvent('tariff-hist-pack-complete', {
             detail: { version: state.reloadVersion, count: applied,
-                      total: info.need.length, failed: failed, gap: info.gap, idx: info.idx }
+                      total: info.need.length, failed: failed, full: full,
+                      gap: info.gap, idx: info.idx }
           }));
         } catch (e) {}
-        if (full) refreshPage();
+        /* refreshPage 会等待声明式流式更新结果：成功则不整页刷新，
+           失败才回落统一刷新去重逻辑，保证用户一定能观察到新记录。 */
+        refreshPage();
         setBusy(false);
+      });
       });
     }).catch(function () { setBusy(false); });
   }

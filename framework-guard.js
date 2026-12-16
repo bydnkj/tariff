@@ -1,12 +1,20 @@
-/* 框架版本守卫：本地版本号与线上 framework.json 不一致时主动刷新本地资源。
-   参考 tc 站点二级设置页的哈希比对 + 主动更新方式：
-     - 本地哈希写在 <html data-fw-hash="xxxxxxxx">，由 scripts/gen_framework_hash.py
-       在每次站点/业务更新时计算（内容 SHA-256 前 8 位）并补齐写入；
-     - 线上哈希来自 framework.json（带 _fresh 走 SW 网络优先，必拿最新）；
-     - 不一致即 SW update + 带版本参数的强制网络重载，让本地框架与线上一致；
-       绝不清空 tariff-site-v* 共享缓存（里面是用户已落盘的全部历史小包，
-       清掉等于删除变化历史），只做增量补包；
-     - 同一会话只自动刷新一次、60 秒冷却，避免缓存未就绪时反复重载成死循环。 */
+/* 框架版本守卫：本地版本号与线上 framework.json 不一致时同步版本并触发增量补包。
+
+   重要：framework.json 的 hash 是「框架代码 + 当前业务数据」的内容哈希，
+   每次抓取/小包轮更都会变。它只能代表「数据版本」，不能代表「本地框架过期」。
+   旧实现把两者混为一谈，只要线上 hash 与缓存 HTML 里的 data-fw-hash 不同就
+   带 _fresh 整页强制网络重载 —— 结果是：
+     · 用户本地已部署的缓存框架被绕过，每次打开都重新拉一遍全站资源；
+     · 强刷打断正在进行的 gzip 流式落盘与声明式部分更新；
+     · 页面被反复重载，历史区回到未渲染状态，用户看到「变化历史没加载出来」。
+
+   现在改为「缓存即部署、数据只做增量」：
+     - 线上版本只同步到 DOM（<html data-fw-hash>、关于页版本号）与
+       localStorage 的 tariffFwHashSeen.v1，让本地展示与线上一致；
+     - 派发 tariff-hist-gap 让 history-pack-client 只补本地缓存里没有的小包，
+       落盘后由 partial-stream.js 流式更新历史区，用户直接看到最新记录；
+     - 只有 Service Worker 脚本自身更新（controllerchange）才整页 reload，
+       且带会话级去重；数据版本变化绝不触发整页刷新。 */
 (function () {
   'use strict';
   if (!/^https?:$/.test(location.protocol) || !('fetch' in window)) return;
@@ -14,82 +22,60 @@
     .toLowerCase().slice(0, 8);
   if (!/^[0-9a-f]{8}$/.test(LOCAL)) return;
 
-  var KEY = 'tariffFwSync.v1';
-  /* 与 update-client.js 的短窗口刷新去重共用同一把钥匙 */
-  var RELOAD_AT = 'tariffAutoReloadAt.v1:' + (function () {
-    var p = location.pathname.replace(/\/index\.html$/, '/');
-    if (p.slice(-1) !== '/') p += '/';
-    return p;
-  })();
-  /* 两个客户端在流式下载/落盘期间挂起整页版本刷新：
-     以前 1.8 秒强刷会掐断正在下载的 gzip 流，导致同一个 7MB 包被下两遍、
-     历史小包也要重补，用户还会被连刷两次页面。 */
-  function packsBusy() { return !!(window.__tariffPackBusy || window.__tariffHistBusy); }
-  function waitIdle(cb, deadline) {
-    if (!packsBusy() || Date.now() > deadline) { cb(); return; }
-    setTimeout(function () { waitIdle(cb, deadline); }, 300);
-  }
-  /* 主站与子站都指向仓库根的那份 framework.json（子站退一级） */
+  var SEEN_KEY = 'tariffFwHashSeen.v1';
+  /* 子站与主站都指向仓库根的那份 framework.json（子站退一级） */
   var URL = /\/(lt|dx|gd)\//.test(location.pathname) ? '../framework.json' : 'framework.json';
   var VDAYS = /\/(lt|dx|gd)\//.test(location.pathname) ? '../version-days.json' : 'version-days.json';
-  var busy = false, reloading = false;
+  var busy = false, reloading = false, lastSeen = '';
 
-  function lastSync() {
-    try { return parseInt(sessionStorage.getItem(KEY) || '0', 10) || 0; } catch (e) { return 0; }
+  function seen() {
+    try { return String(localStorage.getItem(SEEN_KEY) || '').toLowerCase(); } catch (e) { return ''; }
   }
-  function markSync() {
-    try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+  /* 页面内同步版本号：不刷新、不回源拉框架，缓存 HTML 继续作为本地部署基石 */
+  function syncVersion(remote) {
+    lastSeen = remote;
+    try { localStorage.setItem(SEEN_KEY, remote); } catch (e) {}
+    try { document.documentElement.setAttribute('data-fw-hash', remote); } catch (e) {}
+    var el = document.getElementById('fwHash');
+    if (el) el.textContent = remote;
+    try {
+      window.dispatchEvent(new CustomEvent('tariff-framework-version', {
+        detail: { hash: remote, local: LOCAL }
+      }));
+    } catch (e) {}
   }
+  /* 触发增量补包：history-pack-client 以 CacheStorage 为真值，只拉本地没有的包 */
+  function requestGap(detail) {
+    try {
+      window.dispatchEvent(new CustomEvent('tariff-hist-gap', { detail: detail || {} }));
+    } catch (e) {}
+  }
+  /* SW 脚本自身更新才需要整页 reload；同一会话只做一次 */
   function reload() {
     if (reloading) return;
     reloading = true;
     location.reload();
   }
-  function refresh() {
-    if (busy) return;
-    busy = true;
-    markSync();
-    /* 绝不清空共享框架缓存：tariff-site-v* 里存着用户已落盘的全部历史小包与
-       详情分片，清掉等于把「变化历史」全删了。改为 SW 更新 + 带 _fresh 的
-       强制网络刷新，让新框架/脚本生效，本地历史资产原样保留。 */
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistration().then(function (reg) {
-        if (reg) reg.update().catch(function () {});
-      }).catch(function () {});
+  function watchSw() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (!reg) return;
       navigator.serviceWorker.addEventListener('controllerchange', reload);
-    }
-    /* 顺带触发一次补包：只补缺口，不做全量重建 */
-    try {
-      window.dispatchEvent(new CustomEvent('tariff-hist-gap', { detail: { local: LOCAL } }));
-    } catch (e) {}
-    setTimeout(function () {
-      waitIdle(function () {
-        try {
-          var at = parseInt(sessionStorage.getItem(RELOAD_AT) || '0', 10) || 0;
-          if (Date.now() - at < 4000) return; /* 已被统一刷新，不重复 */
-          sessionStorage.setItem(RELOAD_AT, String(Date.now()));
-        } catch (e) {}
-        var u = location.href.split('#')[0]
-          .replace(/([?&])_(t|fresh|sync|r|hpacks)=[^&]*/g, '$1')
-          .replace(/[?&]$/, '').replace(/\?&/g, '?');
-        u += (u.indexOf('?') >= 0 ? '&' : '?') + '_fresh=1&_t=' + Date.now();
-        location.replace(u);
-      }, Date.now() + 90000);
-    }, 1800);
+      reg.update().catch(function () {});
+    }).catch(function () {});
   }
   /* 30 天轮更版本号台账里，本地版本号落在近 7 天中的某一天时，
-     说明本地框架只是落后几天：不做全量清缓存重建，改由
-     history-pack-client.js 流式下载「空缺版本号」对应的四站历史小包，
-     落盘进本地框架并更新展示。 */
-  function gapIndex(vd) {
+     说明本地框架只是落后几天：由 history-pack-client 流式补齐空缺小包。 */
+  function gapIndex(vd, hash) {
     var days = (vd && Array.isArray(vd.days)) ? vd.days : [];
     for (var i = 0; i < days.length && i < 30; i++) {
-      if (String(days[i].hash || '').toLowerCase() === LOCAL) return i;
+      if (String(days[i].hash || '').toLowerCase() === hash) return i;
     }
     return -1;
   }
   function check() {
     if (busy || reloading) return;
+    busy = true;
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 6000) : null;
     var cb = Date.now();
@@ -101,21 +87,20 @@
         .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
     ]).then(function (rs) {
       if (timer) clearTimeout(timer);
-      var j = rs[0], idx = gapIndex(rs[1]);
-      if (idx >= 0 && idx <= 6) {
-        try {
-          window.dispatchEvent(new CustomEvent('tariff-hist-gap', {
-            detail: { idx: idx, local: LOCAL, latest: (rs[1] || {}).latest }
-          }));
-        } catch (e) {}
-        return;
-      }
-      if (!j || !j.hash) return;
-      var remote = String(j.hash).toLowerCase().slice(0, 8);
-      if (!/^[0-9a-f]{8}$/.test(remote) || remote === LOCAL) return;
-      if (Date.now() - lastSync() < 60000) return;
-      refresh();
-    }).catch(function () { if (timer) clearTimeout(timer); });
+      var j = rs[0], vd = rs[1];
+      var remote = String((j && j.hash) || '').toLowerCase().slice(0, 8);
+      var valid = /^[0-9a-f]{8}$/.test(remote);
+      var cur = seen() || LOCAL;
+      var idx = gapIndex(vd, cur);
+      /* 版本一致且不是近七天缺口：无需任何动作，完全使用本地缓存 */
+      if (valid && remote === cur && !(idx >= 0 && idx <= 6)) return;
+      if (valid && remote !== lastSeen) syncVersion(remote);
+      /* 只要数据版本变化或命中七天缺口，就走增量补包链路；
+         「落盘即应用」由 partial-stream.js 负责，绝不整页强刷。 */
+      requestGap({ idx: idx, local: cur, latest: (vd || {}).latest, remote: remote });
+      watchSw();
+    }).catch(function () { if (timer) clearTimeout(timer); })
+      .then(function () { busy = false; });
   }
   setTimeout(check, 2500);
   document.addEventListener('visibilitychange', function () {

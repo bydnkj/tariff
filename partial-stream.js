@@ -140,13 +140,30 @@
   /* 小压缩包完全落盘后：从本地框架已落盘的小包合并出完整历史，
      再以 streamHTMLUnsafe 逐块写入 #tlBox —— 落盘后流式更新站点，
      无需整页刷新，也无需等全部 HTML 片段生成完毕。 */
+  var updating = null;
+  /* 小包落盘后（或页面启动时）：从本地框架已落盘的小包合并出完整历史，
+     再以 streamHTMLUnsafe 逐块写入 #tlBox —— 落盘后流式更新站点，
+     无需整页刷新，也无需等全部 HTML 片段生成完毕。
+     不再要求 mode==='packs'：缓存缺任一包时 load() 会叠加完整基线返回
+     'full'/'packs'，此时同样必须把最新记录应用到页面，否则用户看到
+     「抓取状态已有变化历史，主站变化历史却没加载出来」。 */
   function updateFromPacks() {
+    if (updating) return updating;
     var h = window.__tariffHistory, adopt = window.__tariffHistAdopt;
     if (!h || !adopt) return Promise.resolve(false);
-    return h.load().then(function (entries) {
-      if (!entries || !entries.length || h.state.mode !== 'packs') return false;
+    updating = h.load().then(function (entries) {
+      if (!entries || !entries.length) return false;
       var box = document.getElementById('tlBox');
       if (!box) return false;
+      /* 与页面当前展示对比，完全一致就不重复写入（声明式更新通道天然幂等） */
+      var curN = 0, curMax = '';
+      try {
+        var dh = window.D && window.D.history;
+        if (dh && dh.length) { curN = dh.length; curMax = String(dh[0].ts || ''); }
+      } catch (e) {}
+      var newMax = String(entries[entries.length - 1].ts || '');
+      /* 'noop' = 缓存内容与页面展示一致，无需写入也不必整页刷新 */
+      if (state.updates > 0 && curN === entries.length && curMax === newMax) return 'noop';
       var r;
       try { r = adopt(entries); } catch (e) { state.error = String(e && e.message || e); return false; }
       if (!r || !r.chunks || !r.chunks.length) return false;
@@ -164,10 +181,28 @@
                       native: caps.stream, mode: h.state.mode }
           }));
         } catch (e) {}
+        try {
+          window.dispatchEvent(new CustomEvent('tariff-cache-deploy', {
+            detail: { entries: entries.length, chunks: r.chunks.length, source: 'cache' }
+          }));
+        } catch (e) {}
         return true;
       });
-    }).catch(function (e) { state.error = String(e && e.message || e); return false; });
+    }).catch(function (e) {
+      state.error = String(e && e.message || e); return false;
+    }).then(function (v) { updating = null; return v; });
+    return updating;
   }
+
+  /* 缓存部署：页面启动后主动读取本地框架已落盘的小包渲染历史区，
+     不依赖网络、不等待新包。用户刷新/大退/重进浏览器时，本地缓存立刻
+     作为站点部署来源，随后后台只补「本地没有」的更新包并流式更新。 */
+  function deployFromCache() {
+    if (!window.__tariffHistory || !window.__tariffHistAdopt) return;
+    try { updateFromPacks(); } catch (e) {}
+  }
+  if (document.readyState === 'complete') setTimeout(deployFromCache, 800);
+  else window.addEventListener('load', function () { setTimeout(deployFromCache, 800); });
 
   window.__tariffPartial = {
     caps: caps, state: state, decode: decode, stringStream: stringStream,

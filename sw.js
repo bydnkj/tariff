@@ -192,9 +192,12 @@ self.addEventListener('message', function (event) {
     event.waitUntil(
       caches.open(CACHE).then(function (cache) {
         return Promise.all(files.map(function (f) {
-          return cache.put(new Request(f.url), new Response(f.body, {
-            headers: { 'Content-Type': 'application/json; charset=utf-8' }
-          }));
+          var headers = { 'Content-Type': 'application/json; charset=utf-8' };
+          /* 落盘时把清单 hash 写进缓存条目头：collectMissing 以 CacheStorage
+             为真值判定「本地已有该包」，即使 localStorage 台账被清也不会
+             把已缓存的历史小包全部重新下载一遍。 */
+          if (f.hash) headers['X-Tariff-Pack-Hash'] = String(f.hash);
+          return cache.put(new Request(f.url), new Response(f.body, { headers: headers }));
         }));
       }).then(function () {
         if (packReply) packReply.postMessage({ ok: true, count: files.length });
