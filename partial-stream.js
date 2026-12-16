@@ -226,8 +226,16 @@
     patchStatus('全部落盘 ' + (d.count || 0) + ' 包 · 声明式部分更新');
     /* 与 refreshPage 竞争：本通道成功即由 history-pack-client 跳过整页刷新。
        把 Promise 挂出来，refreshPage 等它出结果再决定是否回落整页刷新，
-       避免同一份小包被流式渲染两次。 */
-    try { window.__tariffPartialPending = updateFromPacks(); } catch (e) {
+       避免同一份小包被流式渲染两次。
+       竞态加固：若「启动时的缓存部署」正在进行，不能直接复用它 —— 那次读的是
+       本包落盘前的缓存，会让刚落盘的最新历史漏掉。等它结束后再基于最新缓存
+       重新合并一次，保证 complete 一定对应最新的本地框架内容。 */
+    var again = function () {
+      try { return updateFromPacks(); } catch (e) { return Promise.resolve(false); }
+    };
+    try {
+      window.__tariffPartialPending = (updating || Promise.resolve()).then(again);
+    } catch (e) {
       window.__tariffPartialPending = Promise.resolve(false);
     }
   });
