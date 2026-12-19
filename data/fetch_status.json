@@ -3,13 +3,15 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-19 04:23:07",
+   "fetch": "2026-12-19 06:30:58",
    "changed": true,
    "add": 0,
-   "del": 0,
+   "del": 3,
    "mod": 0,
-   "rst": 4,
-   "samples": []
+   "rst": 0,
+   "samples": [
+    "贵州：优惠3元档"
+   ]
   },
   {
    "key": "unicom",
@@ -28,8 +30,8 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-19 04:19:48",
-   "changed": true,
+   "fetch": "2026-12-19 06:28:53",
+   "changed": false,
    "add": 3,
    "del": 0,
    "mod": 0,
@@ -41,7 +43,7 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-19 04:13:07",
+   "fetch": "2026-12-19 06:15:25",
    "changed": false,
    "add": 0,
    "del": 0,
