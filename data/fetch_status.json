@@ -3,14 +3,15 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-19 10:58:34",
-   "changed": false,
-   "add": 0,
-   "del": 3,
+   "fetch": "2026-12-19 13:06:36",
+   "changed": true,
+   "add": 3,
+   "del": 7,
    "mod": 0,
-   "rst": 0,
+   "rst": 4,
    "samples": [
-    "贵州：优惠3元档"
+    "福建：移动高清24个月",
+    "福建：鐢佃娉涘睆鐗堜紭鎯?3涓湀"
    ]
   },
   {
@@ -30,8 +31,8 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-19 10:43:45",
-   "changed": true,
+   "fetch": "2026-12-19 13:07:33",
+   "changed": false,
    "add": 8,
    "del": 2,
    "mod": 0,
@@ -44,7 +45,7 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-19 10:41:56",
+   "fetch": "2026-12-19 12:51:06",
    "changed": false,
    "add": 0,
    "del": 0,
