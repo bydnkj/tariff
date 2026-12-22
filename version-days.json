@@ -1,13 +1,18 @@
 {
-  "latest": "942f3bb4",
+  "latest": "ffda1c49",
   "day": "20261223",
-  "updated": "2026-12-23 01:01:29",
+  "updated": "2026-12-23 01:11:28",
   "days": [
     {
       "day": "20261223",
-      "hash": "942f3bb4",
-      "ver": "20261222T170129",
-      "packs": {}
+      "hash": "ffda1c49",
+      "ver": "20261222T171128",
+      "packs": {
+        "telecom": {
+          "file": "dx/data/hpacks/day-20261223.json.gz",
+          "hash": "ef85f3b5"
+        }
+      }
     },
     {
       "day": "20261222",
