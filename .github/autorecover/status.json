@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "last_run": "2026-12-25T18:38:08Z",
-  "last_run_epoch": 1798223888.7826896,
+  "last_run": "2026-12-25T19:00:33Z",
+  "last_run_epoch": 1798225233.1472228,
   "last_deep": 1798223402.2794595,
-  "head": "23b4be834830a8848a2ddcc9fef24a6b18eb3861",
+  "head": "244ce0df6d403716a5c9b1bb43d65db7e3887664",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
-    "rebuild_pages:pages": 1798217038.8316724,
+    "rebuild_pages:pages": 1798225233.1472228,
     "dispatch:hist-full-watchdog.yml": 1798223633.7738783,
     "dispatch:build-watchdog.yml": 1798223633.7738783
   },
@@ -21,18 +21,18 @@
       "detail": "还原提交失败"
     },
     {
-      "key": "repair:data/ppacks/manifest.json",
-      "kind": "repair",
-      "target": "data/ppacks/manifest.json",
-      "level": "critical",
-      "why": "文件缺失",
-      "ok": false,
-      "detail": "还原提交失败"
+      "key": "rebuild_pages:pages",
+      "kind": "rebuild_pages",
+      "target": "pages",
+      "level": "warn",
+      "why": "Pages 最新构建 errored",
+      "ok": true,
+      "detail": "已请求重建 Pages"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "2",
+      "target": "1",
       "level": "critical",
       "why": "",
       "ok": false,
@@ -42,7 +42,6 @@
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/new_online.json": "文件缺失",
-    "data/ppacks/manifest.json": "文件缺失"
+    "data/new_online.json": "文件缺失"
   }
 }
