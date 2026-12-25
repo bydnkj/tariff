@@ -38,9 +38,11 @@ jobs:
         shell: bash
         run: |
           set -e
+          # 中文文件名不能被 git 转义成带引号的八进制串，否则 checkout pathspec 会失败
+          git config core.quotePath false
 
           # 1) 上游全部文件
-          git ls-tree -r --name-only upstream/main > /tmp/up_all.txt
+          git -c core.quotePath=false ls-tree -r --name-only upstream/main > /tmp/up_all.txt
 
           # 2) 排除「数据 / 产物 / 缓存」路径，只保留核心代码
           #    - data/ 与 */data/ : 四站各省数据与历史快照
@@ -49,7 +51,8 @@ jobs:
           #    - site-bundle.*   : 站点打包（由 bundle-sync 生成）
           #    - tariff-fetch-source.zip : 源码包（由 zip-sync 生成）
           #    - pipelines/mobile/snapshots/ : 抓取快照
-          grep -vE '^(data/|[^/]+/data/|reports/|version\.json$|version-days\.json$|site-bundle\.(json|zip)$|tariff-fetch-source\.zip$|pipelines/mobile/snapshots/)' \
+          #    - chart-preview/        : 图表预览图产物
+          grep -vE '^(data/|[^/]+/data/|reports/|version\.json$|version-days\.json$|site-bundle\.(json|zip)$|tariff-fetch-source\.zip$|pipelines/mobile/snapshots/|chart-preview/)' \
             /tmp/up_all.txt > /tmp/core.txt || true
 
           # 3) 逐文件比较 blob 哈希，找出真正有变化的核心文件
