@@ -27,6 +27,7 @@
     python3 scripts/protect_history_assets.py --dir lt/data
 """
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -156,8 +157,32 @@ def main():
             continue
         restored_full += write_if_needed(p, raw)
 
-    print("[hist-asset-guard] %s | 基线 %s | 检查 %d | 恢复详情分片 %d | 恢复小包 %d | 恢复全量包/台账 %d"
-          % (d, ref, checked, restored_hist, restored_packs, restored_full))
+    # 4) 四站预计抓取完成时间 JSON：由独立工作流 Fetch ETA 生成，不属于本轮抓取产物。
+    #    整目录替换 data 会把它删掉（2026-12-25 实测 mobile fetch+build 删除了
+    #    data/fetch_eta.json），这里以远端基线补齐；本地已有合法内容一律保留。
+    restored_eta = 0
+    if d == "data":
+        eta_path = "data/fetch_eta.json"
+        raw_cur = None
+        try:
+            raw_cur = open(eta_path, "rb").read() if os.path.isfile(eta_path) else None
+        except OSError:
+            raw_cur = None
+        eta_ok = False
+        if raw_cur:
+            try:
+                j = json.loads(raw_cur.decode("utf-8", "replace"))
+                eta_ok = (isinstance(j, dict) and isinstance(j.get("sites"), dict)
+                          and len(j["sites"]) >= 4 and j.get("schema_version", 0) >= 3)
+            except Exception:
+                eta_ok = False
+        if not eta_ok:
+            raw = ref_content(ref, eta_path)
+            if raw:
+                restored_eta += write_if_needed(eta_path, raw)
+
+    print("[hist-asset-guard] %s | 基线 %s | 检查 %d | 恢复详情分片 %d | 恢复小包 %d | 恢复全量包/台账 %d | 恢复 ETA %d"
+          % (d, ref, checked, restored_hist, restored_packs, restored_full, restored_eta))
 
     # 4) 硬闸门：清单必须存在且可解析，否则宁可整轮失败也不提交「历史被删」的数据
     mp = packs_prefix + "manifest.json"

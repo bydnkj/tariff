@@ -47,7 +47,7 @@ def jd(p):
 
 
 def events(hist):
-    """(板块, 标签, 业务名) -> 出现次数（跨记录重复检测）。"""
+    """(板块, 标签, 业务名) -> 出现次数（历史累计）。"""
     c = {}
     for r in hist:
         for sec, blk in r.items():
@@ -58,6 +58,26 @@ def events(hist):
                     k = (sec, t, n)
                     c[k] = c.get(k, 0) + 1
     return c
+
+
+def events_24h_dup(hist):
+    """24 小时滚动窗口内重复出现的业务事件（与后端口径一致）。"""
+    from business_event_dedup import _ts_epoch
+    seen, dup = {}, []
+    for r in sorted(hist, key=lambda x: str(x.get("ts") or "")):
+        t = _ts_epoch(r.get("ts"))
+        for sec, blk in r.items():
+            if sec in ("ts", "recovered") or not isinstance(blk, dict):
+                continue
+            for tp in TYPES:
+                for n in (blk.get(tp + "_names") or []):
+                    k = (sec, tp, n)
+                    first = seen.get(k)
+                    if first is not None and t - first <= 86400:
+                        dup.append((k, r.get("ts")))
+                    else:
+                        seen[k] = t
+    return dup
 
 
 print("=== ① 纯函数口径 ===")
@@ -78,7 +98,7 @@ h = [
         "removed": 2, "removed_names": ["A", "D"],
         "removed_details": {"A": {"x": 1}, "D": {"x": 4}}}},
 ]
-out, st = dedup_history_events(h)
+out, st = dedup_history_events(h, window_seconds=None)
 check("统计：去重事件数", st["removed_events"] == 3, st)
 check("统计：删空记录", st["dropped_records"] == 0, st)
 check("输出记录数", len(out) == 4, len(out))
@@ -91,7 +111,7 @@ check("provs 同步清理", b2["removed_provs"] == {"C": ["hainan"]}, b2)
 check("不同标签互不干扰（下架→上架保留）",
       out[2]["beijing"]["added_names"] == ["A"], out[2])
 check("同记录内重复列名只留一个", b2["removed_names"].count("C") == 1)
-out2, st2 = dedup_history_events(out)
+out2, st2 = dedup_history_events(out, window_seconds=None)
 check("幂等：二次运行无事件被删", st2["removed_events"] == 0, st2)
 check("幂等：输出一致", json.dumps(out2, ensure_ascii=False, sort_keys=True) ==
       json.dumps(out, ensure_ascii=False, sort_keys=True))
@@ -103,6 +123,21 @@ note = [{"ts": "2026-12-01 01:00:00", "beijing": {"note": "baseline"}},
         {"ts": "2026-12-02 01:00:00", "recovered": True, "beijing": {"added": 0, "added_names": []}}]
 o, s = dedup_history_events(note)
 check("note / recovered 记录保留", len(o) == 2 and s["dropped_records"] == 0, (o, s))
+# 默认 24 小时滚动窗口：24h 内重复剔除，超过 24h 再次出现视为新一轮真实变化
+w = [
+    {"ts": "2026-12-01 01:00:00", "beijing": {"removed": 1, "removed_names": ["A"]}},
+    {"ts": "2026-12-01 20:00:00", "beijing": {"removed": 1, "removed_names": ["A", "B"]}},
+    {"ts": "2026-12-03 02:00:00", "beijing": {"removed": 1, "removed_names": ["A"]}},
+]
+wo, ws = dedup_history_events(w)
+check("24h 窗口内重复剔除且新事件保留",
+      len(wo) == 3 and wo[0]["beijing"]["removed_names"] == ["A"]
+      and wo[1]["beijing"]["removed_names"] == ["B"], (wo, ws))
+check("超 24h 再次出现视为新一轮真实变化",
+      len(wo) == 3 and wo[2]["ts"] == "2026-12-03 02:00:00"
+      and wo[2]["beijing"]["removed_names"] == ["A"], (wo, ws))
+wo2, ws2 = dedup_history_events(wo)
+check("24h 窗口口径幂等", ws2["removed_events"] == 0 and wo2 == wo, ws2)
 shard = {"beijing": {"removed_details": {"A": {}, "C": {}},
                      "removed_dates": {"A": "x", "C": "y"},
                      "removed_list": ["A", {"name": "C"}]}}
@@ -114,9 +149,8 @@ print("\n=== ② 真实产物全量去重 ===")
 for site, sub in SITES.items():
     p = sub + "data/history.json"
     hist = jd(p)
-    ev = events(hist)
-    dup = {k: v for k, v in ev.items() if v > 1}
-    check(site + " history.json 无跨记录重复业务事件", not dup, list(dup.items())[:3])
+    dup = events_24h_dup(hist)
+    check(site + " history.json 无 24h 窗口内重复业务事件", not dup, dup[:3])
     o, s = dedup_history_events(hist)
     check(site + " 自愈幂等（无需再改）",
           s["removed_events"] == 0 and s["dropped_records"] == 0
@@ -139,16 +173,16 @@ for site, sub in SITES.items():
         full = {json.dumps(r, ensure_ascii=False, sort_keys=True) for r in hist}
         check(site + " history_recent 与全量一致",
               all(json.dumps(r, ensure_ascii=False, sort_keys=True) in full for r in recent))
-        check(site + " history_recent 无重复事件",
-              not [k for k, v in events(recent).items() if v > 1])
+        check(site + " history_recent 无 24h 窗口内重复事件",
+              not events_24h_dup(recent), events_24h_dup(recent)[:3])
     # 日包 entries 与 history.json 一致且无重复
     ents = []
     for f in glob.glob(os.path.join(ROOT, sub + "data/hpacks/day-*.json.gz")):
         d = json.loads(gzip.open(f, "rt", encoding="utf-8").read())
         ents.extend(d.get("entries") or [])
-    ev2 = events(ents)
-    check(site + " 日包无重复业务事件",
-          not [k for k, v in ev2.items() if v > 1], [k for k, v in ev2.items() if v > 1][:3])
+    dup2 = events_24h_dup(ents)
+    check(site + " 日包无 24h 窗口内重复业务事件",
+          not dup2, dup2[:3])
     check(site + " 日包条目与 history.json 一致",
           {str(r.get("ts")) for r in ents} == {str(r.get("ts")) for r in hist}
           and len(ents) == len(hist), (len(ents), len(hist)))
@@ -160,6 +194,7 @@ for p in PAGES:
     check(p + " histDedupEvents 定义", "function histDedupEvents(list){" in s)
     check(p + " __normHist 接出去重", "return histDedupEvents(out);" in s)
     check(p + " 四类标签口径", 'var TYPES = ["added","removed","modified","restored"];' in s)
+    check(p + " 24 小时滚动窗口口径", "var WIN = 86400;" in s and "tsec - first <= WIN" in s)
     check(p + " 台账键含板块/标签/业务名", 'var key = c.prov + "|" + t + "|" + n;' in s)
     check(p + " 载荷与计数同步", "if(v[n] !== undefined){ delete v[n]; }" in s
           and "if(typeof c[t] === \"number\"){ c[t] = keep.length; }" in s)
@@ -167,7 +202,7 @@ for p in PAGES:
           and "recovered:!!h.recovered" in s)
     check(p + " V11–V18 能力保留", all(t in s for t in
           ["__TREND_V11", "__TREND_V12_FULL", "__TREND_V13_RANGE",
-           "__TREND_V14_OPEN_TODAY", "__TREND_V15_SMOOTH",
+           "__TREND_V15_SMOOTH", "__TREND_V16_LOG",
            "__TREND_V16_NATIONAL", "__TREND_V17_NAT_OVERVIEW", "涉及省份"]))
 
 RUNNER = r'''
@@ -178,7 +213,7 @@ const i = s.indexOf('function histDedupEvents(list){');
 const j = s.indexOf('function __normHist(raw){', i);
 const code = s.slice(i, j);
 const fx = JSON.parse(fs.readFileSync(fxPath, 'utf8'));
-const ctx = { console, String, Object, Array, Math, JSON };
+const ctx = { console, String, Object, Array, Math, JSON, Date };
 vm.createContext(ctx);
 vm.runInContext(code, ctx);
 const out = ctx.histDedupEvents(fx.input);
@@ -193,7 +228,7 @@ with tempfile.TemporaryDirectory() as td:
         {"ts": "2026-12-01 01:00:00", "changes": [
             {"prov": "beijing", "name": "北京", "removed": 2,
              "removed_names": ["A", "B"], "removed_provs": {"A": ["hebei"]}}]},
-        {"ts": "2026-12-02 01:00:00", "changes": [
+        {"ts": "2026-12-01 10:00:00", "changes": [
             {"prov": "beijing", "name": "北京", "removed": 2,
              "removed_names": ["A", "C"], "removed_provs": {"A": ["hebei"], "C": ["hainan"]}}]},
         {"ts": "2026-12-03 01:00:00", "changes": [
@@ -245,6 +280,11 @@ wf = rd(".github/workflows/history-pack-sync.yml")
 check("工作流自愈步骤", "python3 scripts/dedup_history_business.py --apply" in wf
       and wf.index("python3 scripts/dedup_history_business.py --apply") < wf.index("python3 scripts/build_history_packs.py"))
 check("自愈脚本存在", os.path.isfile(os.path.join(ROOT, "scripts/dedup_history_business.py")))
+mrc = rd("scripts/merge_round_commit.py")
+check("轮次合并入库即去重，防前后端口径分裂",
+      "from dedup_history_business import process_site as dedup_site" in mrc
+      and "dedup_site(site, apply=True)" in mrc
+      and mrc.index("dedup_site(site, apply=True)") > mrc.index("merge_histories("))
 r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts/dedup_history_business.py"), "--check"],
                    capture_output=True, text=True)
 check("自愈 --check 幂等通过", r.returncode == 0, (r.stdout + r.stderr)[-300:])

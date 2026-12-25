@@ -289,6 +289,17 @@ def merge_site(site, parts):
         site, data_dir, parts, base, online, nat_base)
     paths += hpaths
 
+    # __V19_HIST_DEDUP_24H：合并入库后按 24 小时滚动窗口统一去重，并同步
+    # 清理详情分片载荷。与前端 histDedupEvents 完全同口径，杜绝「后端把
+    # 历史重复事件写进最新轮次、前端全量去重又把整条抹掉」的分裂 bug。
+    from dedup_history_business import process_site as dedup_site
+    dstat = dedup_site(site, apply=True)
+    if dstat.get("changed_records") or dstat.get("dropped_records"):
+        for rel in ("history.json", "history_version.json", "history_recent.json"):
+            fp = os.path.join(data_dir, rel)
+            if os.path.isfile(fp):
+                paths.append(os.path.relpath(fp, ROOT))
+
     # 联通累积池由 Actions 缓存管理，绝不入库，也不能让增量包扫描到它
     pool = os.path.join(data_dir, "_pool.json")
     if os.path.isfile(pool):
@@ -316,6 +327,9 @@ def attempt(arts, round_id, retries=10):
         total_added += added
     paths = sorted(set(x for x in paths if os.path.isfile(os.path.join(ROOT, x))))
     run(["git", "add", "-f", "--"] + paths)
+    # 去重自愈可能清理了旧轮次详情分片的内容甚至删除孤儿分片，一并纳入提交
+    run(["git", "add", "-u", "--", "data/hist", "lt/data/hist",
+         "dx/data/hist", "gd/data/hist"])
     diff = run(["git", "diff", "--cached", "--name-only"]).stdout.split()
     if not diff:
         print("[本轮无变化] 产物与线上一致，无需提交")

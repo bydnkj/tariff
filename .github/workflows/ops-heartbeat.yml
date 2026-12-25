@@ -156,6 +156,9 @@ jobs:
             # 四站抓取进度快照（弹窗进度条数据源）；脚本内 90 秒节流、内容不变不提交
             python3 scripts/build_fetch_progress.py --token "$GH_TOKEN" 2>&1 | tail -3 || true
 
+            # 四站本轮预计成功抓取时间（真实历史 14 天滚动累计平均）；内容不变不提交
+            python3 scripts/build_fetch_eta.py --token "$GH_TOKEN" 2>&1 | tail -3 || true
+
             SINCE=$(( $(date -u +%s) % SLOT ))
             if [ "$SINCE" -gt "$WINDOW" ]; then
               SLEEP=$(( LEFT < 300 ? LEFT : 300 ))

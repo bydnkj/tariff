@@ -1,0 +1,41 @@
+name: Fetch ETA
+# 四站「下一次成功抓取」预计时间（主站抓取状态弹窗圈出位置的数据源）
+# ------------------------------------------------------------------
+# 由 scripts/build_fetch_eta.py 从四站 data/latest.json 的 round fetch 真实收尾提交
+# 还原每轮成功抓取耗时，每成功抓取一次即以该轮最新时间回溯 14 天递进计算累计平均，
+# 输出 data/fetch_eta.json（北京时间精确到秒，内容不变则不提交）。
+# 进度条仍由 data/fetch_progress.json 的真实进度驱动，互不干扰。
+#
+# 本仓库 schedule 偶有延迟/丢触发，因此除定时与事件触发外，
+# ops-heartbeat.yml 常驻循环也会调用同一脚本兜底，确保永久生效。
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - "Mobile Fetch & Build"
+      - "GB Fetch & Build"
+      - "Telecom Fetch & Build"
+      - "Unicom Fetch & Build"
+      - "Fetch Status"
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-eta
+  cancel-in-progress: true
+
+jobs:
+  eta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 计算并写入四站预计抓取完成时间
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/build_fetch_eta.py --token "$GITHUB_TOKEN"

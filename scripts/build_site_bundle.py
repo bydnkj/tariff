@@ -47,7 +47,7 @@ FRAMEWORK = [
 # 打进压缩包的「当前核心数据」（相对站点目录）
 CORE_DATA = [
     "data/latest.json", "data/history_recent.json", "data/history_version.json",
-    "data/fetch_status.json", "data/announce.json", "data/updates/manifest.json",
+    "data/fetch_status.json", "data/fetch_eta.json", "data/announce.json", "data/updates/manifest.json",
     "data/hpacks/manifest.json",
 ]
 # 内容索引扫描范围：四站 data/ 全部文件 + 框架文件
