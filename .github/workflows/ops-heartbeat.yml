@@ -25,6 +25,7 @@ on:
 
 permissions:
   actions: write
+  contents: write   # 更新 data/fetch_progress.json 供抓取状态弹窗进度条使用
 
 concurrency:
   group: ops-heartbeat
@@ -36,17 +37,25 @@ jobs:
     # 同 mobile-heartbeat：长驻 job 卡死会永久占用 runner 与并发组，缩到 120 分钟
     timeout-minutes: 120
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: 循环驱动三家抓取
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TH_TELECOM: "10800"
-          TH_GB: "10800"
-          TH_UNICOM: "10800"
+          TH_TELECOM: "7200"
+          TH_GB: "7200"
+          TH_UNICOM: "7200"
         run: |
           set -e
           DEADLINE=$(( $(date -u +%s) + 100 * 60 ))
           MIN_GAP=900
           LAST_DISPATCH=0
+          # 十二回节拍：北京 0/2/4/6/8/10/12/14/16/18/20/22 整点 = UTC 2 小时槽边界。
+          # 非窗口内不派发任何子站抓取，5 分钟轮询只为窗口一到立即补触发。
+          SLOT=7200
+          WINDOW=5400
 
           # 统一带重试的 API 调用；错误可见，不再静默吞掉
           api() {
@@ -144,6 +153,17 @@ jobs:
             LEFT=$(( DEADLINE - $(date -u +%s) ))
             [ "$LEFT" -le 0 ] && break
 
+            # 四站抓取进度快照（弹窗进度条数据源）；脚本内 90 秒节流、内容不变不提交
+            python3 scripts/build_fetch_progress.py --token "$GH_TOKEN" 2>&1 | tail -3 || true
+
+            SINCE=$(( $(date -u +%s) % SLOT ))
+            if [ "$SINCE" -gt "$WINDOW" ]; then
+              SLEEP=$(( LEFT < 300 ? LEFT : 300 ))
+              echo "=== 非十二回节拍窗口（距整点 $((SINCE/60)) 分钟），睡眠 $((SLEEP/60)) 分钟 ==="
+              sleep "$SLEEP"
+              continue
+            fi
+
             STALE=""
             for op in $OPS; do
               opkey=$(echo "$op" | sed 's/-build//')
@@ -185,8 +205,9 @@ jobs:
               fi
             fi
 
-            SLEEP=$(( LEFT < 300 ? LEFT : 300 ))
-            echo "=== 睡眠 $((SLEEP/60)) 分钟至 $(date -u -d "+$SLEEP seconds" +%FT%TZ) ==="
+            # 抓取窗口内 60 秒轮询，使真实进度快照（脚本内 60 秒节流）及时更新
+            SLEEP=$(( LEFT < 60 ? LEFT : 60 ))
+            echo "=== 睡眠 ${SLEEP}s 至 $(date -u -d "+$SLEEP seconds" +%FT%TZ) ==="
             sleep "$SLEEP"
           done
 

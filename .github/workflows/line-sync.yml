@@ -1,0 +1,67 @@
+name: Line Map Sync
+# 四站线路判断与择优：与抓取同节拍（每日 0 时起每两小时 0/2/4/.../22）。
+# 每轮同时抓取「两段链接」、自行判断运营商与省份、映射主站与三个子站，
+# 按 可用 → 新鲜度 → 延迟 择优，并把台账写入 line-map.json。
+on:
+  schedule:
+    - cron: "0 */2 * * *"    # UTC 每 2 小时整点 = 北京 0/2/4/.../22
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/line_map.py'
+      - '.github/workflows/line-sync.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: line-map-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 抓取两段链接并判断四站线路映射
+        run: |
+          set -e
+          python3 scripts/line_map.py --out line-map.json
+          python3 scripts/line_map.py --check --out line-map.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open('line-map.json',encoding='utf-8'))
+          print('[line-map] 站点:', ', '.join(d['sites'].keys()))
+          print('[line-map] 两段链接:', len(d['links']), '条 | 择优:', d['decision']['chosen'])
+          print('[line-map] 对标参考:', d['peer_reference'], '| 数据线路:', d['best_data_line'])
+          print('[line-map] 同运营商同省份:', d['decision']['same_operator_province']['verdict'])
+          PY
+
+      - name: 提交线路台账
+        run: |
+          set -e
+          cp -f line-map.json /tmp/line-map.json
+          git fetch origin main || true
+          git reset --hard FETCH_HEAD || true
+          cp -f /tmp/line-map.json ./line-map.json
+          git config user.name "tariff-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add line-map.json
+          if git diff --cached --quiet; then echo "线路台账无变化"; exit 0; fi
+          git commit -q -m "line-map: 四站线路判断与择优 $(date -u +%FT%TZ)"
+          for i in 1 2 3 4 5; do
+            if git push origin main; then echo "已推送"; exit 0; fi
+            echo "[warn] push 失败，重新对齐后重试 ($i/5)"
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            cp -f /tmp/line-map.json ./line-map.json
+            git add line-map.json
+            git commit -q -m "line-map: 四站线路判断与择优 retry$i" || true
+            sleep 8
+          done
+          echo "::error::连续 5 次 git push 均失败"; exit 1

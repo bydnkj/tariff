@@ -1,0 +1,912 @@
+{
+ "note": "五次全站点资费数据全量抓取实测平均耗时；耗时越长的管线越先启动。",
+ "generated_at": "2026-12-22T15:20:34Z",
+ "rounds": 5,
+ "unit": "seconds",
+ "metric": "GitHub Actions run_started_at -> updated_at（job 运行时长）",
+ "ledger": {
+  "unicom-zhejiang": {
+   "site": "unicom",
+   "scope": "zhejiang",
+   "samples": 5,
+   "avg_seconds": 825.8,
+   "max_seconds": 1054.0
+  },
+  "unicom-yunnan": {
+   "site": "unicom",
+   "scope": "yunnan",
+   "samples": 5,
+   "avg_seconds": 811.6,
+   "max_seconds": 1184.0
+  },
+  "unicom-xizang": {
+   "site": "unicom",
+   "scope": "xizang",
+   "samples": 5,
+   "avg_seconds": 968.2,
+   "max_seconds": 1236.0
+  },
+  "unicom-xinjiang": {
+   "site": "unicom",
+   "scope": "xinjiang",
+   "samples": 5,
+   "avg_seconds": 662.0,
+   "max_seconds": 1098.0
+  },
+  "unicom-tianjin": {
+   "site": "unicom",
+   "scope": "tianjin",
+   "samples": 5,
+   "avg_seconds": 960.4,
+   "max_seconds": 1099.0
+  },
+  "unicom-sichuan": {
+   "site": "unicom",
+   "scope": "sichuan",
+   "samples": 5,
+   "avg_seconds": 799.4,
+   "max_seconds": 1127.0
+  },
+  "unicom-shanxi": {
+   "site": "unicom",
+   "scope": "shanxi",
+   "samples": 5,
+   "avg_seconds": 732.8,
+   "max_seconds": 1154.0
+  },
+  "unicom-shanghai": {
+   "site": "unicom",
+   "scope": "shanghai",
+   "samples": 5,
+   "avg_seconds": 985.6,
+   "max_seconds": 1159.0
+  },
+  "unicom-shandong": {
+   "site": "unicom",
+   "scope": "shandong",
+   "samples": 5,
+   "avg_seconds": 739.8,
+   "max_seconds": 1132.0
+  },
+  "unicom-shaanxi": {
+   "site": "unicom",
+   "scope": "shaanxi",
+   "samples": 5,
+   "avg_seconds": 773.8,
+   "max_seconds": 1298.0
+  },
+  "unicom-quanguo": {
+   "site": "unicom",
+   "scope": "quanguo",
+   "samples": 5,
+   "avg_seconds": 828.4,
+   "max_seconds": 1206.0
+  },
+  "unicom-qinghai": {
+   "site": "unicom",
+   "scope": "qinghai",
+   "samples": 5,
+   "avg_seconds": 771.8,
+   "max_seconds": 1131.0
+  },
+  "unicom-ningxia": {
+   "site": "unicom",
+   "scope": "ningxia",
+   "samples": 5,
+   "avg_seconds": 905.8,
+   "max_seconds": 1037.0
+  },
+  "unicom-neimenggu": {
+   "site": "unicom",
+   "scope": "neimenggu",
+   "samples": 5,
+   "avg_seconds": 740.8,
+   "max_seconds": 1009.0
+  },
+  "unicom-liaoning": {
+   "site": "unicom",
+   "scope": "liaoning",
+   "samples": 5,
+   "avg_seconds": 753.4,
+   "max_seconds": 1077.0
+  },
+  "unicom-jilin": {
+   "site": "unicom",
+   "scope": "jilin",
+   "samples": 5,
+   "avg_seconds": 698.4,
+   "max_seconds": 988.0
+  },
+  "unicom-jiangxi": {
+   "site": "unicom",
+   "scope": "jiangxi",
+   "samples": 5,
+   "avg_seconds": 773.4,
+   "max_seconds": 1077.0
+  },
+  "unicom-jiangsu": {
+   "site": "unicom",
+   "scope": "jiangsu",
+   "samples": 5,
+   "avg_seconds": 801.4,
+   "max_seconds": 1138.0
+  },
+  "unicom-hunan": {
+   "site": "unicom",
+   "scope": "hunan",
+   "samples": 5,
+   "avg_seconds": 790.6,
+   "max_seconds": 1239.0
+  },
+  "unicom-hubei": {
+   "site": "unicom",
+   "scope": "hubei",
+   "samples": 5,
+   "avg_seconds": 837.4,
+   "max_seconds": 1252.0
+  },
+  "unicom-henan": {
+   "site": "unicom",
+   "scope": "henan",
+   "samples": 5,
+   "avg_seconds": 911.0,
+   "max_seconds": 1067.0
+  },
+  "unicom-heilongjiang": {
+   "site": "unicom",
+   "scope": "heilongjiang",
+   "samples": 5,
+   "avg_seconds": 932.8,
+   "max_seconds": 1164.0
+  },
+  "unicom-hebei": {
+   "site": "unicom",
+   "scope": "hebei",
+   "samples": 5,
+   "avg_seconds": 750.8,
+   "max_seconds": 982.0
+  },
+  "unicom-hainan": {
+   "site": "unicom",
+   "scope": "hainan",
+   "samples": 5,
+   "avg_seconds": 737.8,
+   "max_seconds": 1048.0
+  },
+  "unicom-guizhou": {
+   "site": "unicom",
+   "scope": "guizhou",
+   "samples": 5,
+   "avg_seconds": 1046.4,
+   "max_seconds": 1303.0
+  },
+  "unicom-guangxi": {
+   "site": "unicom",
+   "scope": "guangxi",
+   "samples": 5,
+   "avg_seconds": 782.2,
+   "max_seconds": 1222.0
+  },
+  "unicom-guangdong": {
+   "site": "unicom",
+   "scope": "guangdong",
+   "samples": 5,
+   "avg_seconds": 918.8,
+   "max_seconds": 1112.0
+  },
+  "unicom-gansu": {
+   "site": "unicom",
+   "scope": "gansu",
+   "samples": 5,
+   "avg_seconds": 719.2,
+   "max_seconds": 905.0
+  },
+  "unicom-fujian": {
+   "site": "unicom",
+   "scope": "fujian",
+   "samples": 5,
+   "avg_seconds": 899.4,
+   "max_seconds": 1241.0
+  },
+  "unicom-chongqing": {
+   "site": "unicom",
+   "scope": "chongqing",
+   "samples": 5,
+   "avg_seconds": 950.6,
+   "max_seconds": 1088.0
+  },
+  "unicom-beijing": {
+   "site": "unicom",
+   "scope": "beijing",
+   "samples": 5,
+   "avg_seconds": 784.8,
+   "max_seconds": 1044.0
+  },
+  "unicom-anhui": {
+   "site": "unicom",
+   "scope": "anhui",
+   "samples": 5,
+   "avg_seconds": 890.6,
+   "max_seconds": 1261.0
+  },
+  "telecom-zhejiang": {
+   "site": "telecom",
+   "scope": "zhejiang",
+   "samples": 5,
+   "avg_seconds": 715.8,
+   "max_seconds": 1233.0
+  },
+  "telecom-yunnan": {
+   "site": "telecom",
+   "scope": "yunnan",
+   "samples": 5,
+   "avg_seconds": 465.0,
+   "max_seconds": 731.0
+  },
+  "telecom-xizang": {
+   "site": "telecom",
+   "scope": "xizang",
+   "samples": 5,
+   "avg_seconds": 702.6,
+   "max_seconds": 1091.0
+  },
+  "telecom-xinjiang": {
+   "site": "telecom",
+   "scope": "xinjiang",
+   "samples": 5,
+   "avg_seconds": 893.4,
+   "max_seconds": 1067.0
+  },
+  "telecom-tianjin": {
+   "site": "telecom",
+   "scope": "tianjin",
+   "samples": 5,
+   "avg_seconds": 567.6,
+   "max_seconds": 844.0
+  },
+  "telecom-sichuan": {
+   "site": "telecom",
+   "scope": "sichuan",
+   "samples": 5,
+   "avg_seconds": 708.4,
+   "max_seconds": 869.0
+  },
+  "telecom-shanxi": {
+   "site": "telecom",
+   "scope": "shanxi",
+   "samples": 5,
+   "avg_seconds": 563.4,
+   "max_seconds": 1094.0
+  },
+  "telecom-shanghai": {
+   "site": "telecom",
+   "scope": "shanghai",
+   "samples": 5,
+   "avg_seconds": 663.8,
+   "max_seconds": 885.0
+  },
+  "telecom-shandong": {
+   "site": "telecom",
+   "scope": "shandong",
+   "samples": 5,
+   "avg_seconds": 846.2,
+   "max_seconds": 1009.0
+  },
+  "telecom-shaanxi": {
+   "site": "telecom",
+   "scope": "shaanxi",
+   "samples": 5,
+   "avg_seconds": 784.8,
+   "max_seconds": 1683.0
+  },
+  "telecom-quanguo": {
+   "site": "telecom",
+   "scope": "quanguo",
+   "samples": 5,
+   "avg_seconds": 786.4,
+   "max_seconds": 996.0
+  },
+  "telecom-qinghai": {
+   "site": "telecom",
+   "scope": "qinghai",
+   "samples": 5,
+   "avg_seconds": 511.8,
+   "max_seconds": 731.0
+  },
+  "telecom-ningxia": {
+   "site": "telecom",
+   "scope": "ningxia",
+   "samples": 5,
+   "avg_seconds": 639.4,
+   "max_seconds": 1020.0
+  },
+  "telecom-neimenggu": {
+   "site": "telecom",
+   "scope": "neimenggu",
+   "samples": 5,
+   "avg_seconds": 362.4,
+   "max_seconds": 648.0
+  },
+  "telecom-liaoning": {
+   "site": "telecom",
+   "scope": "liaoning",
+   "samples": 5,
+   "avg_seconds": 705.2,
+   "max_seconds": 991.0
+  },
+  "telecom-jilin": {
+   "site": "telecom",
+   "scope": "jilin",
+   "samples": 5,
+   "avg_seconds": 611.4,
+   "max_seconds": 949.0
+  },
+  "telecom-jiangxi": {
+   "site": "telecom",
+   "scope": "jiangxi",
+   "samples": 5,
+   "avg_seconds": 677.0,
+   "max_seconds": 1091.0
+  },
+  "telecom-jiangsu": {
+   "site": "telecom",
+   "scope": "jiangsu",
+   "samples": 5,
+   "avg_seconds": 893.2,
+   "max_seconds": 1189.0
+  },
+  "telecom-hunan": {
+   "site": "telecom",
+   "scope": "hunan",
+   "samples": 5,
+   "avg_seconds": 572.0,
+   "max_seconds": 870.0
+  },
+  "telecom-hubei": {
+   "site": "telecom",
+   "scope": "hubei",
+   "samples": 5,
+   "avg_seconds": 729.4,
+   "max_seconds": 1075.0
+  },
+  "telecom-henan": {
+   "site": "telecom",
+   "scope": "henan",
+   "samples": 5,
+   "avg_seconds": 651.4,
+   "max_seconds": 886.0
+  },
+  "telecom-heilongjiang": {
+   "site": "telecom",
+   "scope": "heilongjiang",
+   "samples": 5,
+   "avg_seconds": 577.0,
+   "max_seconds": 864.0
+  },
+  "telecom-hebei": {
+   "site": "telecom",
+   "scope": "hebei",
+   "samples": 5,
+   "avg_seconds": 855.0,
+   "max_seconds": 1172.0
+  },
+  "telecom-hainan": {
+   "site": "telecom",
+   "scope": "hainan",
+   "samples": 5,
+   "avg_seconds": 504.8,
+   "max_seconds": 1050.0
+  },
+  "telecom-guizhou": {
+   "site": "telecom",
+   "scope": "guizhou",
+   "samples": 5,
+   "avg_seconds": 659.8,
+   "max_seconds": 1022.0
+  },
+  "telecom-guangxi": {
+   "site": "telecom",
+   "scope": "guangxi",
+   "samples": 5,
+   "avg_seconds": 550.0,
+   "max_seconds": 910.0
+  },
+  "telecom-guangdong": {
+   "site": "telecom",
+   "scope": "guangdong",
+   "samples": 5,
+   "avg_seconds": 551.6,
+   "max_seconds": 818.0
+  },
+  "telecom-gansu": {
+   "site": "telecom",
+   "scope": "gansu",
+   "samples": 5,
+   "avg_seconds": 430.0,
+   "max_seconds": 874.0
+  },
+  "telecom-fujian": {
+   "site": "telecom",
+   "scope": "fujian",
+   "samples": 5,
+   "avg_seconds": 811.0,
+   "max_seconds": 975.0
+  },
+  "telecom-chongqing": {
+   "site": "telecom",
+   "scope": "chongqing",
+   "samples": 5,
+   "avg_seconds": 770.8,
+   "max_seconds": 1039.0
+  },
+  "telecom-beijing": {
+   "site": "telecom",
+   "scope": "beijing",
+   "samples": 5,
+   "avg_seconds": 510.2,
+   "max_seconds": 672.0
+  },
+  "telecom-anhui": {
+   "site": "telecom",
+   "scope": "anhui",
+   "samples": 5,
+   "avg_seconds": 615.6,
+   "max_seconds": 1027.0
+  },
+  "mobile-zhejiang": {
+   "site": "mobile",
+   "scope": "zhejiang",
+   "samples": 5,
+   "avg_seconds": 485.2,
+   "max_seconds": 790.0
+  },
+  "mobile-yunnan": {
+   "site": "mobile",
+   "scope": "yunnan",
+   "samples": 5,
+   "avg_seconds": 891.2,
+   "max_seconds": 1081.0
+  },
+  "mobile-xizang": {
+   "site": "mobile",
+   "scope": "xizang",
+   "samples": 5,
+   "avg_seconds": 771.8,
+   "max_seconds": 982.0
+  },
+  "mobile-xinjiang": {
+   "site": "mobile",
+   "scope": "xinjiang",
+   "samples": 5,
+   "avg_seconds": 709.2,
+   "max_seconds": 1007.0
+  },
+  "mobile-tianjin": {
+   "site": "mobile",
+   "scope": "tianjin",
+   "samples": 5,
+   "avg_seconds": 844.8,
+   "max_seconds": 1327.0
+  },
+  "mobile-sichuan": {
+   "site": "mobile",
+   "scope": "sichuan",
+   "samples": 5,
+   "avg_seconds": 812.0,
+   "max_seconds": 1210.0
+  },
+  "mobile-shanxi": {
+   "site": "mobile",
+   "scope": "shanxi",
+   "samples": 5,
+   "avg_seconds": 464.8,
+   "max_seconds": 753.0
+  },
+  "mobile-shanghai": {
+   "site": "mobile",
+   "scope": "shanghai",
+   "samples": 5,
+   "avg_seconds": 759.2,
+   "max_seconds": 1283.0
+  },
+  "mobile-shandong": {
+   "site": "mobile",
+   "scope": "shandong",
+   "samples": 5,
+   "avg_seconds": 831.2,
+   "max_seconds": 1083.0
+  },
+  "mobile-shaanxi": {
+   "site": "mobile",
+   "scope": "shaanxi",
+   "samples": 5,
+   "avg_seconds": 629.8,
+   "max_seconds": 1036.0
+  },
+  "mobile-quanguo": {
+   "site": "mobile",
+   "scope": "quanguo",
+   "samples": 5,
+   "avg_seconds": 371.2,
+   "max_seconds": 875.0
+  },
+  "mobile-qinghai": {
+   "site": "mobile",
+   "scope": "qinghai",
+   "samples": 5,
+   "avg_seconds": 727.8,
+   "max_seconds": 1351.0
+  },
+  "mobile-ningxia": {
+   "site": "mobile",
+   "scope": "ningxia",
+   "samples": 5,
+   "avg_seconds": 638.2,
+   "max_seconds": 830.0
+  },
+  "mobile-neimenggu": {
+   "site": "mobile",
+   "scope": "neimenggu",
+   "samples": 5,
+   "avg_seconds": 481.2,
+   "max_seconds": 747.0
+  },
+  "mobile-liaoning": {
+   "site": "mobile",
+   "scope": "liaoning",
+   "samples": 5,
+   "avg_seconds": 759.0,
+   "max_seconds": 1000.0
+  },
+  "mobile-jilin": {
+   "site": "mobile",
+   "scope": "jilin",
+   "samples": 5,
+   "avg_seconds": 462.8,
+   "max_seconds": 677.0
+  },
+  "mobile-jiangxi": {
+   "site": "mobile",
+   "scope": "jiangxi",
+   "samples": 5,
+   "avg_seconds": 1004.2,
+   "max_seconds": 1324.0
+  },
+  "mobile-jiangsu": {
+   "site": "mobile",
+   "scope": "jiangsu",
+   "samples": 5,
+   "avg_seconds": 546.6,
+   "max_seconds": 792.0
+  },
+  "mobile-hunan": {
+   "site": "mobile",
+   "scope": "hunan",
+   "samples": 5,
+   "avg_seconds": 468.2,
+   "max_seconds": 1082.0
+  },
+  "mobile-hubei": {
+   "site": "mobile",
+   "scope": "hubei",
+   "samples": 5,
+   "avg_seconds": 441.0,
+   "max_seconds": 840.0
+  },
+  "mobile-henan": {
+   "site": "mobile",
+   "scope": "henan",
+   "samples": 5,
+   "avg_seconds": 656.4,
+   "max_seconds": 1195.0
+  },
+  "mobile-heilongjiang": {
+   "site": "mobile",
+   "scope": "heilongjiang",
+   "samples": 5,
+   "avg_seconds": 490.6,
+   "max_seconds": 1210.0
+  },
+  "mobile-hebei": {
+   "site": "mobile",
+   "scope": "hebei",
+   "samples": 5,
+   "avg_seconds": 772.0,
+   "max_seconds": 1298.0
+  },
+  "mobile-hainan": {
+   "site": "mobile",
+   "scope": "hainan",
+   "samples": 5,
+   "avg_seconds": 415.8,
+   "max_seconds": 712.0
+  },
+  "mobile-guizhou": {
+   "site": "mobile",
+   "scope": "guizhou",
+   "samples": 5,
+   "avg_seconds": 468.0,
+   "max_seconds": 968.0
+  },
+  "mobile-guangxi": {
+   "site": "mobile",
+   "scope": "guangxi",
+   "samples": 5,
+   "avg_seconds": 521.8,
+   "max_seconds": 727.0
+  },
+  "mobile-guangdong": {
+   "site": "mobile",
+   "scope": "guangdong",
+   "samples": 5,
+   "avg_seconds": 356.2,
+   "max_seconds": 497.0
+  },
+  "mobile-gansu": {
+   "site": "mobile",
+   "scope": "gansu",
+   "samples": 5,
+   "avg_seconds": 327.4,
+   "max_seconds": 872.0
+  },
+  "mobile-fujian": {
+   "site": "mobile",
+   "scope": "fujian",
+   "samples": 5,
+   "avg_seconds": 417.8,
+   "max_seconds": 545.0
+  },
+  "mobile-chongqing": {
+   "site": "mobile",
+   "scope": "chongqing",
+   "samples": 5,
+   "avg_seconds": 454.6,
+   "max_seconds": 826.0
+  },
+  "mobile-beijing": {
+   "site": "mobile",
+   "scope": "beijing",
+   "samples": 5,
+   "avg_seconds": 242.4,
+   "max_seconds": 466.0
+  },
+  "mobile-anhui": {
+   "site": "mobile",
+   "scope": "anhui",
+   "samples": 5,
+   "avg_seconds": 254.2,
+   "max_seconds": 591.0
+  },
+  "gb-zhejiang": {
+   "site": "gb",
+   "scope": "zhejiang",
+   "samples": 5,
+   "avg_seconds": 385.6,
+   "max_seconds": 876.0
+  },
+  "gb-yunnan": {
+   "site": "gb",
+   "scope": "yunnan",
+   "samples": 5,
+   "avg_seconds": 339.2,
+   "max_seconds": 1207.0
+  },
+  "gb-xizang": {
+   "site": "gb",
+   "scope": "xizang",
+   "samples": 5,
+   "avg_seconds": 183.4,
+   "max_seconds": 624.0
+  },
+  "gb-xinjiang": {
+   "site": "gb",
+   "scope": "xinjiang",
+   "samples": 5,
+   "avg_seconds": 179.6,
+   "max_seconds": 681.0
+  },
+  "gb-tianjin": {
+   "site": "gb",
+   "scope": "tianjin",
+   "samples": 5,
+   "avg_seconds": 308.6,
+   "max_seconds": 650.0
+  },
+  "gb-sichuan": {
+   "site": "gb",
+   "scope": "sichuan",
+   "samples": 5,
+   "avg_seconds": 292.4,
+   "max_seconds": 788.0
+  },
+  "gb-shenzhen": {
+   "site": "gb",
+   "scope": "shenzhen",
+   "samples": 5,
+   "avg_seconds": 592.0,
+   "max_seconds": 1050.0
+  },
+  "gb-shanxi": {
+   "site": "gb",
+   "scope": "shanxi",
+   "samples": 5,
+   "avg_seconds": 128.4,
+   "max_seconds": 393.0
+  },
+  "gb-shanghai": {
+   "site": "gb",
+   "scope": "shanghai",
+   "samples": 5,
+   "avg_seconds": 440.6,
+   "max_seconds": 1179.0
+  },
+  "gb-shandong": {
+   "site": "gb",
+   "scope": "shandong",
+   "samples": 5,
+   "avg_seconds": 146.0,
+   "max_seconds": 381.0
+  },
+  "gb-shaanxi": {
+   "site": "gb",
+   "scope": "shaanxi",
+   "samples": 5,
+   "avg_seconds": 351.2,
+   "max_seconds": 1031.0
+  },
+  "gb-quanguo": {
+   "site": "gb",
+   "scope": "quanguo",
+   "samples": 5,
+   "avg_seconds": 186.8,
+   "max_seconds": 386.0
+  },
+  "gb-qinghai": {
+   "site": "gb",
+   "scope": "qinghai",
+   "samples": 5,
+   "avg_seconds": 231.8,
+   "max_seconds": 704.0
+  },
+  "gb-ningxia": {
+   "site": "gb",
+   "scope": "ningxia",
+   "samples": 5,
+   "avg_seconds": 67.6,
+   "max_seconds": 125.0
+  },
+  "gb-neimenggu": {
+   "site": "gb",
+   "scope": "neimenggu",
+   "samples": 5,
+   "avg_seconds": 129.8,
+   "max_seconds": 378.0
+  },
+  "gb-liaoning": {
+   "site": "gb",
+   "scope": "liaoning",
+   "samples": 5,
+   "avg_seconds": 55.2,
+   "max_seconds": 72.0
+  },
+  "gb-jilin": {
+   "site": "gb",
+   "scope": "jilin",
+   "samples": 5,
+   "avg_seconds": 48.8,
+   "max_seconds": 63.0
+  },
+  "gb-jiangxi": {
+   "site": "gb",
+   "scope": "jiangxi",
+   "samples": 5,
+   "avg_seconds": 335.0,
+   "max_seconds": 723.0
+  },
+  "gb-jiangsu": {
+   "site": "gb",
+   "scope": "jiangsu",
+   "samples": 5,
+   "avg_seconds": 120.6,
+   "max_seconds": 371.0
+  },
+  "gb-hunan": {
+   "site": "gb",
+   "scope": "hunan",
+   "samples": 5,
+   "avg_seconds": 192.0,
+   "max_seconds": 406.0
+  },
+  "gb-hubei": {
+   "site": "gb",
+   "scope": "hubei",
+   "samples": 5,
+   "avg_seconds": 51.2,
+   "max_seconds": 60.0
+  },
+  "gb-henan": {
+   "site": "gb",
+   "scope": "henan",
+   "samples": 5,
+   "avg_seconds": 111.2,
+   "max_seconds": 373.0
+  },
+  "gb-heilongjiang": {
+   "site": "gb",
+   "scope": "heilongjiang",
+   "samples": 5,
+   "avg_seconds": 172.2,
+   "max_seconds": 362.0
+  },
+  "gb-hebei": {
+   "site": "gb",
+   "scope": "hebei",
+   "samples": 5,
+   "avg_seconds": 51.6,
+   "max_seconds": 72.0
+  },
+  "gb-hainan": {
+   "site": "gb",
+   "scope": "hainan",
+   "samples": 5,
+   "avg_seconds": 52.4,
+   "max_seconds": 64.0
+  },
+  "gb-guizhou": {
+   "site": "gb",
+   "scope": "guizhou",
+   "samples": 5,
+   "avg_seconds": 104.8,
+   "max_seconds": 393.0
+  },
+  "gb-guangxi": {
+   "site": "gb",
+   "scope": "guangxi",
+   "samples": 5,
+   "avg_seconds": 71.4,
+   "max_seconds": 98.0
+  },
+  "gb-guangdong": {
+   "site": "gb",
+   "scope": "guangdong",
+   "samples": 5,
+   "avg_seconds": 216.6,
+   "max_seconds": 698.0
+  },
+  "gb-gansu": {
+   "site": "gb",
+   "scope": "gansu",
+   "samples": 5,
+   "avg_seconds": 125.6,
+   "max_seconds": 370.0
+  },
+  "gb-fujian": {
+   "site": "gb",
+   "scope": "fujian",
+   "samples": 5,
+   "avg_seconds": 254.2,
+   "max_seconds": 1058.0
+  },
+  "gb-chongqing": {
+   "site": "gb",
+   "scope": "chongqing",
+   "samples": 5,
+   "avg_seconds": 183.8,
+   "max_seconds": 389.0
+  },
+  "gb-beijing": {
+   "site": "gb",
+   "scope": "beijing",
+   "samples": 5,
+   "avg_seconds": 120.2,
+   "max_seconds": 395.0
+  },
+  "gb-anhui": {
+   "site": "gb",
+   "scope": "anhui",
+   "samples": 5,
+   "avg_seconds": 55.4,
+   "max_seconds": 64.0
+  }
+ }
+}

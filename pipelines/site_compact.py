@@ -270,7 +270,21 @@ def pack_shard(obj):
                              for k in field_keys]
             out_maps[prov][cat] = {"m": spec["m"], "rows": rows}
 
-    out = {k: v for k, v in obj.items() if k not in out_maps}
+    # ★ 只移除「已被编码进 maps 的类别」，保留板块块里其它类别。
+    #   旧写法 `out = {k:v for k,v in obj.items() if k not in out_maps}`
+    #   会把整个板块块删掉，只留下 maps 里的字段快照 —— 值不是「字段
+    #   字典」的类别（最典型是 modified_details 的 [{field,from,to}] 差异行）
+    #   会被凭空丢弃，前端点开「字段修改」只剩修改前后全文、没有逐字段对照。
+    #   逐字段修改明细正是用户要求「任何内容改动都触发并展示」的载体。
+    out = {}
+    for k, v in obj.items():
+        cats = out_maps.get(k)
+        if cats and isinstance(v, dict):
+            rest = {ck: cv for ck, cv in v.items() if ck not in cats}
+            if rest:
+                out[k] = rest
+        else:
+            out[k] = v
     out["v"] = 4
     out["sf"] = field_keys
     if dicts:

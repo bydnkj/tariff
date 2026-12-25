@@ -1,12 +1,11 @@
 name: GB Fetch & Build
 # 中国广电资费抓取（全国 + 31 省 + 深圳），产物提交到 gd/data
 #
-# 定时：主站（mobile-build.yml）每轮会派发一次；本站自带 2 小时 cron 兜底。
-# 原因同电信：主站轮次被平台延迟漂移后会落在子站「还不够旧」的时刻被闸门跳过，
-# 广电数据连续 3 小时不更新。独立 cron + 先看数据年龄，保节拍不空跑。
+# 定时：北京时间每日 0/2/4/6/8/10/12/14/16/18/20/22 十二回（UTC 每 2 小时整点，8 小时偏移整除 4 小时）。
+# 四站各自独立 cron 同分钟启动、并行抓取；闸门只在节拍窗口内放行，一天严格 12 回。
 on:
   schedule:
-    - cron: "10 */2 * * *"
+    - cron: "0 */2 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -37,23 +36,57 @@ jobs:
       - name: 新鲜度闸门（数据未过期不重复抓取）
         id: gate
         run: |
+          # force=true 是手动全量抓取入口：gate 不得输出 skip=1，否则日志宣称
+          # 「本轮跳过」而各步骤靠分散的 || force 兜底照跑，语义自相矛盾；
+          # 且任何漏写兜底的步骤都会被静默跳过，产生「半跑」的残缺轮次。
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            echo "force=true：忽略节拍窗口与新鲜度闸门，本轮强制执行全量抓取"
+            exit 0
+          fi
+          # 分省分散抓取接管检测：prov-gb-*.yml 已按 0~32 分钟错峰接管全部板块，
+          # 整站全量抓取降级为「分散链路停摆时的兜底」。两者并行时整站提交会用
+          # 启动时 checkout 的旧副本整目录覆盖，抹掉分省任务刚抓到的数据。
+          PROV_OK=$(curl -fsSL --max-time 30 \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" \
+            | jq '[.workflow_runs[] | select(.name | startswith("分省抓取 · 广电"))] | length' 2>/dev/null || echo 0)
+          if [ "${PROV_OK:-0}" -ge 8 ]; then
+            echo "分省分散抓取链路正常（近 100 次运行中广电分省任务 ${PROV_OK} 个），整站全量抓取本轮跳过"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "分省任务近 100 次运行中仅 ${PROV_OK:-0} 个，整站链路兜底执行全量抓取"
           U=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/gd/data/latest.json" 2>/dev/null \
               | python3 -c "import json,sys;print(json.load(sys.stdin).get('updated',''))" 2>/dev/null || true)
           AGE=99999
           if [ -n "$U" ]; then AGE=$(( $(date -u +%s) - $(date -u -d "$U" +%s) )) || AGE=99999; fi
           echo "线上广电数据距今 $((AGE/60)) 分钟"
-          if [ "$AGE" -lt 5400 ]; then
+          SINCE=$(( $(date -u +%s) % 7200 ))
+          echo "距最近十二回节拍（北京 0/2/4/6/8/10/12/14/16/18/20/22 整点）$((SINCE/60)) 分钟"
+          if [ "$SINCE" -gt 5400 ]; then
             echo "skip=1" >> "$GITHUB_OUTPUT"
-            echo "数据仍新鲜（<90 分钟），本轮跳过"
+            echo "非十二回节拍窗口，本轮跳过"
+          elif [ "$AGE" -lt 7200 ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "数据仍新鲜（<3 小时），本轮跳过"
           fi
 
       - name: 抓取广电资费（全国 + 31 省 + 深圳）
         if: steps.gate.outputs.skip != '1' || github.event.inputs.force == 'true'
+        env:
+          # 与联通站同一套小段并行：每批 3 个地区板块并发、批间顺序推进。
+          GB_SCOPE_WORKERS: "3"
+          # 70 分钟整轮硬预算，低于 120 分钟 timeout；到点后未完成板块保留旧数据。
+          GB_TOTAL_BUDGET: "4200"
+          # __V29_REAL_PROGRESS：真实板块完成数上报，禁止时间估算
+          TARIFF_PROGRESS_SITE: "gb"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          set -o pipefail
           cd "$GITHUB_WORKSPACE/pipelines"
-          python3 -u gb_pipeline.py --prev-dir ../gd/data --out-dir ../gd/data 2>&1 | tail -120
+          # 不再接 tail：tail 会缓冲输出，卡住时看不到任何小段并行进度。
+          python3 -u gb_pipeline.py --prev-dir ../gd/data --out-dir ../gd/data 2>&1
           python3 -c "import json;d=json.load(open('../gd/data/latest.json',encoding='utf-8'));print('[广电] updated =',d.get('updated'),'| 板块 =',len(d.get('sections',[])))"
 
       - name: 提交

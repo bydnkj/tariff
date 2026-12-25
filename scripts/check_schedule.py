@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""定时任务归类清单 + 四站「北京时间 0/2/4/6/8/10/12/14/16/18/20/22 十二回」节拍校验。
+
+背景：2026-12-21 起四站抓取统一为每日 12 回，从北京时间 0 时开始，
+严格按 0/2/4/6/8/10/12/14/16/18/20/22 整点执行。GitHub Actions cron 用 UTC，8 小时
+时区偏移整除 4 小时，因此 UTC 每 4 小时整点 = 北京 8/12/16/20/0/4，
+与要求的集合完全一致；UTC 2 小时槽边界（epoch % 7200 == 0）即北京
+0/2/4/.../22 整点，闸门据此判定。
+
+用法:
+  python3 scripts/check_schedule.py            # 打印归类清单 + 校验结果
+  python3 scripts/check_schedule.py --strict   # 不一致时非零退出（CI 用）
+  python3 scripts/check_schedule.py --markdown # 仅输出 Markdown 归类表
+"""
+import argparse
+import os
+import re
+import sys
+
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WF_DIR = os.path.join(ROOT, ".github", "workflows")
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from gen_prov_workflows import expected as prov_expected  # noqa: E402
+
+# 分省分散抓取：四运营商 × 32 板块（全网+31省）+ 广电深圳 = 129 个独立定时任务
+PROV_FILES = sorted(prov_expected())
+
+# 四站抓取主链路：必须严格 12 回
+FETCH_WORKFLOWS = ("mobile-build.yml", "unicom-build.yml",
+                   "telecom-build.yml", "gb-build.yml")
+EXPECTED_CRON = "0 */2 * * *"
+
+# 归类：类别 → (说明, 文件名列表/匹配)
+CATEGORIES = [
+    ("A 四站整站兜底节拍", "每日 12 回，北京 0/2/4/.../22 整点；分散链路停摆时才全量抓取",
+     list(FETCH_WORKFLOWS)),
+    ("A2 分省分散抓取", "129 个独立任务；四站点加速仓库各自定时启动并按耗时降序错峰，主仓库仅保留手动兜底",
+     PROV_FILES),
+    ("A3 分省产物汇聚提交", "每 8 分钟探测，唯一串行消费者；等齐一轮并行任务后一次总结提交并派发省份包同步",
+     ["prov-commit-worker.yml"]),
+    ("B 自续心跳与兜底", "无独立 cron；只在节拍窗口内补触发，不产生额外抓取轮次",
+     ["mobile-heartbeat.yml", "ops-heartbeat.yml", "build-watchdog.yml"]),
+    ("B2 自动恢复与自愈守护", "每 10/20 分钟巡检；关键文件损坏/工作流停摆/产物滞留/全量包漏压自行恢复，不产生抓取轮次",
+     ["auto-recover.yml", "hist-full-watchdog.yml"]),
+    ("C 派生同步", "跟随抓取产物 / 事件触发，不决定抓取开始时间",
+     ["fetch-status.yml", "history-pack-sync.yml", "bundle-sync.yml",
+      "zip-sync.yml", "announce-sync.yml", "dingtalk-summary.yml",
+      "line-sync.yml", "new-online-sync.yml", "prov-pack-sync.yml",
+      "parallel-mirror-sync.yml"]),
+    ("D 监控报告与手动工具", "一次性/手动，不属于抓取节拍",
+     ["log-report.yml", "deploy-lines.yml", "backfill-removed-details.yml",
+      "backfill_removed.yml", "verify-backfill.yml"]),
+]
+
+BEIJING_SLOTS = tuple(range(0, 24, 2))
+
+
+def load_on(path):
+    with open(path, encoding="utf-8") as f:
+        d = yaml.safe_load(f) or {}
+    # PyYAML 1.1 把裸 on: 解析成布尔 True
+    return d.get("on", d.get(True)) or {}
+
+
+def crons(path):
+    on = load_on(path)
+    sch = on.get("schedule") or []
+    if isinstance(sch, dict):
+        sch = [sch]
+    return [str(x.get("cron", "")).strip() for x in sch if isinstance(x, dict)]
+
+
+def triggers(path):
+    on = load_on(path)
+    keys = []
+    for k in on:
+        keys.append("on" if k is True else str(k))
+    return keys
+
+
+def utc_hours(cron):
+    """返回 cron 的小时集合；仅支持 */N 与显式列表。"""
+    p = cron.split()
+    if len(p) < 5:
+        return set()
+    h = p[1]
+    if h.startswith("*/"):
+        step = int(h[2:])
+        return set(range(0, 24, step))
+    if h == "*":
+        return set(range(24))
+    return {int(x) for x in h.split(",") if x.isdigit()}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--markdown", action="store_true")
+    args = ap.parse_args()
+
+    files = sorted(f for f in os.listdir(WF_DIR) if f.endswith(".yml"))
+    classified = {f: cat for cat, _, fs in CATEGORIES for f in fs if f in files}
+    rows, errors = [], []
+
+    for f in files:
+        cs = crons(os.path.join(WF_DIR, f))
+        tg = triggers(os.path.join(WF_DIR, f))
+        cat = classified.get(f, "未归类")
+        rows.append((f, cat, ", ".join(cs) or "-", ", ".join(t for t in tg if t != "schedule") or "-"))
+        if f not in classified:
+            errors.append("%s 未归入任何类别" % f)
+
+    # 四站 cron 与节拍校验
+    for f in FETCH_WORKFLOWS:
+        p = os.path.join(WF_DIR, f)
+        if not os.path.exists(p):
+            errors.append("缺四站抓取工作流 %s" % f)
+            continue
+        cs = crons(p)
+        if cs != [EXPECTED_CRON]:
+            errors.append("%s cron 应为 %s，实为 %s" % (f, EXPECTED_CRON, cs))
+        hours = utc_hours(cs[0]) if cs else set()
+        bj = sorted((h + 8) % 24 for h in hours)
+        if tuple(bj) != BEIJING_SLOTS:
+            errors.append("%s UTC 小时 %s 换算北京为 %s，与 %s 不符"
+                          % (f, sorted(hours), bj, list(BEIJING_SLOTS)))
+        src = open(p, encoding="utf-8").read()
+        for token, why in (("7200", "2 小时槽边界"), ("5400", "90 分钟节拍窗口"),
+                           ("7200" if f != "mobile-build.yml" else "节拍校验通过",
+                            "2 小时新鲜度阈值" if f != "mobile-build.yml" else "节拍闸门")):
+            if token not in src:
+                errors.append("%s 缺 %s（%s）" % (f, token, why))
+
+    # 分省分散抓取：129 个任务齐全、错峰、节拍窗口与产物上传齐备。
+    # 四仓库加速模式下定时任务由四个站点仓库各自承担，主仓库只留手动兜底，
+    # 避免同一板块被主仓库与站点仓库重复抓取。
+    four_repo = os.path.isfile(os.path.join(ROOT, ".github", "autorecover", "prov-sources.json"))
+    prov_minutes = []
+    for f in PROV_FILES:
+        p = os.path.join(WF_DIR, f)
+        if not os.path.exists(p):
+            errors.append("缺分省抓取工作流 %s" % f)
+            continue
+        cs = crons(p)
+        if four_repo:
+            if cs:
+                errors.append("%s 四仓库加速模式下主仓库不应自动定时启动，实为 %s" % (f, cs))
+            if "workflow_dispatch" not in triggers(p):
+                errors.append("%s 缺 workflow_dispatch 手动兜底" % f)
+        else:
+            if len(cs) != 1 or not re.match(r"^(\d|[12]\d|3[0-2]) \*/2 \* \* \*$", cs[0]):
+                errors.append("%s cron 应为「<0~32> */2 * * *」，实为 %s" % (f, cs))
+                continue
+            prov_minutes.append(int(cs[0].split()[0]))
+        src = open(p, encoding="utf-8").read()
+        for token, why in (("7200", "2 小时槽边界"), ("5400", "90 分钟节拍窗口"),
+                           ("prov_art.tar.gz", "本板块产物打包"),
+                           ("actions/upload-artifact@v4", "产物上传")):
+            if token not in src:
+                errors.append("%s 缺 %s（%s）" % (f, token, why))
+        if "merge_prov_commit.py" in src:
+            errors.append("%s 不应直接提交（写入仓库只允许汇聚提交器）" % f)
+    if prov_minutes and set(prov_minutes) != set(range(0, 33)):
+        errors.append("分省 cron 错峰分钟应覆盖 0~32，实为 %s" % sorted(set(prov_minutes)))
+
+    # 汇聚提交器：唯一串行写入者，节拍与串行组必须固定
+    wp = os.path.join(WF_DIR, "prov-commit-worker.yml")
+    if not os.path.isfile(wp):
+        errors.append("缺汇聚提交器 prov-commit-worker.yml")
+    else:
+        wcs = crons(wp)
+        if wcs != ["*/8 * * * *"]:
+            errors.append("prov-commit-worker.yml cron 应为 */8 * * * *，实为 %s" % wcs)
+        wsrc = open(wp, encoding="utf-8").read()
+        for token, why in (("tariff-prov-commit", "全局串行并发组"),
+                           ("prov_commit_worker.py", "串行汇聚脚本"),
+                           ("actions: write", "删除 artifact 权限"),
+                           ("prov-pack-sync.yml", "派生省份包同步")):
+            if token not in wsrc:
+                errors.append("prov-commit-worker.yml 缺 %s（%s）" % (token, why))
+
+    if args.markdown:
+        print("| 工作流 | 类别 | cron(UTC) | 其它触发 |")
+        print("|---|---|---|---|")
+        for r in rows:
+            print("| `%s` | %s | `%s` | %s |" % r)
+        return 0
+
+    print("[定时任务归类清单]  共 %d 个工作流" % len(files))
+    for cat, desc, fs in CATEGORIES:
+        print("  %s：%s" % (cat, desc))
+        for f in fs:
+            if f in files:
+                c = ", ".join(crons(os.path.join(WF_DIR, f))) or "无 schedule"
+                print("    - %-32s %s" % (f, c))
+    print("\n[十二回节拍换算]")
+    print("  UTC 0/2/.../22 → 北京 8/10/.../6 = 要求集合 0/2/.../22")
+    print("  北京时间每日从 0 时开始（UTC 前一日 16:00），一天 12 回")
+    print("  epoch % 7200 == 0 即北京 0/2/4/.../22 整点")
+
+    if errors:
+        print("\n发现 %d 处不一致：" % len(errors))
+        for e in errors:
+            print("  - " + e)
+        return 1 if args.strict else 0
+    print("\n四站抓取 cron 与节拍闸门一致，归类完整")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

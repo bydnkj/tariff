@@ -12,6 +12,13 @@
 import concurrent.futures
 import json
 import os
+import sys as _sys
+# 公共执行器位于 pipelines/（main.py 从 pipelines/mobile 启动，需显式加入路径）
+_PIPELINES_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _PIPELINES_DIR not in _sys.path:
+    _sys.path.insert(0, _PIPELINES_DIR)
+from parallel_common import chunk_scopes
+from fetch_progress_reporter import ProgressReporter
 import random
 import re
 import socket
@@ -156,6 +163,27 @@ PROVINCE_WORKERS = max(1, int(os.getenv("PROVINCE_WORKERS") or "1"))
 # 0 表示不启用；默认 3000 秒（50 分钟），为构建和提交留出余量。
 _FETCH_DEADLINE_SECONDS = float(os.getenv("FETCH_DEADLINE_SECONDS") or "3000")
 _DEADLINE_AT = 0.0
+# 单请求 read timeout（秒）。源站偶发只握手不应答时 60s 会把每个分类拖到
+# 6*(60+退避)≈7 分钟，31 省 / 3 并行 = 11 批 → 77 分钟，正好撞上 CI 70 分钟闸门。
+# 降到 30s 并让重试遵守整轮 deadline，可把最坏单轮压回 50 分钟硬截止内。
+_HTTP_TIMEOUT = float(os.getenv("FETCH_HTTP_TIMEOUT") or "30")
+
+
+def _check_deadline():
+    """整轮硬截止检查：超过后不再发起新请求、不再等待退避。"""
+    if _DEADLINE_AT and time.time() >= _DEADLINE_AT:
+        raise TimeoutError("fetch deadline reached")
+
+
+def _deadline_sleep(seconds):
+    """分段 sleep：到达整轮硬截止立即抛错，避免长退避把进程拖过 CI 闸门。"""
+    end = time.time() + seconds
+    while True:
+        _check_deadline()
+        left = end - time.time()
+        if left <= 0:
+            return
+        time.sleep(min(1.0, left))
 # ---- 收敛式多轮抓取（根治漏抓的核心）----
 # 背景：源站按「IP + UA 指纹」隔离限流配额，配额耗尽时返回**确定性子集**，
 # 表现为「某批业务从来抓不到」：条数只是略少（躲过降级告警），且从未抓到过
@@ -307,8 +335,7 @@ def _post(opener, body_hex: str, ua: str = None, url: str = None) -> str:
     其他（业务/解密）错误维持 3/6/12s 共 4 次，避免个别分类连续退避拖垮整轮。"""
     last = None
     for i in range(6):
-        if _DEADLINE_AT and time.time() >= _DEADLINE_AT:
-            raise TimeoutError("fetch deadline reached")
+        _check_deadline()
         try:
             req = urllib.request.Request(
                 url or API_URL, data=body_hex.encode(), method="POST", headers={
@@ -318,7 +345,7 @@ def _post(opener, body_hex: str, ua: str = None, url: str = None) -> str:
                     "Content-Type": "application/json; charset=UTF-8",
                     "X-Requested-With": "XMLHttpRequest",
                 })
-            with opener.open(req, timeout=60) as resp:
+            with opener.open(req, timeout=_HTTP_TIMEOUT) as resp:
                 data = json.loads(resp.read().decode("utf-8", "replace"))
             return _decrypt(data.get("body") or "")
         except Exception as e:  # 含 SSL 握手失败等瞬时错误
@@ -329,7 +356,10 @@ def _post(opener, body_hex: str, ua: str = None, url: str = None) -> str:
             if i < max_retry - 1:
                 wait = wait_seq[i] if i < len(wait_seq) else wait_seq[-1]
                 print(f"[fetch] 请求失败，{wait}s 后重试({i + 2}/{max_retry}): {e}")
-                time.sleep(wait)
+                try:
+                    _deadline_sleep(wait)
+                except TimeoutError:
+                    break
             else:
                 break
     raise last
@@ -507,7 +537,7 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None,
                         break
                     print(f"[fetch] 板块 {sec} 分类({t1},{t2}) 返回 0 条，"
                           f"{EMPTY_RETRY_WAIT:g}s 后换 UA 重试({_try + 1}/{EMPTY_RETRY})")
-                    time.sleep(EMPTY_RETRY_WAIT)
+                    _deadline_sleep(EMPTY_RETRY_WAIT)
                     items = _fetch_cell(opener, ta, t1, t2, code, _pick_ua())
                 round_sizes.append(len(items))
                 for it in items:
@@ -518,6 +548,10 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None,
             except Exception as e:
                 last_err = e
                 round_sizes.append(-1)
+                if _DEADLINE_AT and time.time() >= _DEADLINE_AT:
+                    # 硬截止到达：不再发起新请求，保留本分类已抓到的 cell_items
+                    print(f"[fetch] 板块 {sec} 分类({t1},{t2}) 到达整轮硬截止，收口")
+                    break
             gained = len(cell_items) - before
             # 收敛判定：本轮没带来新条目就计数，连续 CONVERGE_IDLE 次即停
             if gained > 0:
@@ -528,7 +562,10 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None,
                     break
             r += 1
             if r < max_rounds:
-                time.sleep(FETCH_INTERVAL)
+                try:
+                    _deadline_sleep(FETCH_INTERVAL)
+                except TimeoutError:
+                    break
         if not cell_items:
             with lock:
                 if last_err is not None:
@@ -560,10 +597,16 @@ def _fetch_board(sec: str, attr: str, code: str, opener, rounds: int = None,
         # 逐批提交：每批 workers 个分类并发，批间留 FETCH_INTERVAL 降温，
         # 避免一次性 6 并发被源站判定为异常流量。
         for i in range(0, len(combos), workers):
+            if _DEADLINE_AT and time.time() >= _DEADLINE_AT:
+                print(f"[fetch] 板块 {sec} 到达整轮硬截止，跳过剩余 {len(combos) - i} 个分类")
+                break
             batch = combos[i:i + workers]
             list(ex.map(lambda c: work(*c), batch))
             if i + workers < len(combos):
-                time.sleep(FETCH_INTERVAL)
+                try:
+                    _deadline_sleep(FETCH_INTERVAL)
+                except TimeoutError:
+                    break
 
     return list(merged.values()), errors, failed_keys, empty_keys
 
@@ -620,8 +663,13 @@ def fetch_section_with_retry(sec: str, prov_code: str = "731", attempts: int = 3
         if _DEADLINE_AT and time.time() > _DEADLINE_AT:
             break
         if attempt < attempts:
-            time.sleep(3.0 * attempt)
-    return best or fetch_section(sec, prov_code)
+            try:
+                _deadline_sleep(3.0 * attempt)
+            except TimeoutError:
+                break
+    # 硬截止到达且一次都没抓到时，绝不再发起一次完整 fetch_section
+    return best or _pack(sec, [], ["整轮硬截止收口，本板块未抓完"], [],
+                         categories_total=len(TYPE_COMBOS))
 
 
 def fetch_all() -> dict:
@@ -635,6 +683,8 @@ def fetch_all() -> dict:
     """
     global _DEADLINE_AT
     SECTIONS_MAP = _section_map()
+    # __V29_REAL_PROGRESS：每真实完成一个板块上报一次，不使用时间估算
+    rep = ProgressReporter("mobile", len(SECTIONS_MAP))
     _DEADLINE_AT = (time.time() + _FETCH_DEADLINE_SECONDS) if _FETCH_DEADLINE_SECONDS > 0 else 0.0
     if _DEADLINE_AT:
         print("[fetch] 整轮硬截止：%d 分钟" % int(_FETCH_DEADLINE_SECONDS / 60))
@@ -655,6 +705,7 @@ def fetch_all() -> dict:
                     combos = [c for c in combos if c[0] == "1"]
                 _rounds = QW_ROUNDS if sec == "quanguo" else None
                 result[sec] = fetch_section_with_retry(sec, code)
+                rep.advance(sec)
                 print(f"[fetch] 板块 {sec} 抓取 {len(result[sec].get('items') or [])} 条")
                 if sec != SECTIONS[-1]:
                     time.sleep(SECTION_INTERVAL)
@@ -663,25 +714,42 @@ def fetch_all() -> dict:
             for sec in SECTIONS:
                 result[sec] = _pack(sec, [], [str(e)], fallback_cats,
                                     categories_total=len(fallback_cats))
+        rep.finish()
         _DEADLINE_AT = 0.0
         return result
 
-    # 31 省 + 全网按板块并行：每省内部仍是 FETCH_WORKERS 个分类并发。
-    # 31 省串行在 Actions 上会逼近 70 分钟闸门，并行后通常 15~25 分钟。
-    print(f"[fetch] 板块并行度={PROVINCE_WORKERS}，分类并发度={FETCH_WORKERS}")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=PROVINCE_WORKERS) as ex:
-        futs = {ex.submit(one, sec): sec for sec in SECTIONS}
-        for fut in concurrent.futures.as_completed(futs):
-            sec = futs[fut]
-            try:
-                s, d = fut.result()
+    # 31 省 + 全网按「小段并行」：每批 PROVINCE_WORKERS 个板块并发，批间顺序推进，
+    # 每省内部仍是 FETCH_WORKERS 个分类并发。与联通站同一范式：不再一次性把
+    # 32 个 future 全提交后靠 as_completed 等待（硬截止时运行中的 future 无法取消，
+    # shutdown(wait=False) 会留下残留线程），改为 ex.map 有序汇总、批次间降温。
+    print(f"[fetch] 小段并行：批次大小={PROVINCE_WORKERS}，分类并发度={FETCH_WORKERS}")
+    batches = chunk_scopes(SECTIONS, PROVINCE_WORKERS)
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=PROVINCE_WORKERS)
+    try:
+        for bi, batch in enumerate(batches, 1):
+            if _DEADLINE_AT and time.time() >= _DEADLINE_AT:
+                print(f"[fetch] 整轮硬截止收口：跳过剩余 {len(batches) - bi + 1} 批")
+                break
+            print(f"[fetch] [小段] 并行批次 {bi}/{len(batches)}: {','.join(batch)}")
+            # ex.map 按输入顺序返回结果，汇总在主线程完成，无竞态
+            for s, d in ex.map(one, batch):
                 result[s] = d
+                rep.advance(s)
                 print(f"[fetch] 板块 {s} 抓取 {len(d.get('items') or [])} 条")
-            except Exception as e:
-                print(f"[fetch] 板块 {sec} 失败: {repr(e)[:160]}")
-                result[sec] = _pack(sec, [], [str(e)], fallback_cats,
-                                    categories_total=len(fallback_cats))
-    _DEADLINE_AT = 0.0
+            if bi < len(batches):
+                try:
+                    _deadline_sleep(SECTION_INTERVAL)
+                except TimeoutError:
+                    break
+    finally:
+        ex.shutdown(wait=True, cancel_futures=False)
+        rep.finish()
+    for sec in SECTIONS:
+        if sec not in result:
+            result[sec] = _pack(sec, [], ["整轮硬截止收口，本板块未抓完"],
+                                fallback_cats, categories_total=len(fallback_cats))
+    # 保持 deadline 为「已到期」而非清零：残留逻辑与下游定点重抓不会再发起
+    # 新的网络请求，进程在数秒内收尾，把时间留给构建与提交步骤。
     return result
 
 

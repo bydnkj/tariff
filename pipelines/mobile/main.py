@@ -130,8 +130,17 @@ def run_once(send_mail=True):
     # 容忍上限就照常提交其余省份；真正的大面积故障（反爬/断网）才整轮失败。
     if skipped:
         max_skipped = int(os.getenv("MAX_SKIPPED_SECTIONS", "3") or 3)
+        # 整轮硬截止到期时，fetch_all 会把未抓完的板块标记为空包；这些是
+        # 「本轮收口」而非「源站故障」，不应触发整轮 raise（否则已抓到的
+        # 快照也无法进入构建/提交，线上继续停更）。放宽容忍上限，让其余
+        # 省份照常提交，下一轮再补齐。
+        deadline_hit = bool(getattr(fetcher, "_DEADLINE_AT", 0) and
+                            time.time() >= fetcher._DEADLINE_AT)
+        if deadline_hit:
+            max_skipped = max(max_skipped, len(skipped) + 1)
+            print(f"[warn] 整轮硬截止已到期，跳过定点重抓，保留 {len(skipped)} 个板块旧快照")
         still = []
-        for section in skipped:
+        for section in ([] if deadline_hit else skipped):
             attr, pcode = fetcher._section_map().get(section, ("1", "731"))
             retry_data = None
             try:

@@ -19,8 +19,19 @@ PAGE_URL = (
 # 注入省份 section（逗号分隔，如 "hunan,guangdong,zhejiang"）。
 _VALID = set(["quanguo"] + [sec for sec, _c, _n in PROVINCES])
 
+# 分省分散抓取（prov-*.yml）用 SCRAPE_SECTIONS 精确指定「只抓这几个板块」，
+# 与 TRACK_PROVINCES（quanguo + 重点省份）不同：它可以只抓一个省，不额外
+# 重复抓全网板块，避免 31 个省任务把 quanguo 反复抓 31 次。
+_sections_env = os.getenv("SCRAPE_SECTIONS", "").strip()
 _track_env = os.getenv("TRACK_PROVINCES", "").strip()
-if _track_env:
+if _sections_env:
+    _wanted = [s.strip() for s in _sections_env.split(",") if s.strip()]
+    _bad = [s for s in _wanted if s not in _VALID]
+    if _bad:
+        print("[config] 忽略未知板块: %s" % ",".join(_bad))
+    _wanted = [s for s in _wanted if s in _VALID]
+    SECTIONS = list(dict.fromkeys(_wanted)) if _wanted else list(DEFAULT_SECTIONS)
+elif _track_env:
     _wanted = [s.strip() for s in _track_env.split(",")
                if s.strip() and s.strip() != "quanguo"]
     # 剔除拼错/不存在的省份，避免下游按不存在的板块去抓取而静默空转

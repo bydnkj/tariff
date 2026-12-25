@@ -61,6 +61,23 @@ def is_empty(raw):
     return s in ("", "{}", "[]", "null")
 
 
+def full_ok(raw, path):
+    """全量详情包 / 灯塔台账是否合法（用于判断是否被整目录替换误删）。"""
+    if not raw or len(raw) < 100:
+        return False
+    try:
+        import json
+        j = json.loads(raw.decode("utf-8", "replace"))
+    except Exception:
+        return False
+    if not isinstance(j, dict):
+        return False
+    if path.endswith("hist_full.json"):
+        return (j.get("v") == 20 and isinstance(j.get("det"), dict)
+                and isinstance(j.get("cur"), dict))
+    return j.get("v") == 21 and isinstance(j.get("sites"), dict)
+
+
 def write_if_needed(path, raw):
     try:
         cur = open(path, "rb").read() if os.path.isfile(path) else None
@@ -119,10 +136,30 @@ def main():
         if write_if_needed(p, raw):
             restored_packs += 1
 
-    print("[hist-asset-guard] %s | 基线 %s | 检查 %d | 恢复详情分片 %d | 恢复小包 %d"
-          % (d, ref, checked, restored_hist, restored_packs))
+    # 3) 全量详情包与灯塔台账（V21）：整目录替换会删掉 hist_full.json
+    #    （2026-12-23 mobile fetch+build 实测删过主站包），以远端基线补齐
+    #    缺失/损坏者；本地由 sync_history_full.py 重建的合法包一律保留，
+    #    新鲜度交给抓取后同步链与全量包看门狗，这里只保证「不被删」。
+    restored_full = 0
+    targets = [d + "/hist_full.json"]
+    if d == "data":
+        targets.append("data/hist_full_status.json")
+    for p in targets:
+        try:
+            cur = open(p, "rb").read() if os.path.isfile(p) else None
+        except OSError:
+            cur = None
+        if full_ok(cur, p):
+            continue
+        raw = ref_content(ref, p)
+        if raw is None or not full_ok(raw, p):
+            continue
+        restored_full += write_if_needed(p, raw)
 
-    # 3) 硬闸门：清单必须存在且可解析，否则宁可整轮失败也不提交「历史被删」的数据
+    print("[hist-asset-guard] %s | 基线 %s | 检查 %d | 恢复详情分片 %d | 恢复小包 %d | 恢复全量包/台账 %d"
+          % (d, ref, checked, restored_hist, restored_packs, restored_full))
+
+    # 4) 硬闸门：清单必须存在且可解析，否则宁可整轮失败也不提交「历史被删」的数据
     mp = packs_prefix + "manifest.json"
     if not os.path.isfile(mp):
         print("[hist-asset-guard] ::error:: 缺少 %s，中止提交以避免删除历史" % mp)

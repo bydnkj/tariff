@@ -17,3 +17,8 @@
 # 导致仓库里已是新包、用户下载的却是旧包。这里让 APK 每次都向源站验证。
 /*.apk
   Cache-Control: no-cache, must-revalidate, max-age=0
+
+# 省份资费包（gzip NDJSON）：URL 带内容版本 _v，可长期缓存；
+# 变化历史更新后重压出新版本文件名不变但 _v 变化，客户端按 manifest 的 v 取新版。
+/*.gz
+  Cache-Control: public, max-age=86400

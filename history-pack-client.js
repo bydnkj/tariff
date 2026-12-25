@@ -277,7 +277,7 @@
         window.removeEventListener('tariff-hist-pack-first', finish);
         resolve();
       }
-      var timer = setTimeout(finish, 30000);
+      var timer = setTimeout(finish, 3000);
       window.addEventListener('tariff-hist-pack-first', finish);
     });
   }
@@ -340,14 +340,13 @@
          只有该通道不可用/失败时才回落到原来的统一刷新去重逻辑。 */
       var pending = window.__tariffPartialPending;
       function fallback() {
+        var g = window.__tariffRefreshGate;
         if (typeof window.__tariffReloadOnce === 'function') {
-          window.__tariffReloadOnce(state.reloadVersion);
-        } else {
-          var u = location.href.split('#')[0]
-            .replace(/([?&])_(t|fresh|hpacks|r)=[^&]*/g, '$1')
-            .replace(/[?&]$/, '').replace(/\?&/g, '?');
-          u += (u.indexOf('?') >= 0 ? '&' : '?') + '_hpacks=1&_t=' + Date.now();
-          location.replace(u);
+          /* 统一闸门仲裁：历史包与本地一致或更老一律掐断，不直接整页重载 */
+          window.__tariffReloadOnce(state.dataVersion || state.reloadVersion, '', 'history');
+        } else if (g) {
+          g.request({ version: state.dataVersion, channel: 'history',
+                      deployed: !!state.applied, source: 'hist-pack' });
         }
       }
       if (pending && typeof pending.then === 'function') {
@@ -417,6 +416,14 @@
     ]).then(function (rs) {
       var manifest = rs[0], vdays = rs[1];
       if (!manifest || !Array.isArray(manifest.days)) { setBusy(false); return; }
+      /* 统一刷新闸门：历史小包独立版本线，与本地已落盘小包一致或更老时掐断 */
+      var g = window.__tariffRefreshGate;
+      if (g && manifest.version) {
+        g.observe('hpacks-manifest', manifest.version, '', 'history');
+        if (g.newer(g.channels.history.local, manifest.version)) {
+          setBusy(false); return;
+        }
+      }
       var cand = collectCandidates(manifest, vdays, localHash);
       /* 先以 CacheStorage 为真值探测已落盘包：只下载「本地缓存里没有」的
          压缩更新包，台账自动回填自愈，绝不因 localStorage 被清而全量重下。 */
@@ -440,14 +447,13 @@
       info.need.sort(function (a, b) {
         return String(b.day || '').localeCompare(String(a.day || ''));
       });
-      function next(i) {
-        if (i >= info.need.length) return Promise.resolve();
-        var item = info.need[i];
+      var queue = info.need.slice();
+      function one(item) {
         var url = item._url || packUrl(item);
         /* 不按累计时间判定失败：慢网下允许长时间流式加载 */
         return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + '_t=' + Date.now(),
           { cache: 'no-store' }).then(function (resp) {
-          if (!resp || !resp.ok) { failed++; return next(i + 1); }
+          if (!resp || !resp.ok) { failed++; return; }
           return readGzip(resp, { id: item.day }).then(function (text) {
             var pack = JSON.parse(text);
             if (!pack || !Array.isArray(pack.entries)) throw new Error('包内容异常');
@@ -465,10 +471,16 @@
               });
             });
             return applyFiles(files).then(function (ok) {
-              if (!ok) { failed++; return next(i + 1); }
+              if (!ok) { failed++; return; }
               led[packKey(item)] = item.hash;
               saveLedger(led);
               applied++;
+              /* 小包已真实落盘 → 推进闸门历史通道的本地真值 */
+              if (window.__tariffRefreshGate && manifest.version) {
+                window.__tariffRefreshGate.recordDeploy({
+                  version: manifest.version, channel: 'history', source: 'history-pack'
+                });
+              }
               if (!first) {
                 first = true;
                 try {
@@ -482,12 +494,19 @@
                   detail: { day: item.day, done: applied, total: info.need.length }
                 }));
               } catch (e) {}
-              return next(i + 1);
             });
-          }).catch(function () { failed++; return next(i + 1); });
-        }).catch(function () { failed++; return next(i + 1); });
+          }).catch(function () { failed++; });
+        }).catch(function () { failed++; });
       }
-      return next(0).then(function () {
+      /* 3 路并发流式落盘：串行逐个 MessageChannel 写缓存会把首屏拖成几十秒 */
+      function worker() {
+        var item = queue.shift();
+        if (!item) return Promise.resolve();
+        return one(item).then(worker);
+      }
+      var workers = [];
+      for (var wi = 0; wi < 3; wi++) workers.push(worker());
+      return Promise.all(workers).then(function () {
         state.applied = applied; state.failed = failed;
         if (!applied) { setBusy(false); return; }
         /* 「落盘即应用」：只要本轮有新包落盘，就用本地缓存里的全部小包
@@ -497,7 +516,8 @@
            失败包留在队列里后台重试，不阻塞用户看到最新的历史变化记录。 */
         var full = (failed === 0 && applied === info.need.length);
         state.complete = full;
-        state.reloadVersion = String(manifest.version || '') + ':' + applied + ':' + (info.gap ? 'gap' : 'full');
+        state.dataVersion = String(manifest.version || '');
+        state.reloadVersion = state.dataVersion + ':' + applied + ':' + (info.gap ? 'gap' : 'full');
         try {
           window.dispatchEvent(new CustomEvent('tariff-hist-pack-complete', {
             detail: { version: state.reloadVersion, count: applied,

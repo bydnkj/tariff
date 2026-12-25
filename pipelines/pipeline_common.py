@@ -61,6 +61,11 @@ def filter_test_items(items: list, verbose: bool = True) -> list:
 # （联通 history.json 曾达 42MB，前端需一次性全量下载）。
 HIST_DETAIL_LIMIT = int(os.getenv("HIST_DETAIL_LIMIT") or "60")
 HIST_NAME_LIMIT = int(os.getenv("HIST_NAME_LIMIT") or "30")
+# 「字段修改」是用户重点关注的黄色类型：名称列表与逐字段明细给独立、
+# 更宽松的上限，避免一次批量调价时只展示前 30 条、看起来像漏报。
+# 明细在分片里、名称在摘要里，两者都不再被通用限额截断。
+MOD_NAME_LIMIT = int(os.getenv("MODIFIED_NAME_LIMIT") or "300")
+MOD_DETAIL_LIMIT = int(os.getenv("MODIFIED_DETAIL_LIMIT") or "300")
 # *_list 是联通/广电保存的「精简详情对象数组」，每个元素含 serviceContent 等长文本。
 # 一个板块曾存到 1164 个元素（约 0.4MB），是 history 膨胀的真正元凶
 # —— 首版只限制了 _names/_details，漏掉 _list 导致压缩几乎无效（42MB→26MB）。
@@ -105,18 +110,23 @@ def _slim_block(d: dict) -> dict:
     out = {}
     trunc = {}
     for k, v in d.items():
-        if k.endswith("_names") and isinstance(v, list) and len(v) > HIST_NAME_LIMIT:
-            out[k] = v[:HIST_NAME_LIMIT]
-            trunc[k] = len(v)
+        if k.endswith("_names") and isinstance(v, list):
+            cap = MOD_NAME_LIMIT if k == "modified_names" else HIST_NAME_LIMIT
+            if len(v) > cap:
+                out[k] = v[:cap]
+                trunc[k] = len(v)
+            else:
+                out[k] = v
         elif k.endswith("_details") and isinstance(v, dict):
-            keys = list(v.keys())[:HIST_DETAIL_LIMIT]
+            cap = MOD_DETAIL_LIMIT if k == "modified_details" else HIST_DETAIL_LIMIT
+            keys = list(v.keys())[:cap]
             out[k] = {kk: _clip_detail(v[kk]) for kk in keys}
-            if len(v) > HIST_DETAIL_LIMIT:
+            if len(v) > cap:
                 trunc[k] = len(v)
         elif k in ("modified_before", "modified_after") and isinstance(v, dict):
-            keys = list(v.keys())[:HIST_DETAIL_LIMIT]
+            keys = list(v.keys())[:MOD_DETAIL_LIMIT]
             out[k] = {kk: _clip_detail(v[kk]) for kk in keys}
-            if len(v) > HIST_DETAIL_LIMIT:
+            if len(v) > MOD_DETAIL_LIMIT:
                 trunc[k] = len(v)
         elif k.endswith("_list") and isinstance(v, list):
             kept = v[:HIST_LIST_LIMIT]
@@ -351,18 +361,32 @@ def preserve_missing(prev_items, cur_items, today=None, miss_state=None):
     return merged, kept, expired
 
 
+# 顶层非业务字段：采集/内部标识，值变化不代表套餐或业务内容改动。
+_TOP_SKIP_FIELDS = {"id", "source_id", "timestamp", "responseContent", "data", "detail"}
+
+
 def item_fields(it):
-    """把一个条目展平为 {字段名: 值}（顶层字段 + detail 内部字段）。"""
+    """把一个条目展平为 {字段名: 值}（顶层业务字段 + detail 全部字段）。
+
+    ★ 2026-12-20 强化：旧版只固定取 title/fee/firstLevel/secondLevel 四个
+      顶层键，顶层其它业务字段（如联通的 reportNo）改动会被完全忽略，
+      表现为「套餐内容明明改了，变化历史里却没有字段修改」。改为纳入除
+      内部标识外的所有顶层键，保证任何套餐/业务内容变动都触发字段修改。
+    """
     d = it.get("detail") or {}
     out = {}
-    for k in ("title", "fee", "firstLevel", "secondLevel"):
-        v = it.get(k)
-        if v not in (None, ""):
-            out[k] = v
+    for k, v in (it or {}).items():
+        if k in _TOP_SKIP_FIELDS or v in (None, ""):
+            continue
+        out[k] = v
     for k, v in d.items():
         if k in _SKIP_FIELDS:
             continue
-        out[k] = v
+        # 顶层与 detail 同名字段（如联通的 reportNo）不能互相覆盖，
+        # 否则任一侧的内容改动都会被另一侧遮蔽、检不出字段修改。
+        # 正常数据两侧一致时仍用原字段名，不引入额外键。
+        key = k if (k not in out or out[k] == v) else ("detail." + k)
+        out[key] = v
     return out
 
 
@@ -586,6 +610,169 @@ def _hist_fill_dates(block):
             block[dst] = dates
 
 
+# 三子站「历史补录 → 恢复」判据：与移动 build_site.py CLASSIFY_GRACE_DAYS 同口径。
+# 业务上架日期早于本轮抓取日超过该天数 → 是往期已上线、本地此前缺失的补录，
+# 不是本轮新增；抓取状态与变化历史均展示为「恢复 / 历史补录」。
+RESTORED_GRACE_DAYS = int(os.getenv("CLASSIFY_GRACE_DAYS") or 3)
+
+
+def _hist_item_date(fields):
+    """从业务字段快照里取上架/上线日期（归一为 YYYY-MM-DD）。"""
+    if not isinstance(fields, dict):
+        return ""
+    for f in _HIST_DATE_FIELDS:
+        d = _hist_day(fields.get(f))
+        if d:
+            return d
+    return ""
+
+
+def classify_restored_block(blk, rec_date, grace_days=None):
+    """把一个板块块里「历史补录」从 added 改判为 restored（就地修改）。
+
+    返回改判条数。同步迁移 added_dates / added_details / added_list，
+    保证摘要、详情分片、变化历史标签与四站抓取状态口径完全一致。
+    """
+    if not isinstance(blk, dict):
+        return 0
+    names = blk.get("added_names")
+    if not isinstance(names, list) or not names:
+        return 0
+    import datetime as _dt
+    grace = RESTORED_GRACE_DAYS if grace_days is None else int(grace_days)
+    try:
+        rdt = _dt.date.fromisoformat(str(rec_date or "")[:10])
+    except Exception:
+        return 0
+    added_dates = dict(blk.get("added_dates") or {})
+    restored_dates = dict(blk.get("restored_dates") or {})
+    added_details = dict(blk.get("added_details") or {})
+    restored_details = dict(blk.get("restored_details") or {})
+    restored_names = list(blk.get("restored_names") or [])
+    seen = set(restored_names)
+    added_list = list(blk.get("added_list") or [])
+    restored_list = list(blk.get("restored_list") or [])
+    moved_list = []
+    keep = []
+    moved = 0
+    for n in names:
+        if not isinstance(n, str) or not n:
+            continue
+        ld = _hist_day(added_dates.get(n)) or _hist_item_date(added_details.get(n))
+        if not ld:
+            keep.append(n)
+            continue
+        try:
+            lag = (rdt - _dt.date.fromisoformat(ld)).days
+        except Exception:
+            keep.append(n)
+            continue
+        if lag <= grace:
+            keep.append(n)
+            continue
+        if n not in seen:
+            restored_names.append(n)
+            seen.add(n)
+        restored_dates[n] = ld
+        added_dates.pop(n, None)
+        if n in added_details:
+            restored_details[n] = added_details.pop(n)
+        if added_list:
+            rest = []
+            for it in added_list:
+                t = (it.get("title") or it.get("name") or "") if isinstance(it, dict) else str(it)
+                if t == n:
+                    moved_list.append(it)
+                else:
+                    rest.append(it)
+            added_list = rest
+        moved += 1
+    if not moved:
+        return 0
+    restored_list.extend(moved_list)
+    blk["added"] = len(keep)
+    blk["added_names"] = keep
+    blk["restored"] = len(restored_names)
+    blk["restored_names"] = restored_names
+    for key, val in (("added_dates", added_dates), ("restored_dates", restored_dates),
+                     ("added_details", added_details), ("restored_details", restored_details),
+                     ("added_list", added_list), ("restored_list", restored_list)):
+        if val:
+            blk[key] = val
+        else:
+            blk.pop(key, None)
+    return moved
+
+
+def classify_restored_history(history, grace_days=None):
+    """三子站共用的历史补录改判入口；就地修改并返回统计。"""
+    stat = {"records": 0, "moved": 0, "blocks": 0}
+    for rec in history or []:
+        if not isinstance(rec, dict) or not rec.get("ts"):
+            continue
+        stat["records"] += 1
+        rec_date = str(rec["ts"])[:10]
+        for sec, blk in rec.items():
+            if sec in ("ts", "recovered", "note") or not isinstance(blk, dict):
+                continue
+            n = classify_restored_block(blk, rec_date, grace_days)
+            if n:
+                stat["moved"] += n
+                stat["blocks"] += 1
+    return stat
+
+
+def migrate_restored_shard(shard, rec):
+    """按已改判的摘要，把详情分片里的补录条目从 added_* 迁到 restored_*。
+
+    分省汇总链路会以线上摘要为准合并分片；若上游产物仍是旧口径（added 含
+    历史补录），摘要改判后分片必须同步迁移，否则点击条目仍显示「新增上架」。
+    """
+    if not isinstance(shard, dict) or not isinstance(rec, dict):
+        return 0
+    moved = 0
+    for sec, blk in rec.items():
+        if sec in ("ts", "recovered", "note") or not isinstance(blk, dict):
+            continue
+        rnames = blk.get("restored_names") or []
+        anames = set(blk.get("added_names") or [])
+        targets = [n for n in rnames if n not in anames]
+        if not targets:
+            continue
+        d = shard.get(sec)
+        if not isinstance(d, dict):
+            continue
+        tset = set(targets)
+        rd = dict(d.get("restored_dates") or {})
+        ad = dict(d.get("added_dates") or {})
+        rdet = dict(d.get("restored_details") or {})
+        adet = dict(d.get("added_details") or {})
+        rlist = list(d.get("restored_list") or [])
+        alist = list(d.get("added_list") or [])
+        mv, keep = [], []
+        for it in alist:
+            t = (it.get("title") or it.get("name") or "") if isinstance(it, dict) else str(it)
+            if t in tset:
+                mv.append(it)
+            else:
+                keep.append(it)
+        for n in targets:
+            if n in ad:
+                rd[n] = ad.pop(n)
+            if n in adet:
+                rdet[n] = adet.pop(n)
+            moved += 1
+        rlist.extend(mv)
+        for key, val in (("restored_dates", rd), ("added_dates", ad),
+                         ("restored_details", rdet), ("added_details", adet),
+                         ("restored_list", rlist), ("added_list", keep)):
+            if val:
+                d[key] = val
+            else:
+                d.pop(key, None)
+    return moved
+
+
 def split_history(data_dir: str, shift_hours: int = 8, fill_dates: bool = True) -> None:
     """把 data_dir/history.json 拆成摘要 + data/hist/<ts>.json 分片（幂等）。"""
     hp = os.path.join(data_dir, "history.json")
@@ -597,6 +784,17 @@ def split_history(data_dir: str, shift_hours: int = 8, fill_dates: bool = True) 
     except Exception as e:
         print("  [history 拆分] 跳过（读取失败: %s）" % e)
         return
+    # __V19_HIST_DEDUP：三个子站共用的历史写出口，写出前按
+    # (板块, 标签, 业务名) 全量去重。已下线业务不再于第二轮抓取重复出现，
+    # 新增/修改/恢复标签同理；载荷随业务名一起清理，避免摘要与分片不一致。
+    from business_event_dedup import dedup_history_events
+    history, _dst = dedup_history_events(history)
+    if _dst["removed_events"]:
+        with open(hp + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(history, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(hp + ".tmp", hp)
+        print("  [业务事件去重] 抑制重复业务 %d 项（受影响记录 %d，删空记录 %d）"
+              % (_dst["removed_events"], _dst["changed_records"], _dst["dropped_records"]))
     hist_dir = os.path.join(data_dir, "hist")
     os.makedirs(hist_dir, exist_ok=True)
     keep, slim_all = set(), []
@@ -614,6 +812,9 @@ def split_history(data_dir: str, shift_hours: int = 8, fill_dates: bool = True) 
                 continue
             if fill_dates:
                 _hist_fill_dates(blk)
+            # __V26_SUBSITE_RESTORED：三站共用出口统一把「历史补录」从新增改判为恢复，
+            # 与移动 split_added_by_launch 同口径；四站抓取状态因此都能正确显示「恢复 N」。
+            classify_restored_block(blk, ts)
             s2, d2 = {}, {}
             for k, v in blk.items():
                 if k in HIST_DETAIL_KEYS:
@@ -670,3 +871,32 @@ def split_history(data_dir: str, shift_hours: int = 8, fill_dates: bool = True) 
         compact_hist_dir(hist_dir)
     except Exception as e:
         print("  [history 拆分] 紧凑编码跳过：%s" % e)
+
+
+# ── 字段变更「一次性触发」去重（子站统一入口）─────────────────────────
+def apply_field_change_dedup(changes, history, out_dir, now, shift_hours=8):
+    """上游一次字段调整只触发一次「字段修改」。
+
+    子站原护栏只比较「与上一条完全相同」，一旦同轮夹着其它板块的真实变化，
+    或源站 A↔B 回弹，同一处字段改动就会被反复记成橘色字段修改。
+    这里与主站共用 field_change_dedup 的逐字段无向指纹台账：从已发布历史
+    摘要 + <out_dir>/hist/<ts>.json 分片重建窗口内指纹，把全部指纹都已登记
+    过的条目从本轮 changes 里剔除；含新指纹的条目照常触发一次。
+    """
+    try:
+        from field_change_dedup import load_ledger, filter_record
+        from site_compact import unpack_shard
+    except Exception as e:
+        print("  [字段变更去重] 模块不可用，跳过：%s" % e)
+        return changes
+    if not changes:
+        return changes
+    hist_dir = os.path.join(out_dir, "hist")
+    ledger, scanned = load_ledger(
+        history, hist_dir, lambda ts: _hist_ts_file(ts, shift_hours),
+        now, unpack=unpack_shard)
+    out, sup, kept = filter_record(dict({"ts": now}, **changes), ledger)
+    print("  [字段变更去重] 台账 %d 条字段指纹 / 参考 %d 轮历史；"
+          "本轮抑制重复触发 %d 条，保留新改动 %d 条"
+          % (len(ledger), scanned, sup, kept))
+    return {k: v for k, v in out.items() if k not in ("ts", "recovered")}

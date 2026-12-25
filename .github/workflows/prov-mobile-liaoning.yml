@@ -1,0 +1,148 @@
+name: 分省抓取 · 移动 辽宁（liaoning）
+# 分散抓取：本板块一个独立定时任务，沿用现有 移动 抓取管线，只抓 liaoning。
+# 十二回节拍：UTC 每 2 小时第 9 分钟 = 北京 0/2/.../22 整点后 9 分钟，
+# 落在 90 分钟节拍窗口内；129 个任务错峰启动，单板块抓取互不等待。
+# 本任务只上传产物 artifact，写入仓库由 Province Commit Worker 串行完成。
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "忽略十二回节拍窗口，强制立即抓取本板块"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  # ── 抓取 + 产物上传：完全并行，各任务互不等待，不写仓库 ──
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 十二回节拍闸门
+        id: gate
+        run: |
+          SINCE=$(( $(date -u +%s) % 7200 ))
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            echo "force=true：忽略节拍窗口，强制执行本板块抓取"
+            exit 0
+          fi
+          if [ "$SINCE" -gt 5400 ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "非十二回节拍窗口（距整点 $((SINCE/60)) 分钟），本轮跳过"
+          else
+            echo "节拍校验通过：距最近北京 0/2/4/6/8/10/12/14/16/18/20/22 整点 $((SINCE/60)) 分钟"
+          fi
+
+      - name: 记录抓取开始时间
+        id: start
+        if: steps.gate.outputs.skip != '1'
+        run: |
+          date -u +%s > /tmp/prov_start
+
+      - name: 抓取错峰抖动
+        if: steps.gate.outputs.skip != '1'
+        run: |
+          # 高负载仓库的 schedule 会被 GitHub 批量延迟后同时启动，129 路任务
+          # 瞬时并发打向上游必经端点 indexData 会触发整体 read timeout
+          # （2026-12-22 10:01 北京 10 个联通任务集中失败）。按 run_id 做
+          # 0~40 秒确定性抖动打散请求，不改变十二回节拍、不减少抓取流程。
+          J=$(( $GITHUB_RUN_ID % 41 ))
+          echo "本轮错峰抖动 ${J}s"
+          sleep "$J"
+      - run: pip install pycryptodome
+        if: steps.gate.outputs.skip != '1'
+
+      - name: 抓取移动 辽宁 单板块快照
+        if: steps.gate.outputs.skip != '1'
+        env:
+          SCRAPE_SECTIONS: "liaoning"
+          FETCH_WORKERS: "5"
+          PROVINCE_WORKERS: "1"
+          FETCH_DEADLINE_SECONDS: "1200"
+          FETCH_HTTP_TIMEOUT: "30"
+          SECTION_INTERVAL: "1.0"
+          SELF_NOTIFY: "0"
+        run: |
+          set -eo pipefail
+          cd pipelines/mobile
+          python3 -u main.py --once 2>&1 | tail -200
+
+      - name: 本板块快照新鲜度门禁
+        if: steps.gate.outputs.skip != '1'
+        run: |
+          set -e
+          # 抓取脚本异常（缺依赖 / 源站抽风）不得被管道吞掉后拿旧快照静默提交
+          ST=$(stat -c %Y pipelines/mobile/snapshots/liaoning.json)
+          START=$(cat /tmp/prov_start)
+          if [ "$ST" -lt "$START" ]; then
+            echo "::error::本板块快照本轮未更新（$ST < $START），拒绝用旧快照构建提交"
+            exit 1
+          fi
+          echo "本板块快照已更新（$(date -u -d @$ST +%FT%TZ)）"
+
+      - name: 构建本板块产物（沿用 build_site.py）
+        if: steps.gate.outputs.skip != '1'
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          rm -rf snapshots _prev _site
+          mkdir -p snapshots _prev
+          cp -f data/*.json _prev/ 2>/dev/null || true
+          cp -f pipelines/mobile/snapshots/liaoning.json snapshots/liaoning.json
+          # 全网快照作为 QW 并入基线（北京视图 = 全网适用北京 + 北京专属），
+          # 时间倒退保护会保留线上全网数据，不产生全网板块的伪变化。
+          if [ -f pipelines/mobile/snapshots/quanguo.json ]; then
+            cp -f pipelines/mobile/snapshots/quanguo.json snapshots/quanguo.json
+          fi
+          python3 scripts/build_site.py 2>&1 | tail -40
+          # 本轮新快照随产物上传，供汇聚提交器写回仓库（否则下一轮
+          # 时间倒退保护会一直保留旧数据）。
+          cp -f pipelines/mobile/snapshots/liaoning.json _site/data/_snapshot.json
+      - name: 上游降级探测
+        id: degraded
+        if: success() && steps.gate.outputs.skip != '1'
+        run: |
+          if [ -f /tmp/prov_degraded ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "::warning::$(cat /tmp/prov_degraded)；本轮不打包上传产物，沿用线上数据"
+          else
+            echo "本轮无降级标记，正常打包上传"
+          fi
+
+      - name: 打包本轮产物
+        if: success() && steps.gate.outputs.skip != '1' && steps.degraded.outputs.skip != '1'
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          START=$(cat /tmp/prov_start)
+          STAGE=/tmp/prov_stage
+          rm -rf "$STAGE" /tmp/prov_art.tar.gz
+          mkdir -p "$STAGE/hist"
+          cp -f /tmp/prov_start "$STAGE/_prov_start"
+          for f in liaoning.json latest.json history.json history_recent.json _miss.json _snapshot.json; do
+            if [ -f "_site/data/$f" ]; then cp -f "_site/data/$f" "$STAGE/$f"; fi
+          done
+          # 只带本轮新写的历史详情分片，避免把全站旧分片重复上传
+          if [ -d "_site/data/hist" ]; then
+            find "_site/data/hist" -maxdepth 1 -name '*.json' -newermt "@$START" \
+              -exec cp -f {} "$STAGE/hist/" \;
+          fi
+          test -s "$STAGE/liaoning.json"
+          tar -czf /tmp/prov_art.tar.gz -C "$STAGE" .
+          du -h /tmp/prov_art.tar.gz
+
+      - name: 上传本轮产物（供汇聚提交器串行入库）
+        if: success() && steps.gate.outputs.skip != '1' && steps.degraded.outputs.skip != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prov-mobile-liaoning
+          path: /tmp/prov_art.tar.gz
+          retention-days: 1
+          if-no-files-found: error

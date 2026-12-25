@@ -11,13 +11,18 @@
   python3 unicom_pipeline.py --prev-dir PATH --out-dir PATH [--scopes hunan,quanguo]
 """
 import os
-import json, time, os, sys, urllib.request, urllib.parse, http.cookiejar, hashlib, argparse, math
+import json, time, os, sys, urllib.request, urllib.parse, urllib.error, http.cookiejar, hashlib, argparse, math, random
 
 from site_compact import pack_obj, unpack_obj
+from fetch_progress_reporter import ProgressReporter
 from fence import confirm_removed
+from national_items import (national_names_from_items,
+                            names_in_block_marked_national,
+                            route_national_record)
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key,
-                             is_off_expired, MISS_ROUNDS, prev_lookup, modified_snapshots, split_history)
+                             is_off_expired, MISS_ROUNDS, prev_lookup, modified_snapshots, split_history,
+                             field_diff_items, item_fields, apply_field_change_dedup)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_API = "https://m.client.10010.com/servicequerybusiness/queryTariffNew/"
@@ -54,6 +59,52 @@ HIST_MAX_BYTES = int(os.getenv("UNICOM_HIST_MAX_BYTES") or str(3 * 1024 * 1024))
 # 整轮抓取的硬预算（秒）。必须小于 workflow 的 110 分钟 timeout，
 # 否则一个慢板块会把整轮拖到被取消，什么都提交不了。到点后保留未完成板块的旧数据。
 TOTAL_BUDGET = float(os.getenv("UNICOM_TOTAL_BUDGET") or "5100")
+# 繁重大任务的小段并行度：每批 N 个板块并发，批间顺序推进。
+# 1 = 退回顺序抓取（源站限流严重时可临时降级）。
+SCOPE_WORKERS = max(1, min(8, int(os.getenv("UNICOM_SCOPE_WORKERS") or "3")))
+
+
+def rotate_scopes(scopes, last_partial):
+    """把上轮未完成的板块提到本轮前面；quanguo 恒首位，其余相对顺序不变。"""
+    scopes = list(dict.fromkeys(scopes or []))
+    front = [s for s in (last_partial or []) if s in scopes and s != "quanguo"]
+    if not front:
+        return scopes
+    head = ["quanguo"] if "quanguo" in scopes else []
+    return head + front + [s for s in scopes if s not in head and s not in front]
+
+
+def chunk_scopes(scopes, workers):
+    """把板块列表拆成每批 workers 个的小段（繁重大任务并行化）。"""
+    scopes = list(scopes or [])
+    w = max(1, int(workers))
+    return [scopes[i:i + w] for i in range(0, len(scopes), w)]
+
+
+def collect_batch(results, cur_data, partial_scopes, budget_skipped):
+    """把一个小段并行批次的结果汇总到主线程容器（无竞态），返回状态计数。"""
+    n = {"ok": 0, "partial": 0, "budget": 0}
+    for sc, status, items in results:
+        if status == "ok":
+            cur_data[sc] = items
+        elif status == "partial":
+            partial_scopes.add(sc)
+        else:
+            budget_skipped.add(sc)
+        n[status] = n.get(status, 0) + 1
+    return n
+
+
+def reject_partial(partial_scopes, budget_skipped, max_failed=None):
+    """仅「真·采集失败」计入整轮拒绝门槛；预算到点的降级跳过不算失败。
+
+    此前两类混在一起计数，导致预算耗尽时门禁把整轮全部否决：已完成板块不提交、
+    累积池缓存不保存，下轮又从旧池重来，形成停更死循环。
+    """
+    if max_failed is None:
+        max_failed = int(os.getenv("MAX_FAILED_SCOPES", "3") or 3)
+    return len(partial_scopes) > max_failed
+
 # 精确目录模式版本。旧版用 TariffMenuDataRetrieval 单分类随机抽样，
 # 只能拿到全量目录的一个子集，且会混入其它资费属性；升级后首次运行
 # 只重建基线，不把“补齐长期缺失的存量业务”误报成新增。
@@ -63,6 +114,153 @@ CATALOG_VERSION = 3
 CATALOG_MIGRATION_NEW_DAYS = int(os.getenv("UNICOM_CATALOG_NEW_DAYS") or "30")
 # 精确目录单次请求间隔（秒）。同一省份分类串行，避免触发上游风控。
 CATALOG_INTERVAL = float(os.getenv("UNICOM_CATALOG_INTERVAL") or "0.35")
+
+# ── indexData 必经端点的韧性 ──
+# 2026-12-22 10:01~10:10（北京）上游 indexData 对 Actions runner 整体 read
+# timeout，10 个联通分省任务在 5 次重试耗尽后 traceback 失败。以下为一层降级：
+# 静态省份表/分类枚举直接从线上真实 indexData 响应提取（31 省 + 22 分类），
+# 只在接口连续超时且无本轮缓存时启用，保证「必经索引端点」抽风不拖垮整轮。
+FALLBACK_INDEX = {
+    "provinceList": [
+        {"provName": "北京", "provCode": "011", "cityCode": "110"},
+        {"provName": "天津", "provCode": "013", "cityCode": "130"},
+        {"provName": "河北", "provCode": "018", "cityCode": "180"},
+        {"provName": "山西", "provCode": "019", "cityCode": "190"},
+        {"provName": "内蒙古", "provCode": "010", "cityCode": "101"},
+        {"provName": "辽宁", "provCode": "091", "cityCode": "910"},
+        {"provName": "吉林", "provCode": "090", "cityCode": "901"},
+        {"provName": "黑龙江", "provCode": "097", "cityCode": "971"},
+        {"provName": "上海", "provCode": "031", "cityCode": "310"},
+        {"provName": "江苏", "provCode": "034", "cityCode": "330"},
+        {"provName": "浙江", "provCode": "036", "cityCode": "360"},
+        {"provName": "安徽", "provCode": "030", "cityCode": "300"},
+        {"provName": "福建", "provCode": "038", "cityCode": "380"},
+        {"provName": "江西", "provCode": "075", "cityCode": "740"},
+        {"provName": "山东", "provCode": "017", "cityCode": "150"},
+        {"provName": "河南", "provCode": "076", "cityCode": "760"},
+        {"provName": "湖北", "provCode": "071", "cityCode": "710"},
+        {"provName": "湖南", "provCode": "074", "cityCode": "741"},
+        {"provName": "广东", "provCode": "051", "cityCode": "510"},
+        {"provName": "广西", "provCode": "059", "cityCode": "588"},
+        {"provName": "海南", "provCode": "050", "cityCode": "501"},
+        {"provName": "重庆", "provCode": "083", "cityCode": "831"},
+        {"provName": "四川", "provCode": "081", "cityCode": "810"},
+        {"provName": "贵州", "provCode": "085", "cityCode": "785"},
+        {"provName": "云南", "provCode": "086", "cityCode": "730"},
+        {"provName": "西藏", "provCode": "079", "cityCode": "790"},
+        {"provName": "陕西", "provCode": "084", "cityCode": "840"},
+        {"provName": "甘肃", "provCode": "087", "cityCode": "870"},
+        {"provName": "青海", "provCode": "070", "cityCode": "700"},
+        {"provName": "宁夏", "provCode": "088", "cityCode": "880"},
+        {"provName": "新疆", "provCode": "089", "cityCode": "890"}
+    ],
+    "levelList": [
+        {"firstLevel": "1", "firstLevelName": "套餐", "secondLevels": [
+            {"secondLevel": "1001", "secondLevelName": "移网"},
+            {"secondLevel": "1002", "secondLevelName": "宽带"},
+            {"secondLevel": "1003", "secondLevelName": "固话"},
+            {"secondLevel": "1004", "secondLevelName": "融合"}
+        ]},
+        {"firstLevel": "2", "firstLevelName": "加装包", "secondLevels": [
+            {"secondLevel": "2001", "secondLevelName": "流量包"},
+            {"secondLevel": "2002", "secondLevelName": "短信包"},
+            {"secondLevel": "2003", "secondLevelName": "语音包"},
+            {"secondLevel": "2004", "secondLevelName": "权益包"},
+            {"secondLevel": "2005", "secondLevelName": "新业务"},
+            {"secondLevel": "2006", "secondLevelName": "其他"}
+        ]},
+        {"firstLevel": "3", "firstLevelName": "营销活动", "secondLevels": [
+            {"secondLevel": "3001", "secondLevelName": "促销"},
+            {"secondLevel": "3002", "secondLevelName": "合约"}
+        ]},
+        {"firstLevel": "4", "firstLevelName": "港澳台/国际资费", "secondLevels": [
+            {"secondLevel": "4001", "secondLevelName": "国际/港澳台加装包"},
+            {"secondLevel": "4002", "secondLevelName": "国际/港澳台移网套餐"},
+            {"secondLevel": "4003", "secondLevelName": "国际/港澳台融合套餐"},
+            {"secondLevel": "4004", "secondLevelName": "国际/港澳台标准资费"}
+        ]},
+        {"firstLevel": "5", "firstLevelName": "标准资费", "secondLevels": [
+            {"secondLevel": "5001", "secondLevelName": "标准资费"}
+        ]},
+        {"firstLevel": "99", "firstLevelName": "停售套餐", "secondLevels": [
+            {"secondLevel": "1", "secondLevelName": "套餐"},
+            {"secondLevel": "2", "secondLevelName": "加装包"},
+            {"secondLevel": "3", "secondLevelName": "营销活动"},
+            {"secondLevel": "4", "secondLevelName": "港澳台/国际资费"},
+            {"secondLevel": "5", "secondLevelName": "标准资费"}
+        ]}
+    ],
+}
+
+INDEX_CACHE = "_index.json"           # 本轮成功响应缓存（out_dir 内，不入库、不上传）
+INDEX_DEGRADED = False                # 本轮是否处于索引降级
+INDEX_RETRIES = max(3, int(os.getenv("UNICOM_INDEX_RETRIES") or "8"))
+NETWORK_FAILURES = []                 # 本轮采集阶段遇到的外部网络异常（线程安全 append）
+
+
+def is_network_error(e):
+    """区分「上游/网络抖动」与「代码/数据缺陷」：前者可干净降级，后者必须报错。"""
+    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError, OSError)):
+        return True
+    t = str(e).lower()
+    return any(k in t for k in ("timed out", "timeout", "connection reset",
+                                "connection refused", "remote end closed",
+                                "temporarily unavailable", "ssl", "eof"))
+
+
+def valid_index(d):
+    """索引结构校验：31 省 + 至少 20 个分类，防止用残缺响应覆盖数据。"""
+    try:
+        x = d.get("data") or d
+        provs = x.get("provinceList") or []
+        cats = sum(len(l.get("secondLevels") or []) for l in (x.get("levelList") or []))
+        return len(provs) >= 31 and cats >= 20
+    except Exception:
+        return False
+
+
+def mark_degraded(reason):
+    """写工作流可读的降级标记：本轮无可信产物，禁止打包上传旧数据。"""
+    try:
+        with open("/tmp/prov_degraded", "w", encoding="utf-8") as f:
+            f.write(reason)
+    except Exception:
+        pass
+    print("::warning::[降级] %s" % reason)
+
+
+def load_index(out_dir):
+    """取 indexData；失败时依次退到本轮缓存 → 内置静态兜底，并标记降级。
+
+    只允许「上游整体不可用」这一种降级，且降级后若大面积采集失败会走
+    干净退出（保留线上数据、不写回仓库），绝不把旧数据伪装成本轮新产物。
+    """
+    global INDEX_DEGRADED
+    try:
+        d = api("indexData", retries=INDEX_RETRIES)
+        if not valid_index(d):
+            raise ValueError("indexData 结构不完整")
+        try:
+            save(os.path.join(out_dir, INDEX_CACHE), d)
+        except Exception:
+            pass
+        return d
+    except Exception as e:
+        why = err_text(e)
+        cache = os.path.join(out_dir, INDEX_CACHE)
+        if os.path.isfile(cache):
+            try:
+                d = load(cache)
+                if valid_index(d):
+                    INDEX_DEGRADED = True
+                    print("::warning::联通 indexData 不可达(%s)，沿用本轮缓存索引继续抓取" % why)
+                    return d
+            except Exception:
+                pass
+        INDEX_DEGRADED = True
+        print("::warning::联通 indexData 不可达(%s)，启用内置省份/分类兜底"
+              "（31 省 / 22 分类）；本轮若大面积采集失败将保留线上数据、不写回仓库" % why)
+        return {"data": FALLBACK_INDEX}
 
 
 def _get(path, q=""):
@@ -82,16 +280,20 @@ def err_text(e, limit=60):
         return "unknown error"
 
 
-def api(path, q="", retries=5):
+def api(path, q="", retries=None):
+    if retries is None:
+        retries = max(1, int(os.getenv("UNICOM_API_RETRIES") or "5"))
     for a in range(retries):
         try:
             return _get(path, q)
         except Exception as e:
             if a == retries - 1:
                 raise
-            wait = 1.5 * (a + 1)
-            print("[fetch] %s 失败(%s)，%.1fs 后重试(%d/%d)" % (
-                path, err_text(e), wait, a + 2, retries))
+            # 抖动退避：129 路任务若同步重试会形成请求风暴，反而把上游打限流。
+            wait = min(12.0, 1.5 * (a + 1)) + random.uniform(0, 2.0)
+            # 重试属预期容错，不再以「失败」措辞刷屏；仅末尾汇总时给出告警。
+            print("[retry] %s 第 %d 次请求异常(%s)，%.1fs 后重试，剩余 %d 次" % (
+                path, a + 1, err_text(e), wait, retries - a - 1), flush=True)
             time.sleep(wait)
 
 
@@ -113,15 +315,14 @@ def _post(path, data, retries=5):
         except Exception as e:
             if a == retries - 1:
                 raise
-            wait = 1.5 * (a + 1)
-            print("[post] %s 失败(%s)，%.1fs 后重试(%d/%d)" % (
-                path, err_text(e), wait, a + 2, retries))
+            wait = min(12.0, 1.5 * (a + 1)) + random.uniform(0, 2.0)
+            print("[retry] POST %s 第 %d 次请求异常(%s)，%.1fs 后重试，剩余 %d 次" % (
+                path, a + 1, err_text(e), wait, retries - a - 1), flush=True)
             time.sleep(wait)
 
 
-def build_jobs():
+def build_jobs(d):
     """动态获取省份表：quanguo + 31 省 (provCode, cityCode, attr)。"""
-    d = api("indexData")
     jobs = {"quanguo": ("", "", 1)}
     for p in (d.get("data") or {}).get("provinceList") or []:
         code = CN2CODE.get(p.get("provName"))
@@ -130,14 +331,13 @@ def build_jobs():
     return jobs
 
 
-def build_categories():
+def build_categories(d):
     """按 indexData.levelList 生成全部 22 个 first/second 分类组合。
 
     这是联通官网资费目录的完整枚举：4 个套餐、6 个加装包、2 个营销活动、
     4 个港澳台/国际、1 个标准资费、5 个停售套餐。旧管线只请求
     1/1001，接口返回的是随机子集，因此永远只能看到一小部分省份数据。
     """
-    d = api("indexData")
     cats = []
     for level in (d.get("data") or {}).get("levelList") or []:
         fl = str(level.get("firstLevel") or "")
@@ -187,6 +387,10 @@ def fetch_exact_pool(province_id, city_id, attr, categories, partial=None, deadl
                 raise RuntimeError("code=%s msg=%s" % (code, msg[:80]))
         except Exception as e:
             print("    ✗ 分类 %s/%s 抓取失败: %s" % (cat.get("first_name"), cat.get("second_name"), str(e)[:120]))
+            # 分类请求异常在此被吞掉并标记 partial；必须把「上游网络故障」
+            # 记录下来，否则单板块任务无法区分外部抖动与代码缺陷。
+            if is_network_error(e):
+                NETWORK_FAILURES.append(str(cat.get("second_name") or ""))
             if isinstance(partial, dict):
                 partial["failed"] = True
             return seen
@@ -565,6 +769,23 @@ def field_snapshot(it):
         if v != "" and v != "0":
             snap[k] = v
     return snap
+
+
+def field_snapshot_all(it):
+    """「字段修改」弹窗用：全字段快照（顶层 + detail 全部业务字段）。
+
+    与 field_snapshot 的固定白名单不同，这里用 item_fields 展平所有字段，
+    确保任何字段的内容改动都能在「修改前 / 修改后」里看到 —— 用户明确要求
+    任何套餐或业务内容变动都要触发「字段修改」并完整加入变化历史。
+    """
+    out = {}
+    for k, v in (item_fields(it) or {}).items():
+        if v in (None, ""):
+            continue
+        if isinstance(v, str) and len(v) > 600:
+            v = v[:600] + "…"
+        out[k] = v
+    return out
 
 
 def _item_date(it, key):
@@ -1091,8 +1312,21 @@ def exact_scope_update(scope, cur_items, pool, prev_items=None, migrate=False):
     else:
         added = [x for k, x in cur_map.items() if k not in old_map]
         removed = [x for k, x in old_map.items() if k not in cur_map]
+    # ★ 字段修改判定（2026-12-20 修复）：完整目录精确差分此前只算
+    #   added/removed，history 里把 modified 硬编码成 0，联通站「变化历史」
+    #   因此完全没有黄色的字段修改类型。同一业务 ID 两轮都存在时逐字段
+    #   比对，任何套餐/业务内容改动都产出一条 modified 记录。
+    modified_pairs = []
+    if not migrate:
+        for k, x in cur_map.items():
+            o = old_map.get(k)
+            if o is None:
+                continue
+            diffs = field_diff_items(o, x)
+            if diffs:
+                modified_pairs.append((o, x, diffs))
     pool[scope] = {k: {"item": x, "miss": 0} for k, x in cur_map.items()}
-    return added, removed, bool(migrate)
+    return added, removed, modified_pairs, bool(migrate)
 
 
 def _flush_pool(pool, datadir, now):
@@ -1159,8 +1393,11 @@ def main():
                     help="重建基线模式：仅抓取并覆盖渲染数据/基线/latest，跳过对比与历史记录（用于管线改造后或接口大改版时防伪历史）")
     args = ap.parse_args()
     prev_dir, out_dir = args.prev_dir, args.out_dir
-    jobs = build_jobs()
-    categories = build_categories()
+    # indexData 只请求一次（原 build_jobs / build_categories 各请求一次，
+    # 129 路分省任务会把必经端点瞬时并发放大一倍，易触发上游限流）。
+    _index = load_index(out_dir)
+    jobs = build_jobs(_index)
+    categories = build_categories(_index)
     print("目录分类数:", len(categories), "（应为 22）")
     if len(categories) < 20:
         print("::error::联通目录分类异常（%d 个），拒绝用残缺目录覆盖数据" % len(categories))
@@ -1196,53 +1433,125 @@ def main():
     # 累积池：见过的业务按稳定指纹留存，只有「从未见过/连续多轮消失」才算变化
     pool, meta = load_pool(out_dir, list(jobs.keys()))
 
-    partial_scopes = set()
+    # 上轮因预算/失败没抓到的板块本轮优先，避免固定末尾几省每轮都被跳过而长期不更新。
+    # quanguo 必须保持首位（省板块剔除全网产品依赖它），只轮转省份部分。
+    _last_partial = meta.get("_partial_last") or []
+    if isinstance(_last_partial, list) and _last_partial:
+        _front = [s for s in _last_partial if s in scopes and s != "quanguo"]
+        if _front:
+            scopes = rotate_scopes(scopes, _last_partial)
+            print("[轮转] 上轮未完成板块本轮优先:", ",".join(_front))
+
+    partial_scopes = set()     # 真·采集失败（请求异常/明细被截断），不可信
+    budget_skipped = set()     # 整轮预算到点被跳过，属预期降级，保留旧数据
     cur_data = {}
     run_deadline = time.time() + TOTAL_BUDGET
-    for sc in scopes:
+    # __V29_REAL_PROGRESS：真实完成板块数由 collect_batch 采纳结果驱动，绝不估算
+    rep = ProgressReporter("unicom", len(scopes))
+
+    # 繁重大任务拆小段并行：32 个板块顺序抓取要 85~95 分钟，末尾板块每轮
+    # 都被预算掐断。每批 SCOPE_WORKERS 个板块并发（小段），批与批之间顺序推进，
+    # 既把整轮耗时压到约 1/N，又不把瞬时请求量放大到全量并发触发源站限流。
+    # 各板块只共享只读 categories/jobs，build_scope 内部状态均为局部量。
+    import concurrent.futures
+    import threading
+    _say_lock = threading.Lock()
+
+    def say(*a):
+        with _say_lock:
+            print(*a)
+
+    def fetch_one(sc):
+        """抓一个小段（单个板块），返回 (sc, status, items)。"""
         if time.time() > run_deadline:
-            print("  !! 整轮预算已用完，跳过剩余板块 %s，保留旧数据" % sc)
-            partial_scopes.add(sc)
-            continue
+            return sc, "budget", None
         prov, city, attr = jobs[sc]
-        print("=== 抓取 %s (prov=%s city=%s) ===" % (sc, prov or "-", city or "-"))
         _scope_t0 = time.time()
+        say("=== 抓取 %s (prov=%s city=%s) ===" % (sc, prov or "-", city or "-"))
         d = None
         # 单省份失败自动重试：接口偶发限流/单分类超时不应拖垮整轮全量。
         # 每省最多 3 次，仍不完整才进入 partial_scopes，避免发布半成品。
         for _attempt in range(1, 4):
             try:
-                d = build_scope(sc, prov, city, attr, deadline=run_deadline, categories=categories)
+                d = build_scope(sc, prov, city, attr, deadline=run_deadline,
+                                categories=categories)
             except Exception as _e:
-                print("  !! %s 第 %d 次抓取异常: %s" % (sc, _attempt, str(_e)[:160]))
+                say("  !! %s 第 %d 次抓取异常: %s" % (sc, _attempt, str(_e)[:160]))
+                if is_network_error(_e):
+                    NETWORK_FAILURES.append(sc)
                 d = {"scope": sc, "items": [], "partial": True}
             if not d.get("partial"):
                 break
-            print("  !! %s 第 %d 次抓取不完整，重试" % (sc, _attempt))
+            say("  !! %s 第 %d 次抓取不完整，重试" % (sc, _attempt))
             if time.time() > run_deadline:
                 break
             time.sleep(min(30, 5 * _attempt))
         d["timestamp"] = now
-        print("  === %s 完成，用时 %.1fs ===" % (sc, time.time() - _scope_t0))
+        say("  === %s 完成，用时 %.1fs ===" % (sc, time.time() - _scope_t0))
         if d.get("partial"):
             # 采集不完整：本轮结果不可信，保留旧数据、不参与 diff，避免假下架
-            print("  !! %s 本轮采集不完整（中途请求失败），保留旧数据、不记变化" % sc)
-            partial_scopes.add(sc)
-            continue
-        # 不再直接写入展示文件：展示数据改由累积池构建，
-        # 否则单轮采得少时会把残缺结果存成下轮基线，导致下轮凭空多出大量「新增」。
-        cur_data[sc] = d.get("items") or []
-        print("  %s 本轮采集 %d 条" % (sc, len(cur_data[sc])))
+            say("  !! %s 本轮采集不完整（中途请求失败），保留旧数据、不记变化" % sc)
+            return sc, "partial", None
+        items = d.get("items") or []
+        say("  %s 本轮采集 %d 条" % (sc, len(items)))
+        return sc, "ok", items
 
-    # 停更修复：少数板块不完整时保留旧数据（下面 diff 已跳过 partial_scopes），
-    # 照常提交其余板块；只有大面积不完整才判定为反爬/断网并整轮拒绝。
+    batches = chunk_scopes(scopes, SCOPE_WORKERS)
+    print("== 小段并行：批次大小 %d，共 %d 个板块 / %d 批 =="
+          % (SCOPE_WORKERS, len(scopes), len(batches)))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=SCOPE_WORKERS) as _ex:
+        for bi, batch in enumerate(batches, 1):
+            if time.time() > run_deadline:
+                for rest in batches[bi - 1:]:
+                    for sc in rest:
+                        print("  !! 整轮预算已用完，跳过剩余板块 %s，保留旧数据" % sc)
+                        budget_skipped.add(sc)
+                break
+            say("[小段] 并行批次 %d/%d: %s" % (bi, len(batches), ",".join(batch)))
+            # ex.map 按输入顺序返回结果，汇总在主线程完成，无竞态
+            _stat = collect_batch(_ex.map(fetch_one, batch),
+                                  cur_data, partial_scopes, budget_skipped)
+            say("[小段] 批次 %d 汇总: 成功 %d / 不完整 %d / 预算跳过 %d"
+                % (bi, _stat["ok"], _stat["partial"], _stat["budget"]))
+            rep.update(len(cur_data))
+
+    rep.finish()
+    # 停更修复：仅「真·采集失败」计入拒绝门槛。整轮预算到点被跳过的板块
+    # 属预期降级（保留旧数据、不参与 diff），此前与真失败混在一起计数，
+    # 导致连续多轮 4/32、8/32 触发整体否决 → 池缓存不保存 → 下轮从旧池重来
+    # → 又超时 → 又拒绝的死循环，联通整站停更近 10 小时。
+    # 单板块分省任务：reject_partial 的门槛（默认 3）永远不可能命中，
+    # 失败时若不拦截，_flush_pool / build_latest 仍会重写展示文件并推进
+    # timestamp，打包上传后让线上出现「内容没变但显示已更新」的假象。
+    # 仅对「外部网络/上游故障」干净降级；代码与数据缺陷仍走 ::error::。
+    if partial_scopes and (INDEX_DEGRADED or NETWORK_FAILURES):
+        meta["_partial_last"] = sorted(partial_scopes | budget_skipped)
+        save_pool(out_dir, pool, meta)
+        mark_degraded("联通本板块 %s 采集遇上游网络故障，保留线上数据跳过本轮"
+                      % ",".join(sorted(partial_scopes)))
+        return
+
     max_failed = int(os.getenv("MAX_FAILED_SCOPES", "3") or 3)
-    if len(partial_scopes) > max_failed:
+    if reject_partial(partial_scopes, budget_skipped, max_failed):
+        meta["_partial_last"] = sorted(partial_scopes | budget_skipped)
+        save_pool(out_dir, pool, meta)
+        if INDEX_DEGRADED:
+            # 上游整体不可用（indexData 已降级 + 大面积采集失败）属外部故障：
+            # 保留线上数据、不写任何展示文件、打降级标记让工作流跳过产物上传，
+            # 以 warning + success 收尾，避免 10 个任务同时刷 traceback / failure。
+            # 下一轮由 _partial_last 优先补抓；长期停更由 auto_recover 兜底。
+            mark_degraded("联通上游整体不可用，%d/%d 板块采集不完整，保留线上数据跳过本轮"
+                          % (len(partial_scopes), len(scopes)))
+            return
         print("::error::联通大面积板块未完成(%d/%d): %s，拒绝写入/提交半成品数据"
               % (len(partial_scopes), len(scopes), ",".join(sorted(partial_scopes))))
         sys.exit(1)
+    meta["_partial_last"] = sorted(partial_scopes | budget_skipped)
+    if budget_skipped:
+        print("[warn] 联通本轮整轮预算到点，%d 个板块保留旧数据（下轮优先补抓）: %s"
+              % (len(budget_skipped), ",".join(sorted(budget_skipped))))
     if partial_scopes:
-        print("[warn] 联通本轮 %d 个板块保留旧数据（不写空数据）: %s；其余照常提交"
+        print("[warn] 联通本轮 %d 个板块采集不完整，保留旧数据（不写空数据）: %s；其余照常提交"
               % (len(partial_scopes), ",".join(sorted(partial_scopes))))
 
     # 全网产品指纹全集（上轮 ∪ 本轮 ∪ 累积池），供省板块剔除全网产品
@@ -1307,35 +1616,56 @@ def main():
             continue
         cur_items = filter_test_items(cur_data[sc], verbose=False)
         prev_items = (prev_data_raw.get(sc) or {}).get("items") if prev_data_raw.get(sc) else None
-        added, removed, migrated = exact_scope_update(
+        added, removed, modified_pairs, migrated = exact_scope_update(
             sc, cur_items, pool, prev_items=prev_items, migrate=catalog_migrate)
         cleared = 0
         if migrated:
             print("  %s 精确目录迁移：入池 %d 条，识别近期新增 %d 条，不记存量缺口"
                   % (sc, len(pool.get(sc) or {}), len(added)))
         else:
-            print("  %s 新增 %d / 下架 %d（池内 %d 条）"
-                  % (sc, len(added), len(removed), len(pool.get(sc) or {})))
-        if not added and not removed:
+            print("  %s 新增 %d / 下架 %d / 字段修改 %d（池内 %d 条）"
+                  % (sc, len(added), len(removed), len(modified_pairs), len(pool.get(sc) or {})))
+        if not added and not removed and not modified_pairs:
             continue
+        _mods = [p[1] for p in modified_pairs]
+        _mp = modified_pairs[:_DET_LIMIT]
         r = {
-            "added": len(added), "removed": len(removed), "modified": 0,
+            "added": len(added), "removed": len(removed), "modified": len(_mods),
             "cleared": cleared,
             "added_names": [x.get("title", "") for x in added],
             "removed_names": [x.get("title", "") for x in removed],
-            "modified_names": [],
+            "modified_names": [_title_key(x) for x in _mods],
             "added_details": dict(list({_title_key(x): field_snapshot(x) for x in added}.items())[:_DET_LIMIT]),
             "removed_details": dict(list({_title_key(x): field_snapshot(x) for x in removed}.items())[:_DET_LIMIT]),
-            "modified_details": {},
+            "modified_details": {_title_key(n): d for o, n, d in _mp},
+            "modified_before": {_title_key(n): field_snapshot_all(o) for o, n, d in _mp},
+            "modified_after": {_title_key(n): field_snapshot_all(n) for o, n, d in _mp},
             "added_list": [_brief(x) for x in added],
             "removed_list": [_brief(x) for x in removed],
-            "modified_list": [],
+            "modified_list": [_brief(x) for x in _mods[:24]],
         }
         r = slim_change(r)
         if has_real_change(r):
             changes[sc] = r
     meta["_catalog_version"] = CATALOG_VERSION
     meta["_catalog_updated"] = now
+    # 全国性业务跨省收敛：全国业务在各省都会同步变化，只在全国板块记一次
+    if changes:
+        try:
+            _nat = national_names_from_items(cur_data.get("quanguo") or [])
+        except Exception:
+            _nat = set()
+        for _blk in changes.values():
+            _nat |= names_in_block_marked_national(_blk)
+        _rec = {"ts": now}
+        _rec.update(changes)
+        _rec, _nst = route_national_record(_rec, _nat)
+        changes = {k: v for k, v in _rec.items() if k not in ("ts", "recovered")}
+        if _nst.get("moved"):
+            print("  [全国收敛] 收到全国板块 %d 条全国性变化（登记省份 %d 项）"
+                  % (_nst.get("moved", 0), _nst.get("provs", 0)))
+    # 上游一次字段调整只触发一次：抑制窗口内已登记过的同一处字段改动
+    changes = apply_field_change_dedup(changes, history, out_dir, now)
     # 幂等护栏：本轮变化与上一轮记录完全一致 = 同一批业务被反复判成
     # 「新增 + 下架」的重复快照（历史上曾因差分键口径不一致出现）。
     # 正常业务不可能连续两轮在 32 个省份产生逐条完全相同的变更，
@@ -1354,7 +1684,7 @@ def main():
         # 保留最近 240 轮摘要；详情已拆分到 hist/，30 轮只有约 5 天，
         # 低活跃省份会被误显示为“从未变化”。
         history = history[-int(os.getenv("UNICOM_HISTORY_LIMIT") or "240"):]
-        print("检测到变化:", {k: "add%d/rm%d/mod%d" % (v["added"], v["removed"], v["modified"]) for k, v in changes.items()})
+        print("检测到变化:", {k: "add%d/rm%d/mod%d" % ((v.get("added") or 0), (v.get("removed") or 0), (v.get("modified") or 0)) for k, v in changes.items() if isinstance(v, dict)})
     else:
         print("本次检测：无变化")
     save(hp, history)

@@ -1,0 +1,103 @@
+name: Province Pack Sync
+# 全国资费「一省一包」：每轮变化历史更新之后，把更新后的全省所有资费
+# 按省重新压缩成流式解压入站的瘦小数据包，并主动重压有更新的省份。
+#
+# 触发链（与四站 12 回节拍一致，北京 0/2/4/.../22）：
+#   1) mobile-build 抓取完成显式 dispatch（拿到本轮最新全国资费与变化历史）；
+#   2) 四个 build 的 workflow_run completed 兜底；
+#   3) 定时 0 */2 * * * 与变化历史 / 全国索引 / 台账的 push 兜底；
+#   4) workflow_dispatch 手动立即执行。
+# 只写 data/ppacks 与三子站 data/ppacks，不触碰抓取、快照、历史与趋势图口径。
+on:
+  schedule:
+    - cron: "0 */2 * * *"    # UTC 每 2 小时整点 = 北京 0/2/4/.../22
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'data/history.json'
+      - 'data/qindex.json'
+      - 'data/new_online.json'
+      - 'lt/data/history.json'
+      - 'dx/data/history.json'
+      - 'gd/data/history.json'
+      - 'scripts/build_prov_packs.py'
+      - '.github/workflows/prov-pack-sync.yml'
+  workflow_run:
+    workflows: ["Mobile Fetch & Build", "Unicom Fetch & Build",
+                "Telecom Fetch & Build", "GB Fetch & Build"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tariff-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 汇总全省资费并按省重压（共享字典 + 历史驱动主动重压）
+        run: |
+          set -e
+          python3 scripts/build_prov_packs.py
+          echo "---- 本轮产物 ----"
+          python3 - <<'PY'
+          import json, os
+          for d in ("data/ppacks", "lt/data/ppacks", "dx/data/ppacks", "gd/data/ppacks"):
+              m = json.load(open(os.path.join(d, "manifest.json"), encoding="utf-8"))
+              print("[%s] 唯一业务 %d / 通用 %d / 省包 %d / 合计 %.2f MB / 本轮重压 %s"
+                    % (d, m["total"], m["common"], len(m["packs"]),
+                       sum(x["bytes"] for x in m["packs"].values()) / 1048576.0,
+                       ",".join(m["last_repacked"]["provs"][:8])))
+          PY
+
+      - name: 幂等自检（可解压 / 字典引用 / 条数 / 通用覆盖 / 全量唯一）
+        run: python3 scripts/build_prov_packs.py --check
+
+      - name: 提交四站省份包
+        run: |
+          set -e
+          mkdir -p /tmp/ppart
+          for d in data lt/data dx/data gd/data; do
+            mkdir -p "/tmp/ppart/$d"
+            cp -a "$d/ppacks/." "/tmp/ppart/$d/" 2>/dev/null || true
+          done
+          git fetch origin main || true
+          git reset --hard FETCH_HEAD || true
+          for d in data lt/data dx/data gd/data; do
+            mkdir -p "$d/ppacks"
+            cp -a "/tmp/ppart/$d/." "$d/ppacks/" 2>/dev/null || true
+          done
+          git config user.name "tariff-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ppacks lt/data/ppacks dx/data/ppacks gd/data/ppacks
+          if git diff --cached --quiet; then echo "省份包无变化，跳过提交"; exit 0; fi
+          BAD="$(git diff --cached --name-only | grep -vE '^(data/ppacks/|(lt|dx|gd)/data/ppacks/)' || true)"
+          if [ -n "$BAD" ]; then echo "::error::检测到非省份包文件被暂存，已中止"; echo "$BAD"; exit 1; fi
+          git commit -q -m "province-packs: 全省资费按省重压（共享字典+历史主动重压） $(date -u +%FT%TZ)"
+          for i in 1 2 3 4 5; do
+            if git push origin main; then echo "已推送省份包"; exit 0; fi
+            echo "[warn] push 失败，重新对齐后重试 ($i/5)"
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            for d in data lt/data dx/data gd/data; do
+              mkdir -p "$d/ppacks"
+              cp -a "/tmp/ppart/$d/." "$d/ppacks/" 2>/dev/null || true
+            done
+            git add data/ppacks lt/data/ppacks dx/data/ppacks gd/data/ppacks
+            git commit -q -m "province-packs: retry$i $(date -u +%FT%TZ)" || true
+            sleep 8
+          done
+          echo "::error::连续 5 次 git push 均失败"; exit 1

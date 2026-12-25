@@ -5,6 +5,14 @@
      - 变化历史 / 更新包等大文件不设超时，按累计时间判失败会误杀慢网下的加载；
      - 连续 3 次同源失败：10 分钟内优先走已探测最快的备用线路（择优选线），之后自动回主线；
      - 启动时并发探测三条线路的 version.json，记录延迟，供「择优选线」与排障使用。
+   V22 四仓库并联：parallel-sources.json 声明四个站点加速仓库的 mirror 分支
+   线路；对「打开站点就要载入 / 体积大」的白名单资源（更新包 gzip、latest、
+   history、hist_full、qindex、announce、小包清单）并发竞速，首个可用响应
+   立即返回、其余请求 abort 取消，胜出线路记为 parallelBest 供后续优先使用。
+   竞速失败自动回落到原有顺序降级；非白名单请求完全沿用原链路，零额外流量。
+   V23 关联修复：镜像 parallel.json 的 files 台账声明该仓库真实承载的文件，
+   竞速只取「白名单 ∩ 台账」的交集，杜绝向镜像发必定 404 的请求；主仓三线路
+   全失败时，镜像线路作为最后旁路纳入顺序降级，关联不再是单向装饰。
    HTML 导航线路仍由各页内联的跳线守卫管理：jsDelivr/raw 会把 .html 以
    text/plain 返回，不能作为整页导航线路，故这里只做「数据/更新包」级线路容灾。
    所有备用线路均实测返回 access-control-allow-origin: *，跨域 fetch 可用。 */
@@ -33,9 +41,17 @@
     if (/\.json\.gz$/.test(rel)) return 0;
     return TIMEOUT;
   }
+  var MIRRORS = Object.create(null);   /* V22：id -> {base, probe, paths, site} */
+  var RACE_CFG = { max: 3, probe_ms: 4000, whitelist: [
+    /\.json\.gz$/, /(^|\/)latest\.json$/, /(^|\/)history\.json$/,
+    /(^|\/)hist_full\.json$/, /(^|\/)qindex\.json$/, /(^|\/)announce\.json$/,
+    /(^|\/)hpacks\/manifest\.json$/
+  ] };
   var state = {
     line: 'github', failures: 0, degradedUntil: 0, switched: 0,
-    probes: {}, lastError: '', best: 'github', startedAt: Date.now()
+    probes: {}, lastError: '', best: 'github', startedAt: Date.now(),
+    mirrors: MIRRORS, mirrorReady: false, mirrorBest: '', parallelBest: '',
+    races: 0, raceWins: 0
   };
   window.__TARIFF_LINES__ = state;
 
@@ -60,7 +76,170 @@
     return rel;
   }
 
-  function altUrl(line, rel) { return LINES[line].base + rel; }
+  function lineOf(id) { return LINES[id] || MIRRORS[id] || null; }
+  function altUrl(line, rel) {
+    var l = lineOf(line);
+    return l ? l.base + rel : '';
+  }
+
+  /* ── V22 并联竞速：只对白名单资源启用，且线路必须声明覆盖该路径 ── */
+  function raceable(rel) {
+    for (var i = 0; i < RACE_CFG.whitelist.length; i++) {
+      if (RACE_CFG.whitelist[i].test(rel)) return true;
+    }
+    return false;
+  }
+  /* V23 关联：镜像 parallel.json 的 files 台账才是「该仓库真实有什么」的权威。
+     无台账（旧镜像/降级）时只放行 V22 实际同步过的最小能力集，避免必 404 竞速。 */
+  function mirrorHas(m, rel) {
+    if (m.files && typeof m.files === 'object')
+      return Object.prototype.hasOwnProperty.call(m.files, rel);
+    return /\.json\.gz$/.test(rel) || /(^|\/)updates\/manifest\.json$/.test(rel);
+  }
+  function matchMirrors(rel) {
+    var out = [];
+    Object.keys(MIRRORS).forEach(function (id) {
+      var m = MIRRORS[id];
+      if (m.ok === false) return;                 // 探测失败线路直接排除
+      if (!mirrorHas(m, rel)) return;            // 台账未声明的文件绝不发往镜像
+      var paths = m.paths || [];
+      for (var i = 0; i < paths.length; i++) {
+        if (!paths[i] || rel.indexOf(paths[i]) === 0) { out.push(id); return; }
+      }
+    });
+    out.sort(function (a, b) {
+      var pa = state.probes[a], pb = state.probes[b];
+      return (pa && pa.ms || 99999) - (pb && pb.ms || 99999);
+    });
+    if (state.parallelBest && out.indexOf(state.parallelBest) >= 0) {
+      out.splice(out.indexOf(state.parallelBest), 1);
+      out.unshift(state.parallelBest);
+    }
+    /* unshift 后重新截断，保证候选数恒为 max-1（与 github 拼成 max 路竞速） */
+    return out.slice(0, Math.max(0, RACE_CFG.max - 1));
+  }
+  /* 竞速/降级胜出的数据 JSON 写入同源长效缓存：无论胜出的是 GitHub Pages
+     还是四个加速仓库的镜像线路，本地都建立同一份 CacheStorage 真值，
+     下次打开直接命中；.json.gz 更新包本体不入库（同文件名 rev 会变化，
+     忽略查询串的包缓存会锁死旧内容），由 pack-state 标记保证不重复下载。 */
+  /* 识别线路胜出响应里的数据版本，供统一刷新闸门做跨仓库一致性核验；
+     历史小包清单走 history 通道，其余站点数据走 site 通道。 */
+  function versionFromJson(u, text) {
+    var p = u.pathname;
+    try {
+      var j = JSON.parse(text);
+      if (/\/data\/hpacks\/manifest\.json$/.test(p)) {
+        return { channel: 'history', version: String(j.version || '') };
+      }
+      if (/\/data\/updates\/manifest\.json$/.test(p)) {
+        return { channel: 'site', version: String(j.version || '') };
+      }
+      if (/\/data\/latest\.json$/.test(p)) {
+        return { channel: 'site', version: String(j.updated || '') };
+      }
+      if (/\/data\/fetch_status\.json$/.test(p) && j.sites) {
+        var v = '';
+        Object.keys(j.sites).forEach(function (k) {
+          var f = (j.sites[k] && j.sites[k].fetch) || '';
+          if (f && f > v) v = f;
+        });
+        return { channel: 'site', version: v };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function cacheResponse(u, resp, lineId) {
+    try {
+      if (!resp || !resp.ok || !u || !('serviceWorker' in navigator)) return;
+      if (!/\/data\/.*\.json$/.test(u.pathname)) return;
+      var ct = (resp.headers && resp.headers.get('content-type')) || 'application/json; charset=utf-8';
+      var key = new URL(u.href);
+      key.search = ''; key.hash = '';
+      resp.clone().arrayBuffer().then(function (buf) {
+        var g = window.__tariffRefreshGate;
+        if (g && buf.byteLength <= 512 * 1024) {
+          try {
+            var info = versionFromJson(key, new TextDecoder('utf-8').decode(buf));
+            if (info && info.version) {
+              var obs = g.observe((lineId || 'line') + ':' + key.pathname, info.version, '', info.channel);
+              if (obs.stale) {
+                /* 掐断此次老版本更新：与本地已部署包一致/更老，绝不回写旧数据 */
+                try {
+                  window.dispatchEvent(new CustomEvent('tariff-stale-update-cut', {
+                    detail: { line: lineId || '', path: key.pathname, version: info.version,
+                              channel: info.channel, local: obs.local }
+                  }));
+                } catch (e) {}
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+        return navigator.serviceWorker.ready.then(function (reg) {
+          var w = reg.active || navigator.serviceWorker.controller;
+          if (w) w.postMessage({ type: 'cache-put', url: key.href,
+                                 bytes: new Uint8Array(buf), contentType: ct });
+        });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  /* 首个可用响应胜出，其余请求立即 abort；全部失败返回 null 由原降级链接管 */
+  function raceFetch(u, rel, init, ids) {
+    var ms = timeoutOf(rel), caller = init && init.signal;
+    var ctrls = [], timers = [];
+    function abortAll(except) {
+      ctrls.forEach(function (c, i) {
+        if (i === except) return;
+        try { c.abort(); } catch (e) {}
+      });
+      timers.forEach(function (t) { if (t) clearTimeout(t); });
+    }
+    var reqs = ids.map(function (id, idx) {
+      var c = new AbortController();
+      ctrls.push(c);
+      var opt = Object.assign({}, init || {}, { signal: c.signal });
+      var target = id === 'github' ? u.href : altUrl(id, rel);
+      if (!target) return Promise.reject(new Error('无线路地址'));
+      var t = ms > 0 ? setTimeout(function () { try { c.abort(); } catch (e) {} }, ms) : null;
+      timers.push(t);
+      if (caller) {
+        try { caller.addEventListener('abort', function () { try { c.abort(); } catch (e) {} }, { once: true }); } catch (e) {}
+      }
+      return nativeFetch(target, opt).then(function (resp) {
+        if (t) clearTimeout(t);
+        if (!resp) throw new Error('空响应');
+        /* 4xx 是资源本身不存在，换线重试没有意义：视为该线路失败 */
+        if (resp.status >= 400 && resp.status < 500) throw new Error('HTTP ' + resp.status);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return { id: id, resp: resp, idx: idx };
+      }, function (err) { if (t) clearTimeout(t); throw err; });
+    });
+    state.races++;
+    return new Promise(function (resolve) {
+      var left = reqs.length, errs = 0;
+      reqs.forEach(function (p) {
+        p.then(function (win) {
+          if (left === 0) return;
+          left = 0;
+          abortAll(win.idx);
+          state.raceWins++;
+          cacheResponse(u, win.resp, win.id);
+          state.parallelBest = win.id === 'github' ? '' : win.id;
+          if (win.id !== 'github') {
+            state.line = win.id; state.switched++;
+          }
+          try { window.dispatchEvent(new CustomEvent('tariff-parallel-race', {
+            detail: { line: win.id, url: rel, candidates: ids.length } })); } catch (e) {}
+          resolve(win.resp);
+        }, function () {
+          errs++;
+          if (left > 0 && --left === 0) resolve(null);
+        });
+      });
+      if (!reqs.length) resolve(null);
+    });
+  }
 
   function timed(url, init, ms) {
     var opt = Object.assign({}, init || {});
@@ -90,14 +269,18 @@
     }
   }
 
-  window.fetch = function (input, init) {
-    var u = urlOf(input);
-    var rel = dataPath(u);
-    if (!rel) return nativeFetch(input, init);
-
+  /* 原有「顺序降级」链路，完全保留：竞速失败或不在白名单时走这里 */
+  function sequential(u, rel, init) {
     var prefer = Date.now() < state.degradedUntil ? state.best : 'github';
     var order = prefer === 'github' ? ['github', 'cdn', 'raw']
       : [prefer, 'github', prefer === 'cdn' ? 'raw' : 'cdn'];
+    /* V23：主仓三条线路全失败时，用「台账确实拥有该文件」的镜像线路兜底，
+       让四个加速仓库真正成为关联旁路（Pages 构建排队/失败时尤其有用）。 */
+    if (state.mirrorReady) {
+      matchMirrors(rel).forEach(function (id) {
+        if (order.indexOf(id) < 0) order.push(id);
+      });
+    }
     var i = 0;
     function attempt() {
       if (i >= order.length) return Promise.reject(new Error('数据线路全部不可用: ' + state.lastError));
@@ -109,6 +292,7 @@
         if (resp.status >= 400 && resp.status < 500) return resp;
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         if (line !== 'github') {
+          cacheResponse(u, resp, line);
           state.line = line; state.switched++;
           try { window.dispatchEvent(new CustomEvent('tariff-line-switch', { detail: { line: line, url: rel } })); } catch (e) {}
         } else if (Date.now() >= state.degradedUntil) {
@@ -121,7 +305,56 @@
       });
     }
     return attempt();
+  }
+
+  /* 实时性清单/状态不走缓存命中，始终回源或竞速 */
+  var REALTIME_DATA = /(^|\/)(fetch_status|latest|manifest|version-days|framework)\.json$/;
+  /* 长效缓存优先：二次打开时已落盘的数据直接从本地 CacheStorage 返回，
+     不再对已缓存内容发起跨域并联竞速，做到「打开一次后只载入流式增量包」。 */
+  function cacheHit(u, rel) {
+    if (REALTIME_DATA.test(rel) || /\.json\.gz$/.test(rel) || !('caches' in window) || !caches.open)
+      return Promise.resolve(null);
+    return caches.open('tariff-site-v32').then(function (c) {
+      return c.match(u.href, { ignoreSearch: true });
+    }).catch(function () { return null; });
+  }
+  function fetchRemote(u, rel, init) {
+    /* V22：白名单资源且镜像线路就绪 → 主仓 + 最快镜像并联竞速 */
+    if (raceable(rel) && state.mirrorReady) {
+      var mirrors = matchMirrors(rel);
+      if (mirrors.length) {
+        var ids = ['github'].concat(mirrors).slice(0, RACE_CFG.max);
+        return raceFetch(u, rel, init, ids).then(function (resp) {
+          return resp || sequential(u, rel, init);
+        });
+      }
+    }
+    return sequential(u, rel, init);
+  }
+  window.fetch = function (input, init) {
+    var u = urlOf(input);
+    var rel = dataPath(u);
+    if (!rel) return nativeFetch(input, init);
+    return cacheHit(u, rel).then(function (hit) {
+      return hit || fetchRemote(u, rel, init);
+    });
   };
+
+  /* 探测结果会话级缓存 10 分钟：避免每次打开站点都并发发出 11 条
+     _probe 外部请求与数据加载抢占连接；线路变更由 parallel-sources.json
+     的在线读取与 10 分钟后的重新探测感知。 */
+  var PROBE_KEY = 'tariffLineProbe.v1';
+  /* 用 localStorage 而非 sessionStorage：浏览器新开标签页不会继承
+     sessionStorage，会导致每开一个站点就重探测 10 条线路、与数据争带宽。 */
+  function readProbe() {
+    try {
+      var o = JSON.parse(localStorage.getItem(PROBE_KEY) || 'null');
+      return (o && Array.isArray(o.probes) && Date.now() - o.at < 10 * 60 * 1000) ? o.probes : null;
+    } catch (e) { return null; }
+  }
+  function saveProbes(rs) {
+    try { localStorage.setItem(PROBE_KEY, JSON.stringify({ at: Date.now(), probes: rs })); } catch (e) {}
+  }
 
   /* 启动探测：三条线路同时拉 version.json，取首个成功且最快的一条作为降级首选。
      探测本身不阻断页面（异步），失败只记录，不影响主线。 */
@@ -137,11 +370,104 @@
         return { line: line, ms: Date.now() - t0, ok: false, err: String((e && e.message) || e) };
       });
   }
-  Promise.all(['github', 'cdn', 'raw'].map(probe)).then(function (rs) {
+  function applyProbes(rs) {
     rs.forEach(function (r) { state.probes[r.line] = r; });
     var ok = rs.filter(function (r) { return r.ok; }).sort(function (a, b) { return a.ms - b.ms; });
     if (ok.length && ok[0].line !== 'github') state.best = ok[0].line;
     window.__TARIFF_LINES_READY__ = true;
     try { window.dispatchEvent(new CustomEvent('tariff-lines-ready', { detail: state.probes })); } catch (e) {}
+  }
+  var cachedProbes = readProbe();
+  if (cachedProbes) applyProbes(cachedProbes);
+  else Promise.all(['github', 'cdn', 'raw'].map(probe)).then(function (rs) {
+    saveProbes(rs);
+    applyProbes(rs);
   });
+
+  /* V22：读并联线路清单 → 注入四条镜像线路 → 并发轻量探测择优。
+     清单不可读 / 探测全失败时 mirrorReady 仍为 true 但所有线路 ok=false，
+     matchMirrors 自然返回空数组，全部请求回落原顺序降级链，能力不退步。 */
+  function loadMirrors() {
+    var url = new URL('parallel-sources.json', location.origin + BASE).href;
+    return nativeFetch(url + '?_t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return r && r.ok ? r.json() : null;
+    }).catch(function () { return null; }).then(function (cfg) {
+      if (!cfg || cfg.v !== 22 || !Array.isArray(cfg.lines)) return;
+      var race = cfg.race || {};
+      if (race.max) RACE_CFG.max = Math.max(2, Math.min(4, Number(race.max) || 3));
+      if (race.probe_ms) RACE_CFG.probe_ms = Number(race.probe_ms) || 4000;
+      if (Array.isArray(race.whitelist)) {
+        try { RACE_CFG.whitelist = race.whitelist.map(function (s) { return new RegExp(s); }); } catch (e) {}
+      }
+      cfg.lines.forEach(function (l) {
+        if (l && l.branch === 'mirror' && l.base && l.id) {
+          MIRRORS[l.id] = { base: l.base, probe: l.probe, paths: l.paths || [],
+                            site: l.site, ok: null };
+        }
+      });
+      state.mirrorReady = true;
+      var ids = Object.keys(MIRRORS);
+      var mpKey = PROBE_KEY + ':mirrors';
+      var mp = null;
+      try {
+        var raw = localStorage.getItem(mpKey);
+        var o = raw ? JSON.parse(raw) : null;
+        if (o && o.states && Date.now() - o.at < 10 * 60 * 1000) mp = o.states;
+      } catch (e) {}
+      if (mp) {
+        ids.forEach(function (id) {
+          var s = mp[id];
+          if (!s) return;
+          MIRRORS[id].ok = s.ok;
+          MIRRORS[id].files = s.files || null;
+          MIRRORS[id].fingerprint = s.fingerprint || '';
+          state.probes[id] = s.probe;
+        });
+        var okCached = ids.map(function (id) { return state.probes[id]; })
+          .filter(function (r) { return r && r.ok; })
+          .sort(function (a, b) { return (a.ms || 99999) - (b.ms || 99999); });
+        state.mirrorBest = okCached.length ? okCached[0].line : '';
+        try { window.dispatchEvent(new CustomEvent('tariff-mirrors-ready', {
+          detail: { lines: ids, best: state.mirrorBest } })); } catch (e) {}
+        return;
+      }
+      Promise.all(ids.map(function (id) {
+        var m = MIRRORS[id];
+        var target = m.base + (m.probe || 'parallel.json');
+        var t0 = Date.now();
+        return timed(target + (target.indexOf('?') < 0 ? '?' : '&') + '_probe=' + t0,
+          { cache: 'no-store' }, RACE_CFG.probe_ms).then(function (r) {
+            if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status));
+            return r.text();
+          }).then(function (txt) {
+            var j = {};
+            try { j = JSON.parse(txt || '{}'); } catch (e) {}
+            /* V23：files 台账 = 该镜像真实承载的文件（相对 /tariff/ 的路径） */
+            m.ok = true;
+            m.files = (j.files && typeof j.files === 'object') ? j.files : null;
+            m.fingerprint = String(j.fingerprint || '');
+            state.probes[id] = { line: id, ms: Date.now() - t0, ok: true, mirror: true,
+                                 files: m.files ? Object.keys(m.files).length : 0 };
+            return state.probes[id];
+          }).catch(function (e) {
+            m.ok = false; m.files = null;
+            state.probes[id] = { line: id, ms: Date.now() - t0, ok: false, mirror: true,
+                                 err: String((e && e.message) || e) };
+            return state.probes[id];
+          });
+      })).then(function (rs) {
+        var states = {};
+        ids.forEach(function (id) {
+          states[id] = { ok: MIRRORS[id].ok, files: MIRRORS[id].files || null,
+                         fingerprint: MIRRORS[id].fingerprint || '', probe: state.probes[id] };
+        });
+        try { localStorage.setItem(mpKey, JSON.stringify({ at: Date.now(), states: states })); } catch (e) {}
+        var ok = rs.filter(function (r) { return r.ok; }).sort(function (a, b) { return a.ms - b.ms; });
+        state.mirrorBest = ok.length ? ok[0].line : '';
+        try { window.dispatchEvent(new CustomEvent('tariff-mirrors-ready', {
+          detail: { lines: ids, best: state.mirrorBest } })); } catch (e) {}
+      });
+    });
+  }
+  loadMirrors();
 })();

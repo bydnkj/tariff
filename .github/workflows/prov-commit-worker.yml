@@ -1,0 +1,145 @@
+name: Province Commit Worker
+# 129 个分省抓取任务只上传产物 artifact（完全并行、零写冲突）；
+# 本工作流是唯一写入仓库的消费者：等待同一 2 小时抓取轮次的全部并行任务
+# 结束后，一次性下载全部产物、总结优化并只提交一次（每轮只映射一条总数据），
+# 超时保底时跳过失败省份。绝不逐产物提交，避免同轮变化历史被反复刷屏。
+# GitHub concurrency 组最多保留 1 个 pending，恰好让 8 分钟一次的探测自动
+# 去重排队：正在运行的不被打断，排队的至多一个，不会出现多个汇聚器同时 push。
+on:
+  schedule:
+    - cron: "*/8 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write      # 处理成功后删除 artifact
+
+concurrency:
+  group: tariff-prov-commit
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 等齐本轮全部分省产物后一次性总结提交
+        id: drain
+        env:
+          # 四个站点加速仓库的 artifact / runs 需跨仓库读取；无该 PAT 时退回本仓库令牌
+          GH_TOKEN: ${{ secrets.TARIFF_CROSS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/prov_commit_worker.py --budget 1500 --wait 720
+
+      - name: 四仓库轮次启动保底（schedule 被延迟/跳过时按节拍补发）
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.TARIFF_CROSS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/site_round_dispatch.py
+
+      - name: 派生省份包同步（本轮有入库才派发）
+        if: success() && steps.drain.outputs.merged != '0'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PENDING=$(curl -fsSL --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/prov-pack-sync.yml/runs?per_page=5" \
+            | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 1)
+          if [ "${PENDING:-1}" = "0" ]; then
+            curl -fsS --max-time 20 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/prov-pack-sync.yml/dispatches" >/dev/null \
+              && echo "已触发 Province Pack Sync" || echo "派生同步派发失败，由定时兜底"
+          else
+            echo "省份包同步已有 ${PENDING} 个运行，跳过本次派发"
+          fi
+
+      - name: 变化历史小包与版本号同步（本轮有入库才派发）
+        if: success() && steps.drain.outputs.merged != '0'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 轮次汇总一次提交后立刻刷新四站历史小包 / 框架版本号台账，
+          # 避免用户端仍按旧小包渲染上一轮的变化历史（定时兜底是 30 分钟）。
+          PENDING=$(curl -fsSL --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/history-pack-sync.yml/runs?per_page=5" \
+            | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 1)
+          if [ "${PENDING:-1}" = "0" ]; then
+            curl -fsS --max-time 20 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/history-pack-sync.yml/dispatches" >/dev/null \
+              && echo "已触发 History Day Packs & Version Days" || echo "历史小包同步派发失败，由定时兜底"
+          else
+            echo "历史小包同步已有 ${PENDING} 个运行，跳过本次派发"
+          fi
+
+      - name: 全量详情包看门狗（本轮有入库才派发）
+        # V21：抓取轮次汇总一提交就唤醒看门狗，逐字节校验四站 hist_full.json
+        # 是否已把本轮产物压缩入包；落后即自愈重建，不必等 30 分钟定时兜底。
+        if: success() && steps.drain.outputs.merged != '0'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PENDING=$(curl -fsSL --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/hist-full-watchdog.yml/runs?per_page=5" \
+            | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 1)
+          if [ "${PENDING:-1}" = "0" ]; then
+            curl -fsS --max-time 20 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/hist-full-watchdog.yml/dispatches" >/dev/null \
+              && echo "已触发 History Full Watchdog" || echo "全量包看门狗派发失败，由定时兜底"
+          else
+            echo "全量包看门狗已有 ${PENDING} 个运行，跳过本次派发"
+          fi
+
+      - name: 四仓库并联镜像同步（本轮有入库才派发）
+        # V23：汇聚器是分省抓取的唯一写入口，一入库就唤醒镜像同步，
+        # 不等 push 事件（GITHUB_TOKEN 推送不触发）与延迟的定时。
+        if: success() && steps.drain.outputs.merged != '0'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WF=parallel-mirror-sync.yml
+          PENDING=$(curl -fsSL --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/${WF}/runs?per_page=5" \
+            | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 1)
+          if [ "${PENDING:-1}" = "0" ]; then
+            curl -fsS --max-time 20 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/${WF}/dispatches" >/dev/null \
+              && echo "已触发 Parallel Mirror Sync" || echo "并联镜像同步派发失败，由看门狗兜底"
+          else
+            echo "并联镜像同步已有 ${PENDING} 个运行，跳过本次派发"
+          fi

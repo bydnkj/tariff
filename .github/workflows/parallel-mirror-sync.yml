@@ -1,0 +1,54 @@
+name: Parallel Mirror Sync
+# V22 四仓库并联镜像：把主仓与三个子站的「当天更新包 + manifest」压进四个
+# 站点加速仓库的 mirror 分支，使它们成为前端可并联竞速的真实数据线路。
+#   - 只在当天包 rev / 文件名变化时推送，内容不变零提交；
+#   - mirror 分支为单提交孤儿分支（amend + force-with-lease），不累积大文件历史；
+#   - 跨仓库写需 TARIFF_CROSS_TOKEN；缺失时降级为警告，不影响主站任何能力。
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - 'parallel-sources.json'
+      - 'data/updates/manifest.json'
+      - 'lt/data/updates/manifest.json'
+      - 'dx/data/updates/manifest.json'
+      - 'gd/data/updates/manifest.json'
+      - 'scripts/build_parallel_sources.py'
+      - 'scripts/sync_parallel_mirrors.py'
+      - '.github/workflows/parallel-mirror-sync.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tariff-parallel-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 并联线路清单生成与自检
+        run: |
+          set -e
+          python3 scripts/build_parallel_sources.py
+          python3 scripts/build_parallel_sources.py --check
+      - name: 四仓库镜像同步（幂等）
+        env:
+          GH_TOKEN: ${{ secrets.TARIFF_CROSS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/sync_parallel_mirrors.py --apply
+      - name: 四线路指纹只读校验
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.TARIFF_CROSS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/sync_parallel_mirrors.py --check

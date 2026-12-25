@@ -28,9 +28,10 @@ PLACEHOLDER = "__FRAMEWORK_HASH__"
 
 # 参与哈希的框架文件（有序，缺文件跳过但不改变其它文件顺序）
 FRAMEWORK_FILES = [
-    "index.html", "sw.js", "line-router.js", "update-client.js",
-    "html-setters-polyfill.js", "template-for-polyfill.js", "partial-stream.js",
-    "prefetch.js", "framework-guard.js", "history-pack-client.js", "manifest.json", "version.json",
+    "index.html", "sw.js", "line-router.js", "update-client.js", "ppack-client.js",
+    "content-cache.js", "html-setters-polyfill.js", "template-for-polyfill.js", "partial-stream.js",
+    "prefetch.js", "framework-guard.js", "history-pack-client.js", "refresh-gate.js",
+    "url-lock.js", "stream-hash-client.js", "manifest.json", "version.json",
     "nav.html", "push-center.html",
     "lt/index.html", "lt/sw.js", "lt/version.json",
     "dx/index.html", "dx/sw.js", "dx/version.json",
@@ -75,6 +76,8 @@ def normalize_html(raw):
     s = raw.decode("utf-8", "replace")
     for pat, _ in HASH_RE_LIST:
         s = re.sub(pat, pat.replace("[0-9a-f]{8}", PLACEHOLDER), s)
+    # 整体框架包指纹在 build_site_bundle 阶段回填，这里归一化避免自引用
+    s = re.sub(r'data-bundle-hash="[0-9a-f]{8}"', 'data-bundle-hash="__BUNDLE_HASH__"', s)
     return s.encode("utf-8")
 
 

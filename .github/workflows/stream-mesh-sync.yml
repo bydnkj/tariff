@@ -1,0 +1,82 @@
+name: Stream Hash Ledger & Peer Mesh
+# V24 五仓互联：
+#   1) 主仓生成 stream-hashes.txt（主站点 + 四个加速仓当前分发的流式包哈希）
+#      与 peer-mesh.json（五仓互认状态），HISTORY 追加式记录每次分发；
+#   2) 把清单、互联汇总与各仓 peer-status.json 回执同步到四个加速仓 mirror 分支；
+#   3) 各仓回执被下一轮读回主仓，形成五仓双向沟通闭环；
+#   4) 用户打开网页后，前端按 CURRENT 哈希比对本地映射，不一致才下发流式更新包。
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - 'data/updates/manifest.json'
+      - 'lt/data/updates/manifest.json'
+      - 'dx/data/updates/manifest.json'
+      - 'gd/data/updates/manifest.json'
+      - 'site-bundle.zip'
+      - 'framework.json'
+      - 'bundle-version.json'
+      - 'data/hpacks/manifest.json'
+      - 'lt/data/hpacks/manifest.json'
+      - 'dx/data/hpacks/manifest.json'
+      - 'gd/data/hpacks/manifest.json'
+      - 'scripts/build_stream_ledger.py'
+      - 'scripts/sync_parallel_mirrors.py'
+      - '.github/workflows/stream-mesh-sync.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # 与 parallel-mirror-sync.yml 共享并发组，避免两个工作流同时强推镜像分支造成竞争
+  group: tariff-parallel-mirror
+  cancel-in-progress: false
+
+jobs:
+  mesh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 生成五仓流式包哈希清单与互联汇总
+        env:
+          GH_TOKEN: ${{ secrets.TARIFF_CROSS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          python3 scripts/build_stream_ledger.py
+          python3 scripts/build_stream_ledger.py --check
+      - name: 提交主仓清单（仅内容变化时）
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "tariff-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stream-hashes.txt peer-mesh.json
+          if git diff --cached --quiet; then echo "清单无变化，跳过提交"; exit 0; fi
+          git commit -q -m "chore(stream-ledger): 五仓流式包哈希清单与互认状态更新"
+          PUSHED=0
+          for i in 1 2 3 4 5; do
+            if git push origin main; then echo "清单已推送"; PUSHED=1; break; fi
+            echo "[warn] 推送冲突，对齐后重试 ($i/5)"
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            python3 scripts/build_stream_ledger.py
+            git add stream-hashes.txt peer-mesh.json
+            git commit -q -m "chore(stream-ledger): 五仓清单 retry$i" || true
+            sleep 6
+          done
+          [ "$PUSHED" -eq 1 ] || { echo "::error::清单多次推送失败"; exit 1; }
+      - name: 五仓互联同步与回执
+        env:
+          GH_TOKEN: ${{ secrets.TARIFF_CROSS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          python3 scripts/sync_parallel_mirrors.py --apply
+          python3 scripts/sync_parallel_mirrors.py --check

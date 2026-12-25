@@ -18,7 +18,7 @@ TOKEN = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
 API = "https://api.github.com/repos/" + REPO
 WF = {"Mobile": "mobile-build.yml", "Unicom": "unicom-build.yml",
       "Telecom": "telecom-build.yml", "GB": "gb-build.yml"}
-INPUTS = {"Mobile": {"ref": "main", "inputs": {"mode": "full"}},
+INPUTS = {"Mobile": {"ref": "main", "inputs": {"mode": "full", "force": "true"}},
           "Unicom": {"ref": "main", "inputs": {"force": "true"}},
           "Telecom": {"ref": "main", "inputs": {"force": "true"}},
           "GB": {"ref": "main", "inputs": {"force": "true"}}}

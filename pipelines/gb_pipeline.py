@@ -20,9 +20,18 @@ import json, time, os, sys, urllib.request, ssl, hashlib, argparse
 
 from site_compact import pack_obj, unpack_obj
 from fence import confirm_removed
+from national_items import (national_names_from_items,
+                            names_in_block_marked_national,
+                            route_national_record)
 from pipeline_common import (is_sampling_noise, mark_noise, has_real_change,
                              modified_details_for, filter_test_items, slim_change, diff_items, stable_business_key, field_snapshot,
-                             preserve_missing, is_off_expired, prev_lookup, modified_snapshots, split_history)
+                             preserve_missing, is_off_expired, prev_lookup, modified_snapshots, split_history,
+                             apply_field_change_dedup)
+
+from fetch_progress_reporter import ProgressReporter
+from parallel_common import (scope_workers, chunk_scopes, rotate_scopes,
+                              small_batch_run, load_parallel_state,
+                              save_parallel_state, reject_partial)
 
 PROG_DIR = os.path.dirname(os.path.abspath(__file__))
 API = "https://m.10099.com.cn/contact-web/api/goods/"
@@ -336,7 +345,13 @@ def build_latest(scopes, datadir):
     _kept = [x.get("section") for x in (_old.get("sections") or [])
              if isinstance(x, dict) and x.get("section")]
     for sc in list(dict.fromkeys(list(scopes) + _kept)):
-        d = load(os.path.join(datadir, sc + ".json"))
+        _p = os.path.join(datadir, sc + ".json")
+        if not os.path.exists(_p):
+            # 并行降级（整轮预算到点 / 大面积失败）时该板块可能没有任何产物，
+            # load 会直接抛 FileNotFoundError 让整轮在 build_latest 处中断。
+            print("  [latest] 跳过无产物板块: %s" % sc)
+            continue
+        d = load(_p)
         if not isinstance(d, dict):
             # 该板块本轮没有产物（抓取失败被跳过 / 首次运行目录为空）：
             # 不能直接 d["items"]，否则整轮以 TypeError 中断，history 已写而
@@ -388,6 +403,11 @@ def main():
     else:
         scopes = [k for k, _, _ in AREAS]
     scopes = list(dict.fromkeys(scopes))
+    # 与联通站同一套「小段并行」：上轮未完成板块本轮优先，quanguo 恒首位。
+    _last = load_parallel_state(prev_dir)
+    if _last:
+        scopes = rotate_scopes(scopes, _last)
+        print("[轮转] 上轮未完成板块本轮优先:", ",".join([x for x in _last if x in KEY2NAME]))
 
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     print("== 广电任务数: %d ==" % len(scopes))
@@ -403,8 +423,15 @@ def main():
 
     area_map = {k: c for k, c, _ in AREAS}
     saved_scopes, failed_scopes = [], []
-    for sc in scopes:
-        area = dict((k, c) for k, c, _ in AREAS)[sc]
+    SCOPE_WORKERS = scope_workers("GB_SCOPE_WORKERS", 3)
+    TOTAL_BUDGET = float(os.getenv("GB_TOTAL_BUDGET") or "4200")
+    run_deadline = time.time() + TOTAL_BUDGET
+
+    def fetch_one(sc):
+        """抓一个小段（单个板块），返回 (sc, status, items)。"""
+        if time.time() > run_deadline:
+            return sc, "budget", None
+        area = area_map[sc]
         print("=== 抓取 %s (%s) ===" % (sc, KEY2NAME[sc]))
         items, failed = [], 1
         # 单省份失败自动重试：只要有分类失败或整省为空，最多重跑 3 次。
@@ -418,38 +445,55 @@ def main():
                 break
             print("  !! %s 第 %d 次抓取不完整（%d 条，失败分类 %d），重试" % (
                 sc, attempt, len(items), failed))
-            if attempt < 3:
+            if attempt < 3 and time.time() < run_deadline:
                 time.sleep(3.0 * attempt)
-        ok = (failed == 0) or (len(items) > 0)
-        data = {"scope": sc, "timestamp": now, "items": items}
-        if sc == "quanguo":
-            for it in items:
-                qu_fp.add(digest_stable(it))
-        # 保护条件此前写成 `ok and ...`：ok=False 恰是「彻底失败、无数据」，
-        # 保护反而完全失效，空数据直接落盘把线上冲成 0 条。
         # 任一分类失败时，本轮数据是不完整样本。若已有正常基线，
         # 绝不把残缺快照参与 Diff，否则缺失项会被误报为大批下架。
-        if failed and prev_data_raw.get(sc):
-            print("  !! %s 有 %d 个分类失败，保留上版 %d 条，跳过本轮" % (
+        if (failed or not items) and prev_data_raw.get(sc):
+            print("  !! %s 有 %d 个分类失败/抓空，保留上版 %d 条，跳过本轮" % (
                 sc, failed, len(prev_data_raw[sc].get("items") or [])))
+            return sc, "partial", None
+        return sc, "ok", items
+
+    # __V29_REAL_PROGRESS：真实成功板块数回调上报，不使用时间估算
+    rep = ProgressReporter("gb", len(scopes))
+    results, budget_skipped = small_batch_run(
+        scopes, SCOPE_WORKERS, fetch_one, deadline=run_deadline,
+        on_progress=lambda done, total: rep.update(done))
+    rep.finish()
+    partial_scopes = []
+
+    def keep_prev(sc):
+        """降级板块显式保留上版数据：prev/out 不同目录时也能保证 build_latest 有基线。"""
+        p = os.path.join(out_dir, sc + ".json")
+        old = prev_data_raw.get(sc)
+        if old and not os.path.exists(p):
+            save(p, old)
+
+    for sc, status, items in results:
+        if status == "ok":
+            if sc == "quanguo":
+                for it in items:
+                    qu_fp.add(digest_stable(it))
+            save(os.path.join(out_dir, sc + ".json"),
+                 {"scope": sc, "timestamp": now, "items": items})
+            saved_scopes.append(sc)
+            print("[%s] total=%d" % (sc, len(items)))
+        elif status == "partial":
             failed_scopes.append(sc)
-            continue
-        if len(items) == 0 and prev_data_raw.get(sc):
-            print("  !! %s 抓取为空但上版有 %d 条，视为失败，跳过本轮" % (sc, len(prev_data_raw[sc]["items"])))
-            failed_scopes.append(sc)
-            continue
-        save(os.path.join(out_dir, sc + ".json"), data)
-        saved_scopes.append(sc)
-        print("[%s] total=%d" % (sc, len(items)))
-        time.sleep(0.8)
+            partial_scopes.append(sc)
+            keep_prev(sc)
+        else:
+            keep_prev(sc)
+        # budget：整轮预算到点，保留上版数据、不参与 diff
+    save_parallel_state(out_dir, partial_scopes, budget_skipped)
     # 反爬降级护栏：过半 scope 失败 → 只保留 quanguo+hunan 在本次已写文件中
     if failed_scopes and len(failed_scopes) > len(scopes) / 2:
         print("!! 大量 scope 抓取失败(%d/%d)，判定为反爬恶化，退守 全国+湖南" % (len(failed_scopes), len(scopes)))
         keep = set(saved_scopes) & {"quanguo", "hunan"}
         for sc in saved_scopes:
             if sc not in keep:
-                # 此前直接 os.remove：本轮文件已覆盖旧数据，一删就是彻底清空，
-                # 站点该省直接空白且被提交。改为回写上一版数据，退守但不清空。
+                # 回写上一版数据，退守但不清空（此前直接 remove 会让该省空白并被提交）
                 old = prev_data_raw.get(sc)
                 if old:
                     save(os.path.join(out_dir, sc + ".json"), old)
@@ -485,12 +529,14 @@ def main():
         return
 
     # 停更修复：少数 scope 失败时保留上版数据并照常提交其余 scope。
-    # 上面已有「过半失败退守全国+湖南」的护栏，这里只拦截真正的大面积故障。
-    max_failed = int(os.getenv("MAX_FAILED_SCOPES", "3") or 3)
-    if len(failed_scopes) > max_failed:
+    # 预算到点的降级跳过不算真失败，避免「预算耗尽 → 整轮否决」的停更死循环。
+    if reject_partial(partial_scopes, budget_skipped):
         print("::error::广电大面积板块抓取失败(%d/%d): %s" % (
-            len(failed_scopes), len(scopes), ",".join(failed_scopes)))
+            len(partial_scopes), len(scopes), ",".join(partial_scopes)))
         sys.exit(1)
+    if budget_skipped:
+        print("[warn] 广电本轮整轮预算到点，%d 个板块保留上版数据（下轮优先补抓）: %s" % (
+            len(budget_skipped), ",".join(budget_skipped)))
     if failed_scopes:
         print("[warn] 广电本轮 %d 个板块保留上版数据（不写空数据）: %s；其余照常提交" % (
             len(failed_scopes), ",".join(failed_scopes)))
@@ -555,6 +601,24 @@ def main():
         r = slim_change(mark_noise(r, _bt))
         if has_real_change(r):
             changes[sc] = r
+    # 全国性业务跨省收敛：全国业务在各省都会同步变化，只在全国板块记一次
+    if changes:
+        try:
+            _qj = load(os.path.join(out_dir, "quanguo.json")) or {}
+            _nat = national_names_from_items(_qj.get("items") or [])
+        except Exception:
+            _nat = set()
+        for _blk in changes.values():
+            _nat |= names_in_block_marked_national(_blk)
+        _rec = {"ts": now}
+        _rec.update(changes)
+        _rec, _nst = route_national_record(_rec, _nat)
+        changes = {k: v for k, v in _rec.items() if k not in ("ts", "recovered")}
+        if _nst.get("moved"):
+            print("  [全国收敛] 收到全国板块 %d 条全国性变化（登记省份 %d 项）"
+                  % (_nst.get("moved", 0), _nst.get("provs", 0)))
+    # 上游一次字段调整只触发一次：抑制窗口内已登记过的同一处字段改动
+    changes = apply_field_change_dedup(changes, history, out_dir, now)
     if changes:
         entry = {"ts": now}
         entry.update(changes)
@@ -574,7 +638,7 @@ def main():
         # 与电信/联通对齐：保留最近 240 轮摘要；详情已拆分到 hist/，
         # 30 轮只有约 5 天，低活跃省份会被误显示为“从未变化”。
         history = history[-int(os.getenv("HISTORY_LIMIT") or "240"):]
-        print("检测到变化:", {k: "add%d/rm%d/mod%d" % (v["added"], v["removed"], v["modified"]) for k, v in changes.items()})
+        print("检测到变化:", {k: "add%d/rm%d/mod%d" % ((v.get("added") or 0), (v.get("removed") or 0), (v.get("modified") or 0)) for k, v in changes.items() if isinstance(v, dict)})
     else:
         print("本次检测：无变化")
     save(hp, history)

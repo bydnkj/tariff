@@ -1,0 +1,15 @@
+{
+  "note": "四个站点加速仓库各自定时启动分省管线、只上传 artifact；主仓库汇聚器是唯一跨仓库消费者，把产物映射回主站四站点。",
+  "sites": {
+    "mobile": "rdtscx/tariff-yidong",
+    "unicom": "rdtscx/tariff-liantong",
+    "telecom": "rdtscx/tariff-dianxin",
+    "gb": "rdtscx/tariff-guangdian"
+  },
+  "repos": [
+    "rdtscx/tariff-yidong",
+    "rdtscx/tariff-liantong",
+    "rdtscx/tariff-dianxin",
+    "rdtscx/tariff-guangdian"
+  ]
+}

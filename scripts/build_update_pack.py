@@ -1,22 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Generate gzip update packs from the current data directory.
+"""Generate ONE gzip update pack per day from the current data directory.
 
-A pack contains the full JSON value of every file whose semantic content
-changed relative to HEAD.  Timestamp-only changes are ignored.  The client
-applies packs newest-first and keeps the first value, so it can show the
-latest state before older packs have arrived while still filling in files
-that did not change in the newest pack.
-
-2026-12-13 修复（自动压缩/更新包停更）：
-  * 旧版在「无语义变化」时直接 skip，manifest.version / generated_at / cutoff
-    长期停在几天前（广电实测停在 2026-12-11 10:59，而 latest 已是 12-12 15:27），
-    客户端版本比较与滚动窗口都会失准。现在每轮都会刷新清单；版本前进时
-    额外生成一个只含 latest.json 的极小「版本标记包」，保证 manifest.version
-    永远有对应的可下载包。
-  * gzip 改为确定性压缩（mtime=0）并做解压回环校验；压缩失败自动降级
-    compresslevel=1 再试，避免异常被工作流 `|| echo` 静默吞掉。
-  * 支持 --force：从当前数据全量生成一份基线包（补历史/测试用）。
+2026-12-20 改造（一天一份更新包）：
+  * 旧版每轮抓取生成一份时间戳包（一天十几份、每份 6~10MB），客户端要
+    逐份下载；现改为按「北京时间自然日」一天仅一份
+    data/updates/day-YYYYMMDD.json.gz。
+  * 当天再有变动时，不新建包，而是把变动文件（最终值）**合并进当天包**，
+    重新压缩覆盖同名文件；manifest 里该天条目的 rev 为包内容 sha256 前 12 位，
+    内容不变则 rev 不变、文件不重写，CI 与用户都不产生额外损耗。
+  * 客户端以 .pack-state/<id>__<rev>.json 为本地真值，只流式载入本地没有
+    （或内容已变化）的当天包；历史天包 rev 恒定，永不重复请求。
+  * 首次切换会丢弃所有旧的按时间戳命名包与清单条目，并删除对应 .gz 文件。
+  * 每轮都刷新 manifest（generated_at / cutoff / version），避免清单停更。
 
 Usage:
     python3 scripts/build_update_pack.py --site mobile --dir data
@@ -24,6 +20,7 @@ Usage:
 """
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -122,17 +119,37 @@ def gzip_safe(payload):
     raise RuntimeError("gzip 压缩不可用: %s" % last)
 
 
+def day_key():
+    """按北京时间（UTC+8）取自然日，保证与站点数据的日期口径一致。"""
+    return time.strftime("%Y%m%d", time.gmtime(time.time() + 8 * 3600))
+
+
+def pack_id(day):
+    return "day-" + day
+
+
+def read_pack(path):
+    try:
+        b = json.loads(gzip.decompress(Path(path).read_bytes()).decode("utf-8"))
+        if isinstance(b, dict) and isinstance(b.get("files"), dict):
+            return b["files"]
+    except Exception as exc:
+        print("[update-pack] 当天包不可读，重建:", exc)
+    return {}
+
+
 def prune_packages(packages, data_dir, out_dir, cutoff):
-    """按滚动窗口保留有效包，并清理清单未引用的 .gz 文件。"""
+    """按滚动窗口保留有效天包，并清理清单未引用 / 旧格式 .gz 文件。"""
     keep = []
     for p in packages:
+        if not str(p.get("id") or "").startswith("day-"):
+            continue
         try:
             ts = time.mktime(time.strptime(str(p.get("to") or "")[:19], "%Y-%m-%d %H:%M:%S"))
         except Exception:
-            ts = cutoff - 1
+            ts = cutoff + 1  # 日期包缺少 to 时保留，交由自检暴露
         if ts >= cutoff:
             keep.append(p)
-    keep = keep[:48]
     valid = []
     for p in keep:
         rel = str(p.get("file") or "")
@@ -172,7 +189,7 @@ def main():
     ap.add_argument("--dir", required=True, help="site data directory")
     ap.add_argument("--out", default="", help="pack directory; default <dir>/updates")
     ap.add_argument("--keep-days", type=int, default=3)
-    ap.add_argument("--force", action="store_true", help="从当前数据全量生成基线包")
+    ap.add_argument("--force", action="store_true", help="从当前数据全量并入当天包")
     args = ap.parse_args()
 
     data_dir = (ROOT / args.dir).resolve()
@@ -190,13 +207,12 @@ def main():
     old_versions = [str(old_manifest.get("version") or "")]
     old_versions += [str(p.get("to") or "") for p in (old_manifest.get("packages") or []) if isinstance(p, dict)]
     old_latest = max(old_versions, key=version_num) if old_versions else ""
-    # 只有「确有语义变化但上游时间戳没前进」才人为 +1 秒，避免覆盖同名包。
-    # 无语义变化时保持 latest.updated 原值，不能每跑一次就把版本往前推一秒。
-    version_advanced = version_num(version) > version_num(str(old_manifest.get("version") or ""))
     need_bump = bool(old_latest) and version_num(version) <= version_num(old_latest)
 
     cutoff = time.time() - max(1, args.keep_days) * 86400
-    packages = [p for p in (old_manifest.get("packages") or []) if isinstance(p, dict)]
+    # 迁移：只保留新格式的天包条目；旧时间戳包由 prune_packages 删除
+    packages = [p for p in (old_manifest.get("packages") or [])
+                if isinstance(p, dict) and str(p.get("id") or "").startswith("day-")]
 
     changed = []
     for path in changed_paths(args.dir, force=args.force):
@@ -229,32 +245,16 @@ def main():
             continue
         changed.append((rel, new_raw))
 
-    marker_only = False
-    if not changed:
-        # 关键修复：即使没有语义变化也要刷新清单（generated_at / cutoff / version），
-        # 并在版本前进时生成一个只含 latest.json 的极小标记包，
-        # 让「每一轮抓取」在清单里都有对应的可下载更新包。
-        if not version_advanced and not args.force:
-            valid = prune_packages(packages, data_dir, out_dir, cutoff)
-            if valid is not None:
-                write_manifest(out_dir, args.site, version, valid, cutoff)
-                print("[update-pack]", args.site, "语义变化 0，清单已刷新 version", version,
-                      "packages", len(valid))
-            return 0
-        raw = readable(data_dir / "latest.json")
-        if raw is None:
-            print("[update-pack]", args.site, "latest.json 不可读，跳过")
-            return 1
-        changed = [("latest.json", raw)]
-        marker_only = True
-        print("[update-pack]", args.site, "仅版本推进 → 生成极小标记包（只含 latest.json）")
-    elif need_bump:
+    if changed and need_bump:
         version = bump_version(old_latest)
         print("[update-pack]", args.site, "内容变化但时间戳未前进，版本推进为", version)
 
-    # latest.json 是客户端版本标记，必须随包一起下发；history_recent 只在
-    # 有真实语义变化时随包下发，避免标记包把 8MB 历史摘要也打包进去。
-    add_rels = ("latest.json",) if marker_only else ("latest.json", "history_recent.json")
+    # latest.json 是客户端版本标记，必须随当天包一起下发；
+    # history_recent 只在有真实语义变化时并入，避免无变化轮次反复抖动 rev。
+    add_rels = ("latest.json", "history_recent.json") if (changed or args.force) else ("latest.json",)
+    # 当天首包顺带并入历史摘要（主站约 300KB），保证全新用户引导包有可读数据
+    if not (out_dir / (pack_id(day_key()) + ".json.gz")).is_file():
+        add_rels = ("latest.json", "history_recent.json")
     for rel in add_rels:
         p = data_dir / rel
         if p.is_file():
@@ -262,31 +262,53 @@ def main():
             if raw is not None:
                 changed = [x for x in changed if x[0] != rel] + [(rel, raw)]
 
-    changed.sort(key=lambda x: x[0])
-    bundle = {
-        "site": args.site,
-        "version": version,
-        "files": {("data/" + rel): raw for rel, raw in changed},
-    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    day = day_key()
+    pid = pack_id(day)
+    target = out_dir / (pid + ".json.gz")
+
+    # 当天已有包 → 读出累积内容，再合并本轮变动（覆盖同名文件的最终值）
+    files = read_pack(target) if target.is_file() else {}
+    files = dict(files)
+    pending = {"data/" + rel: raw for rel, raw in changed}
+    content_changed = False
+    for k, v in pending.items():
+        if files.get(k) != v:
+            files[k] = v
+            content_changed = True
+    if not files:
+        # 连 latest.json 都没有：不生成空包，仅刷新清单
+        valid = prune_packages(packages, data_dir, out_dir, cutoff)
+        if valid is not None:
+            write_manifest(out_dir, args.site, version, valid, cutoff)
+        print("[update-pack]", args.site, "无可用数据，仅刷新清单")
+        return 0
+
+    bundle = {"site": args.site, "day": day, "files": files}
     payload = json.dumps(bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     packed, level = gzip_safe(payload)
+    rev = hashlib.sha256(packed).hexdigest()[:12]
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    safe_ver = re.sub(r"[^0-9A-Za-z]", "", version)[:15] or str(int(time.time()))
-    name = safe_ver + ".json.gz"
-    target = out_dir / name
-    atomic_write(target, packed, binary=True)
+    if content_changed or not target.is_file():
+        atomic_write(target, packed, binary=True)
+        print("[update-pack]", args.site, "当天包已写入", target.name,
+              "files", len(files), "bytes", len(packed), "gzip_level", level, "rev", rev)
+    else:
+        print("[update-pack]", args.site, "当天变动 0，包内容不变 rev", rev,
+              "files", len(files))
 
     pack_rel = target.relative_to(data_dir).as_posix()
     entry = {
-        "id": safe_ver,
+        "id": pid,
+        "day": day,
+        "rev": rev,
         "from": str(old_manifest.get("version") or ""),
         "to": version,
         "file": "data/" + pack_rel,
         "bytes": len(packed),
-        "files": [("data/" + rel) for rel, _ in changed],
+        "files": sorted(files.keys()),
     }
-    packages = [p for p in packages if p.get("to") != version]
+    packages = [p for p in packages if p.get("id") != pid]
     packages.append(entry)
     packages.sort(key=lambda p: str(p.get("to") or ""), reverse=True)
 
@@ -294,8 +316,8 @@ def main():
     if valid is None:
         return 1
     write_manifest(out_dir, args.site, version, valid, cutoff)
-    print("[update-pack]", args.site, "version", version, "files", len(changed),
-          "bytes", len(packed), "gzip_level", level, "packages", len(valid))
+    print("[update-pack]", args.site, "version", version,
+          "packages", len(valid), "天包", [p.get("id") for p in valid])
     return 0
 
 

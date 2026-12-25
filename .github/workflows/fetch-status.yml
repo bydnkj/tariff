@@ -10,6 +10,8 @@ name: Fetch Status
 #       末条 ts 与抓取时间相距 < 1 小时即判定「本轮有变化」，否则「无变化」。
 #       移动主站 history 的 ts 是北京时间（build_site.py 按 +8 生成），
 #       联通/电信/广电是 runner 的 UTC，转换规则与页面 cuTs() 保持一致。
+#       V23：latest.updated 本身口径会在 UTC / 北京时间间漂移，统一归一化为
+#       UTC epoch（utc）+ 北京时间展示串（show）输出，避免主站日期跨天错位。
 #
 # 产物：data/fetch_status.json（很小，随抓取节拍更新，内容不变则不提交）
 # ------------------------------------------------------------------
@@ -50,6 +52,7 @@ jobs:
           import datetime
           import json
           import os
+          import time
           import urllib.request
 
           REPO = os.environ["GITHUB_REPOSITORY"]
@@ -96,6 +99,28 @@ jobs:
                   return dt.replace(tzinfo=datetime.timezone.utc).timestamp() - offset_hours * 3600
               return None
 
+          NOW_UTC = time.time()
+
+          def normal_epoch(text):
+              """把 latest.updated 归一化为 UTC epoch 秒（V23 日期错位修复）。
+
+              主站的 latest.json 有两套写入路径：build_site.py 取各板块
+              timestamp（UTC），merge_*_commit.py 却按 OFFSET=8 写北京时间；
+              子站一律 UTC。同一字段口径会随轮次漂移，若直接当 UTC 展示
+              再 +8，主站就会跨到「明天」并且「刚刚抓取」误判。
+              按 UTC 解析落在未来 10 分钟以上，只可能是 +8 口径，回拨 8 小时。
+              """
+              t = epoch(text, 0)
+              if t is None:
+                  return None
+              if t > NOW_UTC + 600:
+                  t -= 8 * 3600
+              return t
+
+          def bj_of(t):
+              return datetime.datetime.fromtimestamp(
+                  t + 8 * 3600, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
           sites = []
           for key, name, prefix in SITES:
               try:
@@ -116,30 +141,59 @@ jobs:
               # 移动主站 history 的 ts 是北京时间，三家子站是 UTC
               tz = 8 if key == "mobile" else 0
               entry = hist[-1] if isinstance(hist, list) and hist else None
+              today_bj = datetime.datetime.fromtimestamp(
+                  NOW_UTC + 8 * 3600, datetime.timezone.utc).strftime("%Y-%m-%d")
 
               add = dele = mod = rst = 0
               samples = []
+              seen_samples = set()
               changed = False
+              today_rounds = 0
               if entry and entry.get("ts"):
-                  fetch_ts = epoch(fetch, 0)
+                  fetch_ts = normal_epoch(fetch)
                   change_ts = epoch(entry["ts"], tz)
                   changed = (fetch_ts is not None and change_ts is not None
                              and fetch_ts - change_ts <= 3600)
-                  for prov, val in entry.items():
+              # __V28_TODAY_TOTAL：抓取状态展示「当天累计」而非单次抓取。
+              # 遍历北京时间当天全部历史记录累加四类变化；历史补录已由上游
+              # 统一归入 restored，故此处只会显示为「恢复」，不计入「新增」。
+              for rec in reversed(hist or []):
+                  if not isinstance(rec, dict) or not rec.get("ts"):
+                      continue
+                  ut = epoch(rec["ts"], tz)
+                  if ut is None:
+                      continue
+                  bj_day = datetime.datetime.fromtimestamp(
+                      ut + 8 * 3600, datetime.timezone.utc).strftime("%Y-%m-%d")
+                  if bj_day != today_bj:
+                      continue
+                  today_rounds += 1
+                  for prov, val in rec.items():
                       if prov == "ts" or not isinstance(val, dict):
                           continue
                       add += val.get("added", 0) or 0
                       dele += val.get("removed", 0) or 0
                       mod += val.get("modified", 0) or 0
                       rst += val.get("restored", 0) or 0
-                      for kind in ("added_names", "removed_names", "modified_names"):
+                      for kind in ("restored_names", "added_names", "removed_names", "modified_names"):
                           for item in (val.get(kind) or [])[:1]:
-                              if len(samples) < 3:
-                                  samples.append(f"{prov_name.get(prov, prov)}：{item}")
+                              tag = f"{prov_name.get(prov, prov)}：{item}"
+                              if tag not in seen_samples and len(samples) < 3:
+                                  seen_samples.add(tag)
+                                  samples.append(tag)
 
+              ft = normal_epoch(fetch)
+              show = bj_of(ft) if ft is not None else (fetch or "")
               sites.append({
                   "key": key, "name": name,
                   "fetch": fetch,
+                  # 归一化后的 UTC epoch 秒与北京时间展示串：前端不再自行 +8
+                  "utc": int(ft) if ft is not None else None,
+                  "show": show,
+                  "done_hms": show[-8:] if len(show) >= 8 else "",
+                  "today": today_bj,
+                  "today_rounds": today_rounds,
+                  "scope": "today",
                   "changed": changed,
                   "add": add, "del": dele, "mod": mod, "rst": rst,
                   "samples": samples[:3],
@@ -165,9 +219,28 @@ jobs:
           }
           if sha:
               body["sha"] = sha
-          github(path, "application/vnd.github+json", "PUT",
-                 json.dumps(body).encode("utf-8"))
-          print("已提交 data/fetch_status.json")
+          # 分省分散抓取（129 个单板块任务并行提交）让 Contents API 的 sha
+          # 极易过期返回 409 Conflict；此前一次冲突就让状态汇总整轮失败。
+          # 冲突后重取 sha 再 PUT，最多 10 次；内容已被别的运行写成相同值则跳过。
+          for attempt in range(10):
+              try:
+                  github(path, "application/vnd.github+json", "PUT",
+                         json.dumps(body).encode("utf-8"))
+                  print("已提交 data/fetch_status.json")
+                  break
+              except Exception as exc:
+                  if "409" not in str(exc) or attempt == 9:
+                      raise
+                  print("[warn] 409 写入冲突，重取 sha 后重试 (%d/10)" % (attempt + 1))
+                  try:
+                      old2, sha2 = get_json_file(path)
+                      if json.dumps(old2, ensure_ascii=False, indent=1) == payload:
+                          print("状态已被其它运行写成相同值，跳过提交")
+                          break
+                      body["sha"] = sha2
+                  except Exception:
+                      body.pop("sha", None)
+                  time.sleep(1 + attempt * 0.8)
           PY
 
       - name: 触发变化历史小包同步
@@ -193,4 +266,32 @@ jobs:
             echo "已触发 History Day Packs & Version Days"
           else
             echo "小包同步已有 ${pending} 个运行，跳过本次派发"
+          fi
+
+      - name: 派发四仓库并联镜像同步（V23 关联链）
+        # 构建工作流用 GITHUB_TOKEN 提交更新包，不会触发 push 事件；
+        # parallel-mirror-sync 的 */30 定时实测会被 GitHub 侧延迟，四镜像
+        # 曾静默落后主仓多轮。抓取状态是每轮抓取的统一收尾节拍，在此
+        # 显式派发一次（已有运行则跳过），让主仓与四个加速仓库真正关联。
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WF=parallel-mirror-sync.yml
+          PENDING=$(curl -fsSL --max-time 30 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${WF}/runs?per_page=5" \
+            | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 0)
+          if [ "${PENDING:-0}" = "0" ]; then
+            curl -fsS --max-time 30 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${WF}/dispatches" \
+              -d '{"ref":"main"}' >/dev/null \
+              && echo "已触发 Parallel Mirror Sync" || echo "并联镜像同步派发失败，由定时与看门狗兜底"
+          else
+            echo "并联镜像同步已有 ${PENDING} 个运行，跳过本次派发"
           fi

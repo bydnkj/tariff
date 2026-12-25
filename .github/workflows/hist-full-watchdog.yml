@@ -1,0 +1,158 @@
+name: History Full Watchdog
+# V21 全量包看门狗：保证「抓取产物 → 自动压缩进 <site>/data/hist_full.json」
+# 这条自动化链路永不静默失效。
+#   1. 每 20 分钟巡检；并被汇聚器、历史小包同步、心跳等高频链路唤醒；
+#   2. 逐字节比对四站全量包与当前抓取产物应有内容，检查灯塔台账心跳；
+#   3. 发现落后/损坏/漏压 → 本地幂等重建（sync_history_full.py）+ 刷新台账，
+#      再提交；被停用的 history-pack-sync.yml 自动启用，停更时补派发一次；
+#   4. 自身或派生链异常 → 交叉唤醒 Auto Recover / Build Watchdog；
+#   5. 与 Auto Recover / Build Watchdog 互相保活，20 分钟去重窗口避免派发成环。
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_run:
+    workflows:
+      - "Province Commit Worker"
+      - "Fetch Status"
+      - "History Day Packs & Version Days"
+      - "Province Pack Sync"
+      - "Mobile Heartbeat"
+      - "Ops Heartbeat"
+    types: [completed]
+    branches: [main]
+  repository_dispatch:
+    types: [hist-full-watchdog]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: tariff-hist-full-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 恢复器语法自检
+        run: python3 -m py_compile scripts/build_history_full.py scripts/sync_history_full.py scripts/watchdog_hist_full.py
+
+      - name: 四站全量包巡检与自动重建
+        id: watch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eo pipefail
+          python3 scripts/watchdog_hist_full.py --apply \
+            --summary "$GITHUB_STEP_SUMMARY" --json /tmp/hist-full-watchdog.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/hist-full-watchdog.json', encoding='utf-8'))
+          print('巡检问题 %d 项，自愈动作 %d 项，未解决 %d 项' %
+                (len(d['issues']), len(d['actions']), len(d['unresolved'])))
+          with open('/tmp/watchdog_counts', 'w') as f:
+              f.write('%d %d' % (len(d['issues']), len(d['actions'])))
+          PY
+
+      - name: 提交重建产物（只放行全量包与灯塔台账）
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "tariff-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/hist_full.json lt/data/hist_full.json dx/data/hist_full.json gd/data/hist_full.json \
+                  data/hist_full_status.json
+          BAD="$(git diff --cached --name-only | grep -vE '^(((lt|dx|gd)/)?data/hist_full\.json|data/hist_full_status\.json)$' || true)"
+          if [ -n "$BAD" ]; then echo "::error::检测到非预期文件被暂存，已中止"; echo "$BAD"; exit 1; fi
+          if git diff --cached --quiet; then
+            echo "四站全量包与台账均为最新，无需提交"
+            exit 0
+          fi
+          git commit -q -m "fix(hist-full-watchdog): 自愈重建四站全量详情包与灯塔台账"
+          PUSHED=0
+          for i in $(seq 1 8); do
+            if git push origin main; then echo "已推送全量包自愈产物"; PUSHED=1; break; fi
+            echo "[warn] push 失败，重新对齐抓取产物后重试 ($i/8)"
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            # reset --hard 会丢掉本地重建结果；按远端最新抓取产物重新压缩入包
+            python3 scripts/sync_history_full.py --apply
+            git add data/hist_full.json lt/data/hist_full.json dx/data/hist_full.json gd/data/hist_full.json \
+                    data/hist_full_status.json
+            BAD="$(git diff --cached --name-only | grep -vE '^(((lt|dx|gd)/)?data/hist_full\.json|data/hist_full_status\.json)$' || true)"
+            if [ -n "$BAD" ]; then echo "::error::重试时检测到非预期文件，已中止"; exit 1; fi
+            git commit -q -m "fix(hist-full-watchdog): 自愈重建 retry$i" || true
+            sleep $((5 + RANDOM % 8))
+          done
+          [ "$PUSHED" -eq 1 ] || { echo "::error::多次推送失败"; exit 1; }
+
+      - name: 二次校验（自愈后必须幂等通过）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          python3 scripts/sync_history_full.py --check
+          python3 scripts/watchdog_hist_full.py --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: 四仓库镜像关联巡检（V23 交叉看门狗）
+        # 20 分钟节拍 + 高频链路唤醒，顺带核对四个加速仓库 mirror 分支
+        # 的 parallel.json 指纹是否与主仓当前抓取产物一致；落后即派发
+        # Parallel Mirror Sync 自愈，防止关联链静默失效。
+        id: mirrorcheck
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.TARIFF_CROSS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/sync_parallel_mirrors.py --check
+
+      - name: 镜像落后自愈派发
+        if: steps.mirrorcheck.outcome == 'failure'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "::warning::四仓库镜像落后主仓，派发 Parallel Mirror Sync 自愈"
+          WF=parallel-mirror-sync.yml
+          PENDING=$(curl -fsSL --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/${WF}/runs?per_page=5" \
+            | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 1)
+          if [ "${PENDING:-1}" = "0" ]; then
+            curl -fsS --max-time 20 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/${WF}/dispatches" >/dev/null \
+              && echo "已触发 Parallel Mirror Sync" || echo "镜像自愈派发失败，等待下轮巡检"
+          else
+            echo "并联镜像同步已有 ${PENDING} 个运行，本轮不重复派发"
+          fi
+
+      - name: 异常交叉兜底
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "::warning::全量包看门狗异常，唤醒 Auto Recover 与 Build Watchdog 交叉兜底"
+          for wf in auto-recover.yml build-watchdog.yml; do
+            curl -fsS --max-time 20 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/${wf}/dispatches" \
+              >/dev/null || echo "[$wf] 派发失败，等待其定时兜底"
+          done

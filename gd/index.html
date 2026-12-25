@@ -1,55 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-fw-hash="4e069860" data-theme="light" data-op="broadnet">
+<html lang="zh-CN" data-fw-hash="6cd2cd85" data-bundle-hash="92cbe5cb" data-theme="light" data-op="broadnet">
 <head>
-<script>
-/* 多线路跳线守卫：当前只启用 GitHub Pages 直连，其余线路为预留接口（enabled:false）。
-   进入页面时探测“比当前线路优先级更高”的线路，健康则自动跳过去；都不可用则留在当前线路。
-   部署新线路后，把下面对应项的 base 改成真实域名、enabled 改为 true 即可（base 需以 / 结尾）。
-   四个页面（根/lt/dx/gb）内嵌同一份脚本，改域名请同步修改四处。 */
-(function(){
-  "use strict";
-  var LINES=[
-    {name:"edgeone", base:"https://YOUR-EDGEONE-DOMAIN/",   enabled:false, prio:0},
-    {name:"cfpages", base:"https://YOUR-PROJECT.pages.dev/", enabled:false, prio:1},
-    {name:"github",  base:"https://rdtscx.github.io/tariff/",enabled:true,  prio:2}
-  ];
-  var now=function(){return Date.now();};
-  var i,b;
-  for(i=0;i<LINES.length;i++){ b=LINES[i].base; if(b.charAt(b.length-1)!=="/"){LINES[i].base=b+"/";} }
-  var K="__ln_guard__";
-  try{ if(now()-parseInt(sessionStorage.getItem(K+"t")||"0",10)<8000){ return; } }catch(e){}
-  var href=location.href, cur=null;
-  for(i=0;i<LINES.length;i++){ if(LINES[i].enabled && href.indexOf(LINES[i].base)===0){ cur=LINES[i]; break; } }
-  if(!cur){ return; }
-  var basePath=cur.base.replace(/^https?:\/\/[^\/]+/,"");
-  var rel=location.pathname.slice(basePath.length)+location.search+location.hash;
-  if(rel.charAt(0)==="/"){ rel=rel.slice(1); }
-  var higher=[];
-  for(i=0;i<LINES.length;i++){ if(LINES[i].enabled && LINES[i].prio<cur.prio){ higher.push(LINES[i]); } }
-  higher.sort(function(a,c){ return a.prio-c.prio; });
-  if(!higher.length){ return; }
-  var idx=0;
-  function probe(line,cb){
-    var img=new Image(),done=false;
-    var tm=setTimeout(function(){ if(!done){done=true;cb(false);} },3000);
-    img.onload=function(){ if(!done){done=true;clearTimeout(tm);cb(true);} };
-    img.onerror=function(){ if(!done){done=true;clearTimeout(tm);cb(false);} };
-    img.src=line.base+"icons/favicon-32.png?g="+now();
-  }
-  function step(){
-    if(idx>=higher.length){ return; }
-    var line=higher[idx++];
-    probe(line,function(ok){
-      if(!ok){ step(); return; }
-      var target=line.base+rel;
-      if(target===href){ return; }
-      try{ sessionStorage.setItem(K+"t",String(now())); }catch(e){}
-      location.replace(target);
-    });
-  }
-  step();
-})();
-</script>
+<script src="../url-lock.js"></script>
 <script>
 /* 主题跟随系统：只读 prefers-color-scheme，读不到则日间模式；不提供手动切换 */
 (function(){
@@ -235,6 +187,12 @@ body{
 .ps{font-size:11.5px;color:var(--tx3);font-weight:400}
 .hs-line{font-size:11.5px;color:var(--ac);opacity:.85;white-space:nowrap}
 .hs-line:not(:last-of-type){display:none}
+/* 近 15 天每日总上下线业务趋势（参照 arpu 消费趋势折线图风格） */
+.trend-wrap{margin:0 0 16px;padding:2px 0 4px}
+.trend-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 2px 6px}
+.trend-ttl{font-size:12px;font-weight:700;color:var(--tx2)}
+.trend-wrap svg{width:100%;height:auto;display:block}
+.trend-empty{padding:28px 0;text-align:center;color:var(--tx3);font-size:12.5px}
 
 .bars{display:flex;flex-direction:column;gap:11px}
 .bar{display:grid;grid-template-columns:88px 1fr 54px;align-items:center;gap:12px;font-size:12.5px}
@@ -304,7 +262,7 @@ body{
 .bo{font-size:10.5px;padding:3px 8px;border-radius:7px;background:var(--glass2);border:1px solid var(--bd);color:var(--tx3);flex:none}
 [data-theme="light"] .b1t,[data-theme="light"] .b2t,[data-theme="light"] .b3t{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1);color:var(--tx2)}
 
-.pagerwrap{display:flex;align-items:center;gap:6px;margin:18px 0;max-width:100%}
+.pagerwrap{display:flex;align-items:center;gap:6px;margin:18px 0;max-width:100%;flex-wrap:wrap}
 .pagerwrap>.pg.nav{flex:0 0 auto}
 .pager{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;padding:4px 2px;flex:1 1 auto;min-width:0;
   overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
@@ -312,6 +270,11 @@ body{
   justify-content:flex-start}
 .pager::-webkit-scrollbar{display:none;height:0}
 .pager>*{flex:0 0 auto}
+.pgjump{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;color:var(--tx3);font-size:12px;white-space:nowrap}
+.pgjump-i{width:60px;height:32px;border-radius:9px;border:1px solid var(--bd);background:var(--glass);color:var(--tx);text-align:center;font-size:13px;font-weight:600;padding:0 6px}
+.pgjump-b{height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--bd);background:var(--glass);color:var(--tx2);font-size:12px;font-weight:700;cursor:pointer}
+.pgjump-b:hover{border-color:var(--ac);color:var(--tx)}
+.pgjump-t{color:var(--tx3);font-size:11.5px}
 .pg.nav{min-width:38px;font-size:15px;font-weight:800}
 .pg{flex:0 0 auto}
 .pg.dots{cursor:default;min-width:20px;padding:0 3px;background:none;border-color:transparent;color:var(--tx3);letter-spacing:1px}
@@ -410,6 +373,31 @@ body{
 .tgl{font-size:11.5px;font-weight:700;color:var(--ac2t);background:var(--glass2);border:1px solid var(--bd2);border-radius:999px;padding:5px 11px;cursor:pointer;transition:.18s;white-space:nowrap}
 .tgl:hover{background:var(--glass3);border-color:var(--ac);transform:translateY(-1px)}
 .ti-sec{margin-top:11px}
+/* __TREND_V16_NATIONAL：全国分组同步省份摘要，沿用胶囊色系 */
+.p-nat{background:rgba(148,163,184,.12);color:var(--tx2);border:1px dashed var(--bd2)}
+[data-theme="light"] .p-nat{background:rgba(71,85,105,.07);color:#475569;border-color:rgba(71,85,105,.3)}
+/* ══════════ __TREND_V17_NAT_OVERVIEW：涉及省份灰框与概览弹框 ══════════
+   灰框只显示「涉及省份[N]」，点击后从该条真实全国记录重新读取省份明细，
+   沿用站内玻璃风与既有弹框动画，不新增色值、不消减任何动画。 */
+.p-nat{cursor:pointer;font-family:inherit;transition:border-color .18s,transform .18s,background .18s}
+.p-nat:hover{border-color:var(--ac);transform:translateY(-1px)}
+.p-nat:active{transform:scale(.97)}
+[data-theme="light"] .p-nat:hover{border-color:var(--ac)}
+#mask{z-index:98}
+#hmMask{z-index:98}
+#natMask{z-index:99}
+#natMask.on{animation:trendModalIn .32s ease}
+#natMask.on .modal{animation:trendModalPop .34s cubic-bezier(.22,1,.36,1)}
+#natMask .modal{width:min(520px,100%)}
+.nat-hd{font-size:11.5px;color:var(--tx3);line-height:1.7;margin:0 0 12px;
+  padding:8px 10px;border-radius:9px;background:var(--glass2);border:1px solid var(--bd)}
+.nat-grid{display:flex;flex-wrap:wrap;gap:7px}
+.nat-pv{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9px;
+  font-size:12px;font-weight:700;background:var(--glass2);border:1px solid var(--bd);color:var(--tx);
+  animation:trendPop .3s cubic-bezier(.22,1,.36,1) backwards}
+.nat-pv .ix{font-size:10px;font-weight:800;color:var(--tx3);font-variant-numeric:tabular-nums}
+.nat-empty{font-size:12px;color:var(--tx3)}
+@media (max-width:600px){#natMask .modal{max-height:86vh}}
 .ti-sec:first-of-type{margin-top:0}
 .ti-sec-t{font-size:11.5px;font-weight:800;color:var(--tx2);margin-bottom:0;display:flex;align-items:center;gap:6px}
 .more{margin-top:6px;font-size:11.5px;color:var(--ac2t);background:none;border:0;cursor:pointer;
@@ -1110,9 +1098,286 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 .pager > * + *{margin-left:6px}
 .mini-bars > * + *{margin-left:3px}
 .bars > * + *{margin-top:11px}
+
+/* ── 趋势图当日明细二级页（沿用站内玻璃风，不引入新色值） ── */
+.trend-tip{font-size:11px;color:var(--tx3);font-weight:600}
+.trend-wrap svg .td-hit{fill:transparent;cursor:pointer}
+.trend-wrap svg .td-hit:hover{fill:var(--glass2)}
+#tdMask{z-index:97}
+#tdMask .modal{width:min(720px,100%)}
+.td-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.td-c{flex:1 1 96px;min-width:96px;border-radius:10px;padding:9px 10px;background:var(--glass2);border:1px solid var(--bd);text-align:center}
+.td-c .n{font-size:20px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.td-c .l{font-size:11px;color:var(--tx2);margin-top:2px;font-weight:600}
+.td-c.a .n{color:var(--ok)}
+.td-c.d .n{color:var(--bad)}
+.td-c.p .n{color:var(--tx3)}
+.td-src{font-size:11.5px;color:var(--tx3);line-height:1.7;margin:0 0 10px;padding:8px 10px;border-radius:9px;background:var(--glass2);border:1px solid var(--bd)}
+.td-sec{font-size:11.5px;font-weight:800;color:var(--tx2);margin:12px 0 6px;display:flex;align-items:center;gap:7px}
+.td-sec::before{content:'';width:3px;height:12px;border-radius:2px;flex:none;background:var(--ok)}
+.td-sec.d::before{background:var(--bad)}
+.td-sec.p::before,.td-sec.b::before{background:var(--tx3)}
+.td-prov{font-size:11.5px;font-weight:700;color:var(--tx2);margin:8px 0 4px}
+.td-chips{display:flex;flex-wrap:wrap;gap:6px}
+.td-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px;border-radius:9px;
+  font-size:12px;font-family:inherit;font-weight:600;cursor:pointer;
+  background:var(--glass2);border:1px solid var(--bd);color:var(--tx);
+  transition:border-color .18s,transform .18s}
+.td-chip:hover{border-color:var(--bd2);transform:translateY(-1px)}
+.td-chip:active{transform:scale(.98)}
+.td-chip .cn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-chip .fee{font-size:10.5px;font-weight:800;color:var(--op1);flex:0 0 auto}
+.td-chip .dt{font-size:10.5px;color:var(--tx3);flex:0 0 auto}
+.td-more{font-size:11.5px;color:var(--tx3);margin-top:5px}
+@media (max-width:600px){#tdMask .modal{max-height:86vh}}
+
+/* ══════════ __TREND_V11 柱状图优化：固定槽位 / 阻尼滚动 / 分层动画 / 弹框层级 ══════════ */
+.trend-wrap .trend-scroll{
+  position:relative;overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+  scrollbar-width:none;touch-action:pan-x pan-y;cursor:grab
+}
+.trend-wrap .trend-scroll.dragging{cursor:grabbing}
+.trend-wrap .trend-scroll::-webkit-scrollbar{display:none}
+/* 覆盖旧的 svg 拉伸规则：槽位宽度固定，天数增加只增加总宽 */
+.trend-wrap .trend-scroll svg{display:block;width:auto;height:auto;max-width:none;will-change:transform}
+.trend-fade{
+  position:absolute;top:0;right:0;bottom:0;width:34px;pointer-events:none;z-index:3;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.72));
+  opacity:1;transition:opacity .38s ease
+}
+[data-theme="dark"] .trend-fade{background:linear-gradient(90deg,rgba(20,26,40,0),rgba(20,26,40,.78))}
+.trend-fade::after{
+  content:'›';position:absolute;right:7px;top:50%;transform:translateY(-50%);
+  font-size:24px;font-weight:700;color:#93a6c6;animation:trendNudge 1.9s ease-in-out infinite
+}
+.trend-fade.hidden{opacity:0}
+.trend-wrap .trend-scroll::before{
+  content:'';position:absolute;top:0;left:0;bottom:0;width:26px;pointer-events:none;z-index:3;
+  background:linear-gradient(90deg,rgba(255,255,255,.85),rgba(255,255,255,0));
+  opacity:0;transition:opacity .38s ease
+}
+[data-theme="dark"] .trend-wrap .trend-scroll::before{
+  background:linear-gradient(90deg,rgba(20,26,40,.9),rgba(20,26,40,0))
+}
+.trend-wrap .trend-scroll.scrolled::before{opacity:1}
+.trend-wrap .trend-scroll .td-hit{cursor:pointer;transition:fill .2s ease}
+.trend-wrap .trend-scroll .td-hit:hover{fill:rgba(47,107,255,.06)}
+.trend-head{animation:trendHeadIn .5s cubic-bezier(.22,1,.36,1) both}
+.trend-tip{animation:trendHeadIn .5s ease .1s both}
+/* 分层入场：底纹 → 网格 → 柱体交错生长 → 柱顶数值 → 日期轴 → 今天标签 */
+.t-zebra,.t-week,.t-grid,.t-todaybg,.t-group,.t-ax{animation:trendFade .7s ease both}
+.t-bar{transform-box:fill-box;transform-origin:center bottom;
+  animation:trendGrow .72s cubic-bezier(.22,1,.36,1) both}
+.t-val{animation:trendVal .5s cubic-bezier(.22,1,.36,1) both}
+.t-todaylab{animation:trendPop .55s cubic-bezier(.22,1,.36,1) .5s both}
+.t-todaybg{animation:trendPulse 3.2s ease-in-out 1s infinite}
+.t-group-title{font-size:11px;font-weight:800;fill:var(--tx3);letter-spacing:.4px}
+@keyframes trendHeadIn{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+@keyframes trendFade{from{opacity:0}to{opacity:1}}
+@keyframes trendGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes trendVal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes trendPop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes trendPulse{0%,100%{opacity:.72}50%{opacity:1}}
+@keyframes trendNudge{0%,100%{transform:translateY(-50%) translateX(0)}50%{transform:translateY(-50%) translateX(-5px)}}
+/* 弹框层级：业务详情叠加在「当日明细」二级页之上，关闭详情后二级页仍在 */
+/* ══════════ __HS_SEARCH_V1：变化历史精细搜索弹出 ══════════ */
+.ph-hs{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ph-hs > * + *{margin-left:0}
+.hs-btn{position:relative;display:inline-flex;align-items:center;gap:6px;overflow:hidden;
+  border:1px solid var(--bd2);border-radius:999px;padding:6px 13px;cursor:pointer;
+  font-size:11.5px;font-weight:700;color:var(--ac2t);background:var(--glass2);
+  box-shadow:0 2px 10px rgba(0,60,120,.06);transition:.22s var(--ease);white-space:nowrap}
+.hs-btn::after{content:'';position:absolute;top:-40%;left:-60%;width:36%;height:180%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.42),transparent);
+  transform:skewX(-22deg);transition:left .6s ease;pointer-events:none}
+.hs-btn:hover{background:var(--glass3);border-color:var(--ac);transform:translateY(-1px);
+  box-shadow:0 6px 18px rgba(0,60,120,.12)}
+.hs-btn:hover::after{left:130%}
+.hs-btn:active{transform:scale(.97)}
+.hs-btn.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.hs-ic{font-size:15px;line-height:1;transform:rotate(-8deg);transition:transform .28s var(--ease)}
+.hs-btn.on .hs-ic{transform:rotate(0)}
+.hs-pop{position:absolute;top:calc(100% + 8px);right:0;width:min(560px,calc(100vw - 40px));
+  z-index:95;border-radius:14px;border:1px solid var(--bd2);background:var(--bg3);
+  box-shadow:0 22px 60px rgba(0,30,70,.22),0 0 0 1px rgba(255,255,255,.06) inset;
+  overflow:hidden;transform-origin:top right;animation:hsPopIn .34s cubic-bezier(.22,1,.36,1) both}
+.hs-pop[hidden]{display:none}
+.hs-pop.out{animation:hsPopOut .18s ease both;pointer-events:none}
+.hs-pop::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;z-index:3;
+  background:linear-gradient(90deg,var(--op1),var(--op2),var(--op3));border-radius:14px 14px 0 0}
+.hs-bar{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 14px;
+  border-bottom:1px solid var(--bd);background:var(--glass2)}
+.hs-mag{font-size:19px;color:var(--ac);line-height:1;transition:transform .25s var(--ease)}
+.hs-pop:focus-within .hs-mag{transform:scale(1.14) rotate(-8deg)}
+.hs-bar input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--tx);
+  font-size:13.5px;font-weight:600;padding:4px 0}
+.hs-bar input::placeholder{color:var(--tx3);font-weight:400}
+.hs-bar input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.hs-clr,.hs-x{border:0;background:transparent;color:var(--tx3);cursor:pointer;
+  width:26px;height:26px;border-radius:8px;font-size:17px;line-height:1;transition:.18s;flex:0 0 auto}
+.hs-clr:hover,.hs-x:hover{background:var(--glass3);color:var(--tx)}
+.hs-clr[hidden]{display:none}
+.hs-meta{display:flex;align-items:center;gap:7px;padding:7px 14px;font-size:11px;
+  color:var(--tx3);background:var(--glass);border-bottom:1px solid var(--bd)}
+.hs-meta b{color:var(--ac);font-weight:800}
+.hs-dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.18);flex:0 0 auto}
+.hs-dot.busy{background:var(--warn);animation:pulse 1.3s ease-in-out infinite}
+.hs-list{max-height:min(52vh,440px);overflow-y:auto;padding:6px;overscroll-behavior:contain}
+.hs-item{display:block;width:100%;text-align:left;border:1px solid transparent;border-radius:10px;
+  padding:10px 12px;margin-bottom:4px;cursor:pointer;background:transparent;color:var(--tx);
+  transition:.18s var(--ease);animation:hsItemIn .3s var(--ease) backwards}
+.hs-item:hover,.hs-item:focus-visible{background:var(--glass2);border-color:var(--bd2);
+  transform:translateX(2px);outline:0}
+.hs-itop{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.hs-name{font-size:13px;font-weight:800;line-height:1.35;word-break:break-all}
+.hs-isub{font-size:10.5px;color:var(--tx3);margin-top:3px;font-family:var(--mono,monospace)}
+.hs-isnip{font-size:11.5px;color:var(--tx2);line-height:1.5;margin-top:5px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.hs-isnip mark,.hs-name mark{background:rgba(63,111,216,.18);color:var(--ac);
+  border-radius:3px;padding:0 2px;font-weight:800}
+.hs-empty{padding:26px 16px;text-align:center;color:var(--tx3);font-size:12.5px;line-height:1.7}
+.hs-more{padding:9px;text-align:center;font-size:11.5px;color:var(--ac);cursor:pointer;font-weight:700}
+.hs-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 14px;font-size:10.5px;color:var(--tx3);border-top:1px solid var(--bd);background:var(--glass)}
+.hs-kbd{border:1px solid var(--bd2);border-radius:5px;padding:1px 5px;font-size:10px;white-space:nowrap}
+@keyframes hsPopIn{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes hsPopOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-8px) scale(.97)}}
+@keyframes hsItemIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+/* ══════════ __FS_SEARCH_V1：全国/省份资费智能搜索与分类优化 ══════════ */
+.tool{position:relative}
+.seg button[hidden],.btn[hidden],.pick[hidden]{display:none!important}
+.fs-wrap{position:relative;flex:1 1 260px;min-width:220px}
+.fs-wrap .si{transition:transform .25s var(--ease),color .25s}
+.fs-wrap:focus-within .si{transform:translateY(-50%) scale(1.16) rotate(-8deg);color:var(--ac)}
+.fs-wrap input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.fs-wrap input{padding-right:38px}
+.fs-clr{position:absolute;right:9px;top:50%;transform:translateY(-50%);z-index:2;
+  border:0;background:transparent;color:var(--tx3);cursor:pointer;
+  width:22px;height:22px;border-radius:7px;font-size:16px;line-height:1;transition:.16s}
+.fs-clr:hover{background:var(--glass3);color:var(--tx)}
+.fs-clr[hidden]{display:none}
+.fs-pop{position:absolute;top:calc(100% + 8px);left:0;width:min(620px,calc(100vw - 32px));
+  z-index:96;border-radius:14px;border:1px solid var(--bd2);background:var(--bg3);
+  box-shadow:0 22px 60px rgba(0,30,70,.22),0 0 0 1px rgba(255,255,255,.06) inset;
+  overflow:hidden;transform-origin:top left;animation:hsPopIn .32s cubic-bezier(.22,1,.36,1) both}
+.fs-pop[hidden]{display:none}
+.fs-pop.out{animation:hsPopOut .18s ease both;pointer-events:none}
+.fs-pop::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;z-index:3;
+  background:linear-gradient(90deg,var(--op1),var(--op2),var(--op3));border-radius:14px 14px 0 0}
+.fs-meta{display:flex;align-items:center;gap:7px;padding:8px 14px;font-size:11px;
+  color:var(--tx3);background:var(--glass);border-bottom:1px solid var(--bd)}
+.fs-meta b{color:var(--ac);font-weight:800}
+.fs-list{max-height:min(52vh,430px);overflow-y:auto;padding:6px;overscroll-behavior:contain}
+.fs-item{display:block;width:100%;text-align:left;border:1px solid transparent;border-radius:10px;
+  padding:10px 12px;margin-bottom:4px;cursor:pointer;background:transparent;color:var(--tx);
+  transition:.18s var(--ease);animation:hsItemIn .28s var(--ease) backwards}
+.fs-item:hover,.fs-item:focus-visible{background:var(--glass2);border-color:var(--bd2);
+  transform:translateX(2px);outline:0}
+.fs-itop{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.fs-name{font-size:13px;font-weight:800;line-height:1.35;word-break:break-all;flex:1;min-width:0}
+.fs-price{font-size:12px;font-weight:800;color:var(--ac);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fs-isub{font-size:10.5px;color:var(--tx3);margin-top:3px;font-family:var(--mono,monospace)}
+.fs-isnip{font-size:11.5px;color:var(--tx2);line-height:1.5;margin-top:5px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.fs-isnip mark,.fs-name mark{background:rgba(63,111,216,.18);color:var(--ac);
+  border-radius:3px;padding:0 2px;font-weight:800}
+.fs-empty{padding:24px 16px;text-align:center;color:var(--tx3);font-size:12.5px;line-height:1.7}
+.fs-more{padding:9px;text-align:center;font-size:11.5px;color:var(--ac);cursor:pointer;font-weight:700}
+.fs-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 14px;font-size:10.5px;color:var(--tx3);border-top:1px solid var(--bd);background:var(--glass)}
+.fs-all{color:var(--ac);font-weight:700;cursor:pointer;white-space:nowrap}
+.fs-all:hover{text-decoration:underline}
+/* 分类胶囊条 */
+.catbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px;
+  border-radius:12px;margin:0 0 12px;background:var(--glass);border:1px solid var(--bd)}
+.cat-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cat-row + .cat-row{padding-left:14px;border-left:1px solid var(--bd)}
+.cat-lb{font-size:11px;font-weight:700;color:var(--tx3);margin-right:2px;white-space:nowrap}
+.cat-chip{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:5px;
+  border:1px solid var(--bd);border-radius:999px;padding:5px 11px;cursor:pointer;
+  background:var(--glass2);color:var(--tx2);font-size:11.5px;font-weight:650;
+  transition:.2s var(--ease);white-space:nowrap}
+.cat-chip::after{content:'';position:absolute;top:-40%;left:-60%;width:36%;height:180%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);
+  transform:skewX(-22deg);transition:left .55s ease;pointer-events:none}
+.cat-chip:hover{border-color:var(--ac);color:var(--tx);transform:translateY(-1px)}
+.cat-chip:hover::after{left:130%}
+.cat-chip:active{transform:scale(.96)}
+.cat-chip.on{background:var(--ac);border-color:var(--ac);color:#fff;
+  box-shadow:0 4px 14px rgba(0,60,120,.16)}
+.cat-chip .cc-n{font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;
+  opacity:.72;padding:0 4px;border-radius:999px;background:rgba(128,128,128,.16)}
+.cat-chip.on .cc-n{background:rgba(255,255,255,.24);opacity:1}
+.cat-chip[data-cat="zero"]{border-style:dashed}
+@media(max-width:560px){
+  .fs-pop{width:calc(100vw - 32px);max-height:78vh;display:flex;flex-direction:column}
+  .fs-list{max-height:min(44vh,360px)}
+  .catbar{gap:7px;padding:9px 11px}
+  .cat-row + .cat-row{padding-left:0;border-left:0;width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  .fs-pop,.fs-pop.out,.fs-item,.cat-chip{animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
+@media(max-width:560px){
+  .hs-pop{width:calc(100vw - 40px);max-height:78vh;display:flex;flex-direction:column}
+  .hs-list{max-height:min(46vh,380px)}
+}
+#hmMask{z-index:98}
+#hmMask.on{animation:trendModalIn .32s ease}
+#hmMask.on .modal{animation:trendModalPop .34s cubic-bezier(.22,1,.36,1)}
+#tdMask.dimmed .modal{filter:brightness(.94);transition:filter .28s ease}
+@keyframes trendModalIn{from{opacity:0}to{opacity:1}}
+@keyframes trendModalPop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .trend-head,.trend-tip,.t-zebra,.t-week,.t-grid,.t-todaybg,.t-group,.t-ax,
+  .t-bar,.t-val,.t-todaylab,#hmMask.on,#hmMask.on .modal,.trend-fade::after,
+  #natMask.on,#natMask.on .modal,.nat-pv,.hs-pop,.hs-pop.out,.hs-item{
+    animation-duration:.01ms!important;animation-iteration-count:1!important
+  }
+}
+/* ══════════ __TREND_V12_FULL：标签居中 / 全量范围 / 年月分段与跨年醒目标注 ══════════ */
+/* 变化历史：省份名与分类标签垂直居中（旧内核 gap 兜底的 margin-bottom 会让整排标签上浮） */
+.tg-hd{align-items:center}
+.tg-hd .ti-r{margin-bottom:0;align-items:center}
+.tg-hd .ti-r > *{margin-bottom:0}
+/* 轴下年月分段标注：每段一个完整「YYYY年M月」，未来/跨年段蓝底醒目 */
+.t-monthlab{animation:trendVal .5s cubic-bezier(.22,1,.36,1) both}
+.t-monthlab rect{fill:rgba(127,159,191,.10);stroke:rgba(127,159,191,.22);stroke-width:1}
+.t-monthlab text{font-size:10.5px;font-weight:800;fill:var(--tx3);letter-spacing:.2px}
+.t-monthlab.emph rect{fill:rgba(47,107,255,.14);stroke:rgba(47,107,255,.45)}
+.t-monthlab.emph text{fill:#2f6bff}
+.t-monthlab.cross rect{fill:#2f6bff;stroke:#2f6bff}
+.t-monthlab.cross text{fill:#fff}
+.t-yearline{animation:trendFade .7s ease both}
+/* __TREND_V13_RANGE 粘性视口区间：随滑动按列精确显示当前可见年月日区间，跨年时蓝底白字 */
+.t-range{animation:trendFade .7s ease both}
+.t-range rect{fill:rgba(127,159,191,.12)}
+.t-range text{font-size:11.5px;font-weight:800;fill:var(--tx3);letter-spacing:.3px}
+.t-range.cross rect{fill:#2f6bff}
+.t-range.cross text{fill:#fff}
+@media (prefers-reduced-motion:reduce){
+  .t-monthlab,.t-yearline,.t-range{animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+/* __TREND_V13_RANGE：滑动时点亮当前所在的年月分段标签（沿用原胶囊色系，不改视觉语言） */
+.t-monthlab.cur rect{stroke-width:2;stroke:var(--tx3)}
+.t-monthlab.cur text{fill:var(--tx)}
+.t-monthlab.emph.cur rect{stroke:#2f6bff}
+.t-monthlab.emph.cur text{fill:#2f6bff}
+.t-monthlab.cross.cur rect{stroke:#1b47c9;stroke-width:2}
+.t-monthlab.cross.cur text{fill:#fff}
+/* __TREND_V15_SMOOTH：无限呼吸独立合成，避免带动整个 SVG 层逐帧重绘；动画定义与时长不变 */
+.t-todaybg{will-change:opacity}
 </style>
+  <!-- 业务内容共享复用层：会话级、按业务编号/套餐内容一致去重复用，不写长效缓存 -->
+  <script src="../content-cache.js"></script>
   <script src="../line-router.js"></script>
+  <script src="../parallel-sites.js"></script>
   <script src="../framework-guard.js"></script>
+<script src="../refresh-gate.js"></script>
+<script src="../stream-hash-client.js"></script>
+<script src="../bundle-client.js"></script>
 </head>
 <body>
 <div class="aurora"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
@@ -1186,48 +1451,67 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
 
     <section class="view" id="v-quanguo">
       <div class="tool glass" data-scope="q">
-        <div class="search"><span class="si">⌕</span><input type="search" data-f="search" placeholder="搜索名称 / 资费标准 / 说明关键词…"></div>
-        <button class="pick" data-pick="own" data-scope="q"><span class="pk-t">全部归属</span><i class="pk-a">▾</i></button>
-        <button class="pick" data-pick="type" data-scope="q"><span class="pk-t">全部类型</span><i class="pk-a">▾</i></button>
+        <button class="pick" id="qProv" data-pick="qprov"><span class="pk-t">全部省份</span><i class="pk-a">▾</i></button>
+        <div class="search fs-wrap" data-scope="q"><span class="si">⌕</span><input type="search" data-f="search" id="fsInputQ" autocomplete="off" spellcheck="false" placeholder="搜索业务名称、任意字段内容…（词序不限）" aria-label="搜索全国资费业务"><button class="fs-clr" type="button" aria-label="清空搜索" hidden>×</button></div>
+        <button class="pick" data-pick="own" data-scope="q" hidden><span class="pk-t">全部归属</span><i class="pk-a">▾</i></button>
+        <button class="pick" data-pick="type" data-scope="q" hidden><span class="pk-t">全部类型</span><i class="pk-a">▾</i></button>
         <div class="seg" data-f="sort">
-          <button class="on" data-s="time">最新上架</button>
+          <button class="on" data-s="smart">智能排序</button>
+          <button data-s="rel" hidden>相关度</button>
+          <button data-s="time">最新上架</button>
           <button data-s="price">按价格</button>
-          <button data-s="zero">零元业务</button>
         </div>
         <button class="btn" data-f="dir" data-dir="desc">最新在前 ↓</button>
         <span class="hint" id="qHint"></span>
-      </div>
+              <div class="fs-pop" id="fsPopQ" hidden role="dialog" aria-label="全国资费全量搜索"><div class="fs-meta" id="fsMetaQ"><i class="hs-dot"></i><span>准备检索…</span></div><div class="fs-list" id="fsListQ"></div><div class="fs-foot"><span>全文模糊匹配 · 点击直达完整业务详情</span><span class="fs-all" data-fs-all="q">在列表中查看全部 →</span></div></div>
+</div>
+      <div class="catbar glass" data-scope="q" id="catbarQ"></div>
       <div class="list" id="qList" data-scope="q"></div>
-      <div class="pagerwrap"><button class="pg nav" data-pg="first" aria-label="首页">«</button><button class="pg nav" data-pg="prev" aria-label="上一页">‹</button><div class="pager" id="qPager"></div><button class="pg nav" data-pg="next" aria-label="下一页">›</button><button class="pg nav" data-pg="last" aria-label="末页">»</button></div>
+      <div class="pagerwrap"><button class="pg nav" data-pg="first" aria-label="首页">«</button><button class="pg nav" data-pg="prev" aria-label="上一页">‹</button><div class="pager" id="qPager"></div><button class="pg nav" data-pg="next" aria-label="下一页">›</button><button class="pg nav" data-pg="last" aria-label="末页">»</button><div class="pgjump" data-scope="q"><span>跳至</span><input class="pgjump-i" type="number" min="1" step="1" inputmode="numeric" aria-label="跳转页码" placeholder="页"><button class="pgjump-b" data-pg="go" type="button">前往</button><span class="pgjump-t" id="qPageTotal"></span></div></div>
     </section>
 
     <section class="view" id="v-prov">
       <div class="tool glass" data-scope="p">
-        <div class="search"><span class="si">⌕</span><input type="search" data-f="search" placeholder="搜索名称 / 资费标准 / 说明关键词…"></div>
+        <div class="search fs-wrap" data-scope="p"><span class="si">⌕</span><input type="search" data-f="search" id="fsInputP" autocomplete="off" spellcheck="false" placeholder="搜索业务名称、任意字段内容…（词序不限）" aria-label="搜索省份资费业务"><button class="fs-clr" type="button" aria-label="清空搜索" hidden>×</button></div>
         <button class="pick" id="pvProv" data-pick="prov" data-target="pv"><span class="pk-t">北京</span><span class="pk-s"></span><i class="pk-a">▾</i></button>
-        <button class="pick" data-pick="own" data-scope="p"><span class="pk-t">全部归属</span><i class="pk-a">▾</i></button>
-        <button class="pick" data-pick="type" data-scope="p"><span class="pk-t">全部类型</span><i class="pk-a">▾</i></button>
+        <button class="pick" data-pick="own" data-scope="p" hidden><span class="pk-t">全部归属</span><i class="pk-a">▾</i></button>
+        <button class="pick" data-pick="type" data-scope="p" hidden><span class="pk-t">全部类型</span><i class="pk-a">▾</i></button>
         <div class="seg" data-f="sort">
-          <button class="on" data-s="time">最新上架</button>
+          <button class="on" data-s="smart">智能排序</button>
+          <button data-s="rel" hidden>相关度</button>
+          <button data-s="time">最新上架</button>
           <button data-s="price">按价格</button>
-          <button data-s="zero">零元业务</button>
         </div>
         <button class="btn" data-f="dir" data-dir="desc">最新在前 ↓</button>
         <span class="hint" id="pHint"></span>
-      </div>
+              <div class="fs-pop" id="fsPopP" hidden role="dialog" aria-label="省份资费全量搜索"><div class="fs-meta" id="fsMetaP"><i class="hs-dot"></i><span>准备检索…</span></div><div class="fs-list" id="fsListP"></div><div class="fs-foot"><span>全文模糊匹配 · 点击直达完整业务详情</span><span class="fs-all" data-fs-all="p">在列表中查看全部 →</span></div></div>
+</div>
+      <div class="catbar glass" data-scope="p" id="catbarP"></div>
       <div class="list" id="pList" data-scope="p"></div>
-      <div class="pagerwrap"><button class="pg nav" data-pg="first" aria-label="首页">«</button><button class="pg nav" data-pg="prev" aria-label="上一页">‹</button><div class="pager" id="pPager"></div><button class="pg nav" data-pg="next" aria-label="下一页">›</button><button class="pg nav" data-pg="last" aria-label="末页">»</button></div>
+      <div class="pagerwrap"><button class="pg nav" data-pg="first" aria-label="首页">«</button><button class="pg nav" data-pg="prev" aria-label="上一页">‹</button><div class="pager" id="pPager"></div><button class="pg nav" data-pg="next" aria-label="下一页">›</button><button class="pg nav" data-pg="last" aria-label="末页">»</button><div class="pgjump" data-scope="p"><span>跳至</span><input class="pgjump-i" type="number" min="1" step="1" inputmode="numeric" aria-label="跳转页码" placeholder="页"><button class="pgjump-b" data-pg="go" type="button">前往</button><span class="pgjump-t" id="pPageTotal"></span></div></div>
     </section>
 
     <section class="view" id="v-history">
       <div class="panel glass">
-        <div class="ph">
+        <div class="ph ph-hs">
           <h2 class="pt">资费变更时间线</h2>
           <button class="pick" id="hProv" data-pick="hprov"><span class="pk-t">全部省份</span><i class="pk-a">▾</i></button>
-          <button class="tgl" id="hTogAll" type="button">全部展开</button>
-          <span class="ps" id="hHint"></span>
-          <span class="ps" id="histPatch" aria-live="polite"><?marker name="tariff-hist-stream"></span>
+          <button class="hs-btn" id="hSearchBtn" type="button" aria-expanded="false" aria-controls="hsPanel" title="搜索全部历史变化中的业务条例"><span class="hs-ic">⌕</span><span>搜索变化</span></button>
+          <div class="hs-pop" id="hsPanel" role="dialog" aria-label="历史变化全量搜索" hidden>
+            <div class="hs-bar">
+              <span class="hs-mag">⌕</span>
+              <input type="search" id="hsInput" autocomplete="off" spellcheck="false" placeholder="搜索业务名称、任意字段内容…（词序不限）" aria-label="搜索历史变化业务条例">
+              <button class="hs-clr" id="hsClear" type="button" aria-label="清空" hidden>×</button>
+              <button class="hs-x" id="hsClose" type="button" aria-label="关闭搜索">×</button>
+            </div>
+            <div class="hs-meta" id="hsMeta"><i class="hs-dot"></i><span>准备索引…</span></div>
+            <div class="hs-list" id="hsList"></div>
+            <div class="hs-foot"><span id="hsFoot">全文模糊匹配 · 点击条目查看完整业务详情</span><span class="hs-kbd">Esc 关闭</span></div>
+          </div>
+          <span class="ps" id="hHint" hidden style="display:none"></span>
+          <span class="ps" id="histPatch" aria-live="polite" hidden style="display:none"><?marker name="tariff-hist-stream"></span>
         </div>
+        <div class="trend-wrap" id="histTrend"></div>
         <div class="tl" id="tlBox"></div>
       </div>
     </section>
@@ -1350,8 +1634,22 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
   </div>
 </div>
 
+
+<!-- 趋势图 · 当日业务明细二级页 -->
+<div class="mask" id="tdMask">
+  <div class="modal">
+    <div class="mh"><h3 id="tdTitle">当日业务明细</h3><button class="mx" id="tdX">×</button></div>
+    <div class="mb">
+      <div class="td-sum" id="tdSum"></div>
+      <div class="td-src" id="tdSrc"></div>
+      <div id="tdBody"></div>
+    </div>
+    <div class="mf"><button class="btn pri" id="tdOk">关闭</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
+<script src="../ppack-client.js"></script>
 <script>
 "use strict";
 var D = { updated:"", stats:{}, sections:[], prov_stats:{}, hunan_dist:{}, quanguo_dist:{},
@@ -1447,8 +1745,16 @@ var __provP = {}, __qP = null;
 function __ensureProv(sec, force){
   sec = sec || state.prov;
   if(__provP[sec]){ return __provP[sec]; }
+  /* 业务内容复用：同一份业务在会话内已由其他页面/板块载入过且未过期时直接复用 */
+  if(!force && window.TCC){
+    try{
+      var reused = TCC.sec(sec);
+      if(reused && reused.length){ return Promise.resolve(reused); }
+    }catch(e){}
+  }
   __provP[sec] = __loadSec(sec, force).then(function(pi){
     var items = __normItems(pi || []); __tag(items);
+    if(window.TCC){ try{ TCC.saveSec(sec, items); }catch(e){} }
     if(sec === state.prov){
       D.items = items; D._provReady = true;
       if(!D.stats.hunan_total){ D.stats.hunan_total = D.items.length; }
@@ -1463,15 +1769,30 @@ function __ensureProv(sec, force){
 }
 function __ensureQuan(force){
   if(__qP){ return __qP; }
-  __qP = __loadSec("quanguo", force).then(function(qi){
-    D.qitems = __normItems(qi || []); __tag(D.qitems); D._qReady = true;
-    if(!D.stats.quanguo_total && D.qitems){ D.stats.quanguo_total = D.qitems.length; }
-    var e2 = true;
-    for(var k2 in D.quanguo_dist){ if(D.quanguo_dist.hasOwnProperty(k2)){ e2 = false; break; } }
-    if(e2 && D.qitems){ D.quanguo_dist = __distOf(D.qitems); }
-    try{ renderList("q"); }catch(e){}
-    return D.qitems;
-  }).catch(function(){ D._qReady = true; D.qitems = null; __qP = null; return []; });
+  /* v13：全国资费改走「一省一包」流式解压；不支持流式解压 / 省份包整体不可用时
+     回退到全网板块完整数据，保证全国资费永远不空白、不缺数据。 */
+  if(force && window.PP){ PP.bootP = null; }
+  __qP = (window.PP && PP.apply ? PP.apply(PP.prov, force) : Promise.reject(new Error("no ppack")))
+    .catch(function(){
+      /* 省份包已入站任何数据时绝不回退到稀疏板块（不隐藏、不不载入）：
+         保留已入站数据，清空 __qP 与 bootP，下次导航继续补齐失败省包。 */
+      if(window.PP && D.qitems && D.qitems.length){
+        __qP = null; window.PP.bootP = null;
+        D._qReady = true; state.q.__sig = null;
+        try{ renderList("q"); }catch(e){}
+        return D.qitems;
+      }
+      return __loadSec("quanguo", force).then(function(qi){
+        D.qitems = __normItems(qi || []); __tag(D.qitems); D._qReady = true;
+        if(!D.stats.quanguo_total && D.qitems){ D.stats.quanguo_total = D.qitems.length; }
+        var e2 = true;
+        for(var k2 in D.quanguo_dist){ if(D.quanguo_dist.hasOwnProperty(k2)){ e2 = false; break; } }
+        if(e2 && D.qitems){ D.quanguo_dist = __distOf(D.qitems); }
+        state.q.__sig = null;
+        try{ renderList("q"); }catch(e){}
+        return D.qitems;
+      }).catch(function(){ D._qReady = true; D.qitems = null; __qP = null; return []; });
+    });
   return __qP;
 }
 function __tag(arr){
@@ -1548,6 +1869,63 @@ function __normItems(arr){
   });
   return o;
 }
+/* ══════════ __V19_HIST_DEDUP：变化历史业务事件全量去重 ══════════
+   台账键 = 板块|标签|业务名，标签 ∈ added/removed/modified/restored。
+   按时间升序只保留首次出现：已下线业务不会在后续抓取里再挂一次「下架」，
+   新增/修改/恢复标签同理。删除事件时同步清理该标签下的 details/dates/
+   provs/list/before/after 载荷并修正计数；不同标签互不干扰
+   （上架 → 下架是真实生命周期），清理后无变化的整条记录丢弃。
+   与后端 pipelines/business_event_dedup.py 口径严格一致，缓存旧数据也生效。 */
+function histDedupEvents(list){
+  var TYPES = ["added","removed","modified","restored"];
+  var asc = (list || []).slice().sort(function(a,b){
+    var x = String(a.ts || ""), y = String(b.ts || "");
+    return x < y ? -1 : (x > y ? 1 : 0);
+  });
+  var seen = {}, out = [];
+  asc.forEach(function(r){
+    var alive = false, kept = false;
+    (r.changes || []).forEach(function(c){
+      if(c.note){ kept = true; }
+      TYPES.forEach(function(t){
+        var nk = t + "_names", arr = c[nk];
+        if(!(arr instanceof Array) || !arr.length){ return; }
+        var keep = [], drop = {}, local = {};
+        arr.forEach(function(n){
+          var key = c.prov + "|" + t + "|" + n;
+          if(local[n]){ /* 同一记录内重复列名，只留第一个，不删载荷 */ }
+          else if(seen[key]){ drop[n] = 1; }
+          else { seen[key] = 1; local[n] = 1; keep.push(n); }
+        });
+        if(keep.length !== arr.length){
+          c[nk] = keep;
+          Object.keys(drop).forEach(function(n){
+            Object.keys(c).forEach(function(pk){
+              if(pk.indexOf(t + "_") !== 0 || pk === nk){ return; }
+              var v = c[pk];
+              if(v && typeof v === "object" && !(v instanceof Array)){
+                if(v[n] !== undefined){ delete v[n]; }
+              }else if(v instanceof Array){
+                c[pk] = v.filter(function(x){
+                  if(typeof x === "string"){ return x !== n; }
+                  return !(x && typeof x === "object" && (x.name || x.title) === n);
+                });
+              }
+            });
+          });
+          if(typeof c[t] === "number"){ c[t] = keep.length; }
+        }
+        if(keep.length){ alive = true; }
+      });
+    });
+    if(alive || kept || r.recovered){ out.push(r); }
+  });
+  out.sort(function(a,b){
+    var x = String(a.ts || ""), y = String(b.ts || "");
+    return x < y ? 1 : (x > y ? -1 : 0);
+  });
+  return out;
+}
 function __normHist(raw){
   var out = [];
   (raw || []).forEach(function(h){
@@ -1563,7 +1941,7 @@ function __normHist(raw){
       Object.keys(v).forEach(function(kk){ c[kk] = v[kk]; });
       cs.push(c);
     });
-    out.push({ ts: bjTime(h.ts), changes:cs });
+    out.push({ ts: bjTime(h.ts), recovered:!!h.recovered, changes:cs });
   });
   /* 修复「最新记录跑到最下面」：原始数据按时间升序存储（老到新），
      而渲染直接按数组顺序输出，导致最新一条排在最后。这里统一降序。 */
@@ -1571,7 +1949,7 @@ function __normHist(raw){
     var x = String(a.ts || ""), y = String(b.ts || "");
     return x < y ? 1 : (x > y ? -1 : 0);
   });
-  return out;
+  return histDedupEvents(out);
 }
 function __distOf(items){
   var d = {};
@@ -1695,8 +2073,8 @@ window.addEventListener('tariff-pack-applied', function(){
   __packAppliedTimer = setTimeout(function(){ __tariffSoftRefresh(); }, 1200);
 });
 window.addEventListener('tariff-pack-complete', function(e){
-  /* 完整包落盘后只做一次整页刷新；刷新前保存现场，由页面恢复标签/滚动节点。 */
-  if(window.__tariffReloadOnce){ window.__tariffReloadOnce(e.detail && e.detail.version); }
+  /* 完整包落盘后只做一次无刷新热更新；固定网址，现场与长效缓存全部保留。 */
+  if(window.__tariffReloadOnce){ var _d = e.detail || {}; window.__tariffReloadOnce(_d.version, _d.rev || ""); }
 });
 
 var OPS = [
@@ -1719,10 +2097,56 @@ rebuildProv();
 
 var state = {
   view:"overview", prov:"beijing", op:"broadnet",
-  q:{ search:"", own:"", type:"", sort:"time", dir:"desc", page:1 },
-  p:{ search:"", own:"", type:"", sort:"time", dir:"desc", page:1 },
+  q:{ search:"", own:"", type:"", sort:"smart", dir:"desc", page:1 },
+  p:{ search:"", own:"", type:"", sort:"smart", dir:"desc", page:1 },
   h:""
 };
+/* ── 用户设置本地持久化 ──
+   省份 / 运营商 / 历史省份 / 公告省份 / 归属 / 类型 / 排序等改动写入 localStorage，
+   刷新、重进浏览器都从本地恢复，只有用户主动清除缓存才会失效。
+   键按站点路径隔离，四站互不干扰。 */
+var PREFS_KEY = "tariffPrefs.v1:" + location.pathname.replace(/\/index\.html$/, "/");
+if(PREFS_KEY.slice(-1) !== "/"){ PREFS_KEY += "/"; }
+function savePrefs(){
+  try{
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      prov: state.prov, op: state.op, h: state.h, anProv: state.anProv,
+      q: { own: state.q.own, type: state.q.type, sort: state.q.sort, dir: state.q.dir, qprov: (window.PP ? PP.prov : "") },
+      p: { own: state.p.own, type: state.p.type, sort: state.p.sort, dir: state.p.dir }
+    }));
+  }catch(e){}
+}
+window.__tariffPrefs = { save: savePrefs, key: PREFS_KEY };
+(function restorePrefs(){
+  var raw;
+  try{ raw = JSON.parse(localStorage.getItem(PREFS_KEY) || "null"); }catch(e){ return; }
+  if(!raw || typeof raw !== "object"){ return; }
+  ["prov","op","h","anProv"].forEach(function(k){
+    if(typeof raw[k] === "string"){ state[k] = raw[k]; }
+  });
+  ["q","p"].forEach(function(sc){
+    if(!raw[sc] || typeof raw[sc] !== "object"){ return; }
+    ["own","type","sort","dir"].forEach(function(k){
+      if(typeof raw[sc][k] === "string"){ state[sc][k] = raw[sc][k]; }
+    });
+  });
+  if(raw.q && typeof raw.q.qprov === "string" && window.PP){
+    PP.prov = raw.q.qprov;
+    try{
+      var qp0 = document.getElementById("qProv");
+      if(qp0 && typeof setPickText === "function"){
+        setPickText(qp0, PP.prov ? ((window.NAME_MAP && NAME_MAP[PP.prov]) || PP.prov) : "全部省份", "");
+      }
+    }catch(e){}
+  }
+  try{
+    var hp = document.getElementById("hProv");
+    if(hp && typeof setPickText === "function"){
+      setPickText(hp, state.h ? ((window.NAME_MAP && NAME_MAP[state.h]) || state.h) : "全部省份", "");
+    }
+  }catch(e){}
+})();
+
 
 /* ---------- 工具 ---------- */
 function esc(s){
@@ -1892,7 +2316,425 @@ function filtered(scope){
   });
   return arr;
 }
+/* ══════════ __FS_SEARCH_V1：全国/省份资费智能搜索、相关度排序与分类胶囊 ══════════
+   搜索口径与 __HS_SEARCH_V1 一致：归一化去标点空白、大小写无关、空格分词全命中、
+   每词允许高比例 2-gram 容错，词序不限且不误报；相关度按「名称精确 > 名称包含 >
+   方案编号 > 全字段」分层，未搜索时按智能综合排序，分类胶囊与归属/类型双向同步。 */
+if(typeof window.TYPE_ORDER === "undefined"){
+  window.TYPE_ORDER = { "套餐": 0, "加装包": 1, "营销活动": 2, "流量包": 3, "其他业务": 4 };
+}
+var FS = {
+  q:{ idx:[], built:0, sig:"", hits:[], shown:60, open:false, timer:null, lastMs:0, zero:false,
+      uiSig:"", outSig:"", poolSig:"" },
+  p:{ idx:[], built:0, sig:"", hits:[], shown:60, open:false, timer:null, lastMs:0, zero:false,
+      uiSig:"", outSig:"", poolSig:"" }
+};
+var FS_TYPES = ["套餐", "加装包", "流量包", "营销活动", "其他业务"];
+var FS_OWNS = ["个人资费", "政企资费"];
+function fsNorm(s){
+  return String(s == null ? "" : s).toLowerCase()
+    .replace(/[\u00a0\u200b-\u200f\ufeff·、，,。；;：:！!？?（）()\[\]【】"'~|]/g, "");
+}
+function fsGrams(s, n){
+  var out = [];
+  if(!s || s.length <= n){ return s ? [s] : out; }
+  for(var i = 0; i + n <= s.length; i++){ out.push(s.slice(i, i + n)); }
+  return out;
+}
+function fsVal(v){
+  if(v === null || v === undefined){ return ""; }
+  if(typeof v === "object"){ try{ return JSON.stringify(v); }catch(e){ return String(v); } }
+  return String(v);
+}
+function fsPrep(it){
+  if(it.__fsh !== undefined){ return it; }
+  var o = it.fields || {}, parts = [it.name || ""];
+  for(var k in o){
+    if(Object.prototype.hasOwnProperty.call(o, k)){ parts.push(k, fsVal(o[k])); }
+  }
+  it.__fsh = fsNorm(parts.join("\u0001"));
+  it.__fn  = fsNorm(it.name || "");
+  it.__fc  = fsNorm(o["方案编号"] || "");
+  return it;
+}
+function fsSrc(scope){ return (scope === "q") ? (D.qitems || []) : (D.items || []); }
+function fsSourceSig(scope){
+  var src = fsSrc(scope);
+  return src.length + "/" + state.prov + "/" + (scope === "q" && window.PP ? (PP.prov || "") : "") +
+         "/" + (typeof D !== "undefined" && D.stats ? (D.stats.quanguo_total || 0) : 0);
+}
+function fsQuery(q){
+  var qn = fsNorm(q);
+  var parts = String(q || "").toLowerCase().split(/[\s,，、;；|/]+/).map(fsNorm).filter(Boolean);
+  return { qn:qn, parts:parts.length ? parts : (qn ? [qn] : []) };
+}
+function fsPartHit(hay, part){
+  if(!part){ return true; }
+  if(hay.indexOf(part) >= 0){ return true; }
+  var gs = fsGrams(part, 2);
+  if(gs.length < 2){ return false; }
+  var hit = 0;
+  for(var i = 0; i < gs.length; i++){ if(hay.indexOf(gs[i]) >= 0){ hit++; } }
+  var r = hit / gs.length;
+  return (r >= 0.65 && hit >= 2) || (gs.length === 2 && r >= 0.5 && hit >= 2);
+}
+function fsScore(it, q, qn, parts){
+  if(!parts.length){ return 0; }
+  var hay = it.__fsh, fn = it.__fn, fc = it.__fc;
+  var sum = 0, nameAll = true, hayAll = true;
+  for(var i = 0; i < parts.length; i++){
+    if(!fsPartHit(fn, parts[i])){ nameAll = false; }
+    if(!fsPartHit(hay, parts[i])){ hayAll = false; break; }
+    var p = hay.indexOf(parts[i]);
+    sum += p >= 0 ? p : 240;
+  }
+  if(!hayAll){ return 0; }
+  var s = 0;
+  if(fn === qn){ s = 1250; }
+  else if(qn && fn.indexOf(qn) >= 0){ s = 1020 - Math.min(fn.indexOf(qn), 60); }
+  else if(fc && qn && fc.indexOf(qn) >= 0){ s = 880; }
+  else if(nameAll){ s = 760; }
+  else if(qn && hay.indexOf(qn) >= 0){ s = 640 - Math.min(hay.indexOf(qn), 400) * 0.05; }
+  else { s = 480; }
+  if(nameAll){ s += 120; }
+  if(qn && fn.indexOf(qn) >= 0){ s += 80; }
+  if(qn && fc.indexOf(qn) >= 0){ s += 60; }
+  var d = dateKey(it);
+  if(d){ var age = Math.floor((Date.now() - Date.parse(d)) / 86400000); s += Math.max(0, 24 - age / 30) * 0.3; }
+  if(f(it, "资费类型") === "套餐"){ s += 8; }
+  return s - Math.min(sum, 900) * 0.01;
+}
+function fsHi(s, terms){
+  s = String(s || "");
+  var ranges = [];
+  terms.forEach(function(t){
+    if(!t){ return; }
+    var low = s.toLowerCase(), p = 0, idx;
+    while((idx = low.indexOf(t, p)) >= 0){ ranges.push([idx, idx + t.length]); p = idx + t.length; }
+  });
+  if(!ranges.length){ return esc(s); }
+  ranges.sort(function(a, b){ return a[0] - b[0] || b[1] - a[1]; });
+  var merged = [];
+  ranges.forEach(function(r){
+    var last = merged[merged.length - 1];
+    if(last && r[0] <= last[1]){ last[1] = Math.max(last[1], r[1]); }
+    else { merged.push(r.slice()); }
+  });
+  var out = "", prev = 0;
+  merged.forEach(function(r){
+    out += esc(s.slice(prev, r[0])) + "<mark>" + esc(s.slice(r[0], r[1])) + "</mark>";
+    prev = r[1];
+  });
+  return out + esc(s.slice(prev));
+}
+function fsSnippet(it, qn, parts){
+  var hay = it.__fsh, pos = -1, used = "";
+  var terms = [qn].concat(parts);
+  for(var i = 0; i < terms.length; i++){
+    var t = terms[i]; if(!t){ continue; }
+    var p = hay.indexOf(t);
+    if(p >= 0){ pos = p; used = t; break; }
+  }
+  if(pos < 0){
+    var gs = fsGrams(qn, 2);
+    for(var j = 0; j < gs.length; j++){
+      var p2 = hay.indexOf(gs[j]);
+      if(p2 >= 0){ pos = p2; used = gs[j]; break; }
+    }
+  }
+  if(pos < 0){ return esc(hay.slice(0, 100).replace(/\u0001/g, " · ")) + (hay.length > 100 ? "…" : ""); }
+  var a = Math.max(0, pos - 30), b = Math.min(hay.length, pos + Math.max(used.length + 40, 60));
+  return (a > 0 ? "…" : "") + fsHi(hay.slice(a, b), [used].concat(parts)).replace(/\u0001/g, " · ") + (b < hay.length ? "…" : "");
+}
+function fsTypeOrder(t){ return (typeof TYPE_ORDER !== "undefined" && TYPE_ORDER[t] !== undefined) ? TYPE_ORDER[t] : 90; }
+function fsTie(a, b){
+  var da = dateKey(a), db = dateKey(b);
+  if(da !== db){ return da < db ? 1 : -1; }
+  var ta = fsTypeOrder(f(a, "资费类型")), tb = fsTypeOrder(f(b, "资费类型"));
+  if(ta !== tb){ return ta - tb; }
+  var pa = priceOf(a), pb = priceOf(b);
+  if(pa !== pb){ if(pa === null){ return 1; } if(pb === null){ return -1; } return pa - pb; }
+  return String(a.name || "").localeCompare(String(b.name || ""));
+}
+function fsSmartScore(it){
+  var d = dateKey(it), days = 9999;
+  if(d){ var t = Date.parse(d); if(!isNaN(t)){ days = Math.max(0, (Date.now() - t) / 86400000); } }
+  var tScore = days < 9999 ? Math.max(0, 320 - days) / 320 * 320 : 0;
+  var ty = f(it, "资费类型");
+  var typeScore = ty === "套餐" ? 72 : (ty === "流量包" ? 48 : (ty === "加装包" ? 40 : (ty === "营销活动" ? 32 : 12)));
+  var o = it.fields || {}, full = 0;
+  ["资费标准","方案编号","国内通用流量","国内通话","宽带","适用范围","销售渠道","其他服务内容"].forEach(function(k){
+    if(o[k] && String(o[k]).trim()){ full += 6; }
+  });
+  var p = priceOf(it);
+  return tScore + typeScore + full - (p === null ? 0 : Math.min(p, 200) * 0.04);
+}
+function fsHits(scope, q, ignoreType, ignoreOwn, ignoreZero){
+  var src = fsSrc(scope), query = fsQuery(q), out = [], i, it, s;
+  var own = (state[scope].own === "全部归属") ? "" : state[scope].own;
+  var typ = (state[scope].type === "全部类型") ? "" : state[scope].type;
+  var zero = FS[scope].zero;
+  if(ignoreOwn){ own = ""; }
+  if(ignoreType){ typ = ""; }
+  if(ignoreZero){ zero = false; }
+  for(i = 0; i < src.length; i++){
+    it = src[i];
+    if(own && f(it, "归属") !== own){ continue; }
+    if(typ && f(it, "资费类型") !== typ){ continue; }
+    if(zero && priceOf(it) !== 0){ continue; }
+    if(query.parts.length){
+      fsPrep(it);
+      s = fsScore(it, query.qn, query.qn, query.parts);
+      if(s <= 0){ continue; }
+      out.push({ it:it, s:s });
+    } else {
+      out.push({ it:it, s:0 });
+    }
+  }
+  return { list:out, query:query };
+}
+function fsFiltered(scope){
+  var s = state[scope];
+  var sig = [s.search, s.own, s.type, s.sort, s.dir, FS[scope].zero ? 1 : 0, fsSourceSig(scope)].join("\u0001");
+  if(FS[scope].outSig === sig && FS[scope].out){ return FS[scope].out; }
+  var res = fsHits(scope, s.search, false, false, false).list;
+  var mode = s.sort || "smart", dir = s.dir === "asc" ? 1 : -1;
+  var arr;
+  if(mode === "rel" && s.search.trim()){
+    res.sort(function(x, y){
+      if(Math.abs(x.s - y.s) > 0.5){ return y.s - x.s; }
+      return fsTie(x.it, y.it);
+    });
+    arr = res.map(function(x){ return x.it; });
+  } else if(mode === "smart"){
+    arr = res.map(function(x){ return x.it; });
+    arr.sort(function(a, b){ var r = fsSmartScore(b) - fsSmartScore(a); return Math.abs(r) > 0.01 ? r : fsTie(a, b); });
+  } else if(mode === "price"){
+    arr = res.map(function(x){ return x.it; });
+    arr.sort(function(a, b){
+      var pa = priceOf(a), pb = priceOf(b), r;
+      if(pa === null && pb === null){ r = 0; }
+      else if(pa === null){ r = 1; }
+      else if(pb === null){ r = -1; }
+      else { r = pa - pb; }
+      return r * dir || fsTie(a, b);
+    });
+  } else if(mode === "zero"){
+    arr = res.map(function(x){ return x.it; });
+    arr.sort(function(a, b){ return fsTie(a, b) * (dir > 0 ? -1 : 1); });
+  } else {
+    arr = res.map(function(x){ return x.it; });
+    arr.sort(function(a, b){ return fsTie(a, b) * (dir > 0 ? -1 : 1); });
+  }
+  FS[scope].outSig = sig; FS[scope].out = arr;
+  s.__sig = sig; s.__out = arr;
+  return arr;
+}
+/* 分类胶囊渲染与状态同步 */
+function fsChipsHtml(scope, counts, q, qn, parts){
+  var s = state[scope], html = "";
+  html += '<span class="cat-lb">业务类型</span>';
+  html += '<button type="button" class="cat-chip' + (!s.type ? " on" : "") +
+    '" data-cat="type" data-v=""><span>全部</span><span class="cc-n">' + fmt(counts.typeAll) + "</span></button>";
+  var dynTypes = Object.keys(counts.byType);
+  dynTypes.sort(function(a, b){ return fsTypeOrder(a) - fsTypeOrder(b) || a.localeCompare(b); });
+  dynTypes.forEach(function(t){
+    if(!t || !counts.byType[t]){ return; }
+    html += '<button type="button" class="cat-chip' + (s.type === t ? " on" : "") +
+      '" data-cat="type" data-v="' + esc(t) + '"><span>' + esc(t) + '</span><span class="cc-n">' +
+      fmt(counts.byType[t]) + "</span></button>";
+  });
+  html += '<div class="cat-row" data-cat="ownrow"><span class="cat-lb">归属 / 快捷</span>';
+  html += '<button type="button" class="cat-chip' + (!s.own ? " on" : "") +
+    '" data-cat="own" data-v=""><span>全部归属</span></button>';
+  FS_OWNS.forEach(function(o){
+    if(!counts.byOwn[o] && s.own !== o){ return; }
+    html += '<button type="button" class="cat-chip' + (s.own === o ? " on" : "") +
+      '" data-cat="own" data-v="' + esc(o) + '"><span>' + esc(o.slice(0, 2)) +
+      '</span><span class="cc-n">' + fmt(counts.byOwn[o]) + "</span></button>";
+  });
+  html += '<button type="button" class="cat-chip' + (FS[scope].zero ? " on" : "") +
+    '" data-cat="zero" data-v="1"><span>零元业务</span><span class="cc-n">' + fmt(counts.zero) + "</span></button>";
+  html += "</div>";
+  return html;
+}
+function fsSyncUI(scope){
+  var s = state[scope], fs = FS[scope];
+  if(!s.search.trim() && s.sort === "rel"){ s.sort = "smart"; }
+  var srcSig = fsSourceSig(scope);
+  if(fs.poolSig !== srcSig){ fs.poolSig = srcSig; fs.sig = ""; fs.outSig = ""; }
+  var q = s.search.trim(), query = fsQuery(q), i;
+  var countSig = [q, s.own, s.type, fs.zero ? 1 : 0, srcSig].join("\u0001");
+  var counts;
+  if(fs.countSig === countSig && fs.counts){
+    counts = fs.counts;
+  } else {
+    var base = fsHits(scope, q, true, false, false);   // 统计类型：忽略类型筛选
+    var baseOwn = fsHits(scope, q, false, true, false); // 统计归属：忽略归属筛选
+    var baseZero = fsHits(scope, q, false, false, true);// 统计零元：忽略零元开关
+    counts = { typeAll:0, byType:{}, byOwn:{}, zero:0 };
+    for(i = 0; i < base.list.length; i++){
+      var it = base.list[i].it; counts.typeAll++;
+      var t = f(it, "资费类型"); if(t){ counts.byType[t] = (counts.byType[t] || 0) + 1; }
+    }
+    for(i = 0; i < baseOwn.list.length; i++){
+      var o = f(baseOwn.list[i].it, "归属"); if(o){ counts.byOwn[o] = (counts.byOwn[o] || 0) + 1; }
+    }
+    for(i = 0; i < baseZero.list.length; i++){ if(priceOf(baseZero.list[i].it) === 0){ counts.zero++; } }
+    fs.countSig = countSig; fs.counts = counts;
+  }
+  var uiSig = [q, s.own, s.type, s.sort, s.dir, fs.zero ? 1 : 0, srcSig, counts.typeAll, counts.zero].join("\u0001");
+  var bar = document.getElementById("catbar" + scope.toUpperCase());
+  if(bar && fs.uiSig !== uiSig){
+    bar.innerHTML = fsChipsHtml(scope, counts, q, query.qn, query.parts);
+    fs.uiSig = uiSig;
+  }
+  var tool = document.querySelector('.tool[data-scope="' + scope + '"]');
+  if(tool){
+    var segs = tool.querySelectorAll(".seg button");
+    for(i = 0; i < segs.length; i++){
+      var sm = segs[i].getAttribute("data-s");
+      if(sm === "rel"){ segs[i].hidden = !q; }
+      segs[i].classList.toggle("on", sm === s.sort);
+    }
+    var db = tool.querySelector('[data-f="dir"]');
+    if(db){
+      db.hidden = (s.sort === "smart" || s.sort === "rel");
+      db.setAttribute("data-dir", s.dir);
+      db.textContent = dirLabel(s.sort, s.dir);
+    }
+    var clr = tool.querySelector(".fs-clr");
+    if(clr){ clr.hidden = !q; }
+    var inp = tool.querySelector('input[data-f="search"]');
+    if(inp && inp.value !== s.search){ inp.value = s.search; }
+    var ownPick = tool.querySelector('.pick[data-pick="own"]');
+    if(ownPick){ setPickText(ownPick, s.own || "全部归属", ""); }
+    var typePick = tool.querySelector('.pick[data-pick="type"]');
+    if(typePick){ setPickText(typePick, s.type || "全部类型", ""); }
+  }
+}
+function fsInvalidate(scope){
+  FS[scope].sig = ""; FS[scope].outSig = ""; FS[scope].uiSig = ""; FS[scope].countSig = "";
+}
+function fsSetSort(scope, mode){
+  var s = state[scope];
+  s.sort = mode;
+  if(mode === "smart" || mode === "rel"){ s.dir = "desc"; }
+  s.page = 1;
+  fsSyncUI(scope);
+  renderList(scope);
+  if(FS[scope].open){ fsRender(scope); }
+}
+function fsBuild(scope){
+  var fs = FS[scope], src = fsSrc(scope), sig = fsSourceSig(scope);
+  if(fs.sig === sig && fs.built === src.length){ return; }
+  fs.sig = sig; fs.built = 0; fs.idx = [];
+  function step(){
+    var end = Math.min(fs.built + 500, src.length);
+    for(var i = fs.built; i < end; i++){ try{ fsPrep(src[i]); }catch(e){} }
+    fs.built = end;
+    if(fs.built < src.length){ setTimeout(step, 0); }
+  }
+  setTimeout(step, 0);
+}
+function fsItemHtml(scope, it, i, qn, parts){
+  var gi = (typeof it.__i === "number") ? it.__i : i;
+  var pm = priceMain(it);
+  var tag = f(it, "资费类型") || "业务";
+  var d = dateKey(it);
+  return '<button type="button" class="fs-item" data-fs-scope="' + scope + '" data-i="' + gi +
+    '" style="animation-delay:' + Math.min(i * 14, 160) + 'ms">' +
+    '<div class="fs-itop"><span class="fs-name">' + fsHi(it.name || "", parts.length ? [qn].concat(parts) : []) + "</span>" +
+    '<span class="badge ' + typeBadge(tag) + '">' + esc(tag) + "</span>" +
+    '<span class="fs-price">' + esc(pm.v) + esc(pm.u) + "</span></div>" +
+    '<div class="fs-isub">' + esc(f(it, "归属") || "—") + (d ? " · 上线 " + esc(d) : "") +
+    (f(it, "方案编号") ? " · " + esc(f(it, "方案编号")) : "") + "</div>" +
+    '<div class="fs-isnip">' + fsSnippet(it, qn, parts) + "</div></button>";
+}
+function fsRender(scope){
+  var fs = FS[scope], pop = document.getElementById("fsPop" + scope.toUpperCase());
+  var meta = document.getElementById("fsMeta" + scope.toUpperCase());
+  var box = document.getElementById("fsList" + scope.toUpperCase());
+  if(!pop || !box || !meta){ return; }
+  var q = state[scope].search.trim();
+  if(!q){
+    fs.hits = [];
+    box.innerHTML = '<div class="fs-empty">输入业务名称、方案编号或任意字段文字，例如「光猫」「200元」「宽带 尊享」<br>' +
+      '文档内任意文字均可命中，词序不限；点击结果立即查看完整业务详情</div>';
+    meta.innerHTML = '<i class="hs-dot"></i><span>已就绪 · ' + fmt(fsSrc(scope).length) + ' 条资费业务可检索</span>';
+    return;
+  }
+  var t0 = Date.now(), query = fsQuery(q), qn = query.qn, parts = query.parts;
+  var src = fsSrc(scope), hits = [], i, it, s;
+  for(i = 0; i < src.length; i++){
+    it = src[i];
+    try{ fsPrep(it); s = fsScore(it, qn, qn, parts); }catch(e){ s = 0; }
+    if(s > 0){ hits.push({ it:it, s:s }); }
+  }
+  hits.sort(function(a, b){ return Math.abs(a.s - b.s) > 0.01 ? b.s - a.s : fsTie(a.it, b.it); });
+  fs.hits = hits; fs.lastMs = Date.now() - t0;
+  meta.innerHTML = '<i class="hs-dot"></i><span>命中 <b>' + fmt(hits.length) + "</b> 条 / 全量 " +
+    fmt(src.length) + " 条 · 按相关度排序 · " + fs.lastMs + "ms</span>";
+  var n = Math.min(fs.shown, hits.length), html = "";
+  for(i = 0; i < n; i++){ html += fsItemHtml(scope, hits[i].it, i, qn, parts); }
+  if(hits.length > n){ html += '<div class="fs-more" data-fs-more="' + scope + '">继续显示剩余 ' + fmt(hits.length - n) + " 条</div>"; }
+  if(!hits.length){
+    html = '<div class="fs-empty">没有找到包含「' + esc(q) + '」的资费业务<br>试试更短的关键词，或只输入字段中的几个字</div>';
+  }
+  box.innerHTML = html;
+}
+function fsOpen(scope){
+  var pop = document.getElementById("fsPop" + scope.toUpperCase());
+  if(!pop){ return; }
+  var other = scope === "q" ? "P" : "Q";
+  var op = document.getElementById("fsPop" + other);
+  if(op && !op.hidden){ fsClose(other === "Q" ? "q" : "p"); }
+  FS[scope].open = true;
+  pop.hidden = false; pop.classList.remove("out");
+  fsBuild(scope);
+  fsRender(scope);
+}
+function fsClose(scope){
+  var pop = document.getElementById("fsPop" + scope.toUpperCase());
+  if(!pop || pop.hidden){ return; }
+  FS[scope].open = false;
+  pop.classList.add("out");
+  setTimeout(function(){ if(!FS[scope].open){ pop.hidden = true; pop.classList.remove("out"); } }, 180);
+}
+function fsOnInput(scope, val, closeOnEmpty){
+  var s = state[scope];
+  s.search = val; s.page = 1;
+  var q = val.trim();
+  if(q){
+    if(s.sort === "smart" || s.sort === "rel"){ s.sort = "rel"; }
+  } else if(s.sort === "rel"){
+    s.sort = "smart";
+  }
+  FS[scope].shown = 60;
+  fsSyncUI(scope);
+  if(q){ fsOpen(scope); }
+  else if(closeOnEmpty){ fsClose(scope); }
+  else if(FS[scope].open){ fsRender(scope); }
+  if(FS[scope].timer){ clearTimeout(FS[scope].timer); }
+  FS[scope].timer = setTimeout(function(){ renderList(scope); }, 110);
+}
+/* 旧偏好兼容：空搜索态若残留相关度排序，启动时自动回归智能排序 */
+setTimeout(function(){ ["q","p"].forEach(function(sc){
+  if(!state[sc].search.trim() && state[sc].sort === "rel"){ state[sc].sort = "smart"; }
+}); }, 0);
+function fsClear(scope){
+  var s = state[scope];
+  s.search = ""; s.own = ""; s.type = ""; s.sort = "smart"; s.dir = "desc"; s.page = 1;
+  FS[scope].zero = false;
+  fsInvalidate(scope);
+  fsSyncUI(scope);
+  fsClose(scope);
+  renderList(scope);
+}
+
 function dirLabel(sort, dir){
+  if(sort === "smart"){ return "智能综合 ↓"; }
+  if(sort === "rel"){ return "相关度优先 ↓"; }
   if(sort === "time"){ return dir === "desc" ? "最新在前 ↓" : "最早在前 ↑"; }
   return dir === "desc" ? "降序 ↓" : "升序 ↑";
 }
@@ -1988,7 +2830,15 @@ function renderList(scope){
   }
   if(scope === "p" && !D._provReady){ box.innerHTML = '<div class="empty">正在加载本省资费…</div>'; pager.innerHTML = ""; hint.textContent = ""; return; }
   if(scope === "q" && !D._qReady){ box.innerHTML = '<div class="empty">正在加载全国资费…</div>'; pager.innerHTML = ""; hint.textContent = ""; return; }
-  var arr = filtered(scope), per = 12;
+    if(scope === "q" && window.PP && PP.loading && !arr0().length){
+    var _stq = PP.status ? PP.status() : {done:0,total:0,count:0};
+    box.innerHTML = '<div class="empty">正在流式解压入站全国资费…（省包 ' + _stq.done + '/' + _stq.total + ' · 已入站 ' + fmt(_stq.count) + ' 条）</div>';
+    pager.innerHTML = ""; hint.textContent = "";
+    return;
+  }
+  function arr0(){ return (scope === "q") ? (D.qitems || []) : (D.items || []); }
+  fsSyncUI(scope);
+  var arr = fsFiltered(scope), per = (scope === "q") ? 30 : 12;
   var pages = Math.max(1, Math.ceil(arr.length / per));
   if(s.page > pages){ s.page = pages; }
   var slice = arr.slice((s.page-1)*per, s.page*per);
@@ -2000,16 +2850,21 @@ function renderList(scope){
       box.innerHTML = slice.map(function(it,i){ return cardHTML(it,i); }).join("");
     }
     hint.textContent = "共 " + fmt(arr.length) + " 条 · 第 " + s.page + "/" + pages + " 页 · 左右滑动翻页";
-    if(pager.__pages !== pages || !pager.querySelector("[data-pg]")){
-      var btns = [];
-      for(var k = 1; k <= pages; k++){
-        btns.push('<button class="pg' + (k === s.page ? " on" : "") + '" data-pg="' + k + '">' + k + "</button>");
-      }
-      pager.innerHTML = btns.join("");
-      pager.__pages = pages;
-    } else {
-      var __po = pager.querySelector(".pg.on"); if(__po){ __po.classList.remove("on"); }
-      var __pc = pager.querySelector('[data-pg="'+s.page+'"]'); if(__pc){ __pc.classList.add("on"); }
+    if(window.PP && PP.loading){
+      var _ps = PP.status ? PP.status() : {done:0,total:0};
+      hint.textContent += " · 解压入站 " + _ps.done + "/" + _ps.total + " 省包";
+    }
+    var _pt = document.getElementById(scope === "q" ? "qPageTotal" : "pPageTotal");
+    if(_pt){ _pt.textContent = "/ " + pages + " 页"; }
+
+    /* 页码只渲染当前窗（全量资费可达数百页，逐个建按钮会把工具栏卡死） */
+    var psig = pages + "|" + s.page;
+    if(pager.__sig !== psig){
+      pager.innerHTML = pgSeq(s.page, pages, 7).map(function(k){
+        return k === 0 ? '<span class="pg dots">…</span>'
+             : '<button class="pg' + (k === s.page ? " on" : "") + '" data-pg="' + k + '">' + k + "</button>";
+      }).join("");
+      pager.__sig = psig;
     }
     pager.style.justifyContent = "flex-start";
     var wrap = pager.closest ? pager.closest(".pagerwrap") : null;
@@ -2045,7 +2900,7 @@ function renderList(scope){
     if(Date.now() - st > 900){ return; }
     if(Math.abs(dx) < 55 || Math.abs(dy) >= Math.abs(dx)){ return; }
     var ps = l.id === "qList" ? "q" : "p";
-    var arr = filtered(ps), per = 12;
+    var arr = filtered(ps), per = (ps === "q") ? 30 : 12;
     var pages = Math.max(1, Math.ceil(arr.length / per));
     var np = dx < 0 ? state[ps].page + 1 : state[ps].page - 1;
     if(np < 1 || np > pages){ return; }
@@ -2062,6 +2917,8 @@ function secHtml(hi, ci, type, arr, c){
   if(!arr || !arr.length){ return ""; }
   var cls = KIND_CHIP[type] || "c-mod", ic = KIND_ICON[type] || "✎";
   var diffs = (c && c.modified_details) || {};
+  var pvKey = { pre:"added", "new":"added", back:"restored", mod:"modified", off:"removed" }[type] || "";
+  var pvMap = (c && pvKey && c[pvKey + "_provs"]) || {};
   var chips = arr.map(function(n, bi){
     var nd = (type === "mod" && diffs[n]) ? diffs[n].length : 0;
     var dt = "";
@@ -2074,10 +2931,15 @@ function secHtml(hi, ci, type, arr, c){
         dt = ad ? "上架 " + ad : "";
       }
     }
+    var pvs = pvMap[n], pvTxt = "";
+    if(pvs && pvs.length){
+      pvTxt = pvs.map(function(k){ return (window.NAME_MAP && NAME_MAP[k]) || k; }).join("、");
+    }
     return '<button class="chip ' + cls + (nd ? " has-diff" : "") + (bi >= HIST_LIMIT ? " x" : "") + '"' +
-      ' data-hi="' + hi + '" data-ci="' + ci + '" data-t="' + type + '" data-bi="' + bi + '">' +
+      ' data-hi="' + hi + '" data-ci="' + ci + '" data-t="' + type + '" data-bi="' + bi + '"' +
+      (pvTxt ? ' title="同步省份：' + esc(pvTxt) + '"' : '') + '>' +
       '<span class="cic">' + ic + '</span><span class="cn">' + esc(n) + "</span>" +
-      '<span class="cd">' + (nd ? nd + "项" : esc(dt)) + "</span></button>";
+      '<span class="cd">' + (nd ? nd + "项" : ((pvs && pvs.length) ? pvs.length + "省" : esc(dt))) + "</span></button>";
   }).join("");
   var more = "";
   if(arr.length > HIST_LIMIT){
@@ -2116,11 +2978,17 @@ function loadHistory(){
   if(HIST_LOADED){ return Promise.resolve(D.history); }
   /* 变化历史已改为按天小压缩包：优先从本地框架已落盘的小包合并，
      无小包能力/首次打开时回落普通 history.json，绝不白屏。 */
-  HIST_P = (window.__tariffHistory ? window.__tariffHistory.load()
-              : __j(DATA_BASE + "history.json")).then(function(hist){
+  /* __V20_FULL_LOAD：摘要与全量详情包一并加载，历史页打开时数据必然完整 */
+  HIST_P = Promise.all([
+    (window.__tariffHistory ? window.__tariffHistory.load()
+       : __j(DATA_BASE + "history.json")),
+    loadHistFull()
+  ]).then(function(rs){
+    var hist = rs[0];
     HIST_P = null;
     HIST_FAILS = 0;
     D.history = __normHist(hist || []);
+    applyHistFull();          /* 全量详情并入内存，HIST_DET 全量置位 */
     HIST_LOADED = true; HIST_INIT = false;
     updNavChg();
     renderHistory();
@@ -2229,6 +3097,7 @@ function provBlock(hi, ci, c, lazy){
     }
   });
   if(!n){ pills = '<span class="pill p-rst">无变化</span>'; }
+  pills += histNatSummary(c, {src:"hist", a:hi, b:ci});   /* __TREND_V17_NAT_OVERVIEW：标签右侧的「涉及省份[N]」 */
   var op = !!HIST_POPEN[hi + "_" + ci];
   var body = "";
   if(!lazy || op){ body = provBody(hi, ci, c); }
@@ -2246,6 +3115,122 @@ function provBody(hi, ci, c){
 }
 function histN(c){ return (c.added||0) + (c.removed||0) + (c.modified||0) + (c.restored||0); }
 /* 只保留有变化的省份：899 个省份块里 683 个是无变化，全渲染既占版面又拖慢页面 */
+/* __TREND_V16_NATIONAL：全国变动识别与稳定置顶（其余省份保持原有次序） */
+function histNatKey(k, nm){
+  var p = String(k || ""), n = String(nm || "");
+  return (p === "quanguo" || p === "全国" || p === "全网(全国)"
+          || n === "全国" || n === "全网(全国)"
+          || n.indexOf("全网(") === 0 || n.indexOf("全国") === 0) ? 1 : 0;
+}
+function histNational(c){ return !!histNatKey(c && c.prov, c && c.name); }
+function histNatFirst(cs){
+  var a = [], b = [];
+  (cs || []).forEach(function(x){ (histNational(x.c) ? a : b).push(x); });
+  return a.concat(b);
+}
+/* ══════════ __TREND_V17_NAT_OVERVIEW：真实抓取省份汇总 / 灰框 / 概览弹框 ══════════
+   省份名一律取自该条全国变动记录的四类 *_provs（由 history.json、日包与
+   data/hist 分片真实抓取得到），仅经 NAME_MAP 换成显示名，绝不补写或猜测。
+   灰框数字与概览列表共用 histNatProvs()，数量与内容天然一致。 */
+function histNatProvs(c){
+  var names = [];
+  if(!histNational(c)){ return names; }
+  var seen = {};
+  ["added_provs", "restored_provs", "modified_provs", "removed_provs"].forEach(function(k){
+    var m = c[k] || {};
+    Object.keys(m).forEach(function(n){
+      (m[n] || []).forEach(function(pv){
+        if(seen[pv]){ return; }
+        seen[pv] = 1;
+        names.push((window.NAME_MAP && NAME_MAP[pv]) || pv);
+      });
+    });
+  });
+  return names;
+}
+/* 灰框只写「涉及省份[N]」，N 为实际改动的省份数 */
+function histNatSummary(c, opt){
+  var names = histNatProvs(c);
+  if(!names.length){ return ""; }
+  var o = opt || {};
+  return '<button type="button" class="pill p-nat" data-nat="1"' +
+    ' data-nat-src="' + (o.src || "hist") + '"' +
+    ' data-nat-a="' + (o.a === undefined ? "" : o.a) + '"' +
+    ' data-nat-b="' + (o.b === undefined ? "" : o.b) + '"' +
+    ' title="点击查看涉及省份">涉及省份[' + names.length + ']</button>';
+}
+/* 点击时按记录坐标回到真实数据源取 c，不把省份名写死在 DOM 里 */
+function natResolve(btn){
+  var src = btn.getAttribute("data-nat-src") || "hist";
+  var a = parseInt(btn.getAttribute("data-nat-a"), 10);
+  var b = parseInt(btn.getAttribute("data-nat-b"), 10);
+  if(isNaN(a) || isNaN(b)){ return null; }
+  if(src === "std" && window.STD && STD.hist){
+    var r = STD.hist[a];
+    return (r && r.changes) ? r.changes[b] : null;
+  }
+  var h = (window.D && D.history) ? D.history[a] : null;
+  return (h && h.changes) ? h.changes[b] : null;
+}
+function natModal(){
+  var m = document.getElementById("natMask");
+  if(m){ return m; }
+  m = document.createElement("div");
+  m.className = "mask"; m.id = "natMask";
+  m.innerHTML = '<div class="modal"><div class="mh"><h3 id="natTitle">涉及省份</h3>' +
+    '<button class="mx" id="natX">×</button></div><div class="mb">' +
+    '<div class="nat-hd" id="natHead"></div><div class="nat-grid" id="natList"></div></div>' +
+    '<div class="mf"><button class="btn pri" id="natOk">关闭</button></div></div>';
+  (document.body || document.documentElement).appendChild(m);
+  return m;
+}
+function closeNatOverview(){
+  var m = document.getElementById("natMask");
+  if(m){ m.classList.remove("on"); }
+}
+function natPaint(c, meta){
+  var names = histNatProvs(c);
+  var t = document.getElementById("natTitle");
+  var head = document.getElementById("natHead");
+  var list = document.getElementById("natList");
+  if(t){ t.textContent = "涉及省份[" + names.length + "]"; }
+  if(head){
+    head.textContent = "本条全国变动记录实际抓取到 " + names.length + " 个省份发生改动" +
+      (meta ? " · " + meta : "") + "。点击外部或按 Esc 关闭。";
+  }
+  if(list){
+    if(!names.length){
+      list.innerHTML = '<div class="nat-empty">该条记录暂无省份明细</div>';
+    }else{
+      list.innerHTML = names.map(function(n, i){
+        var d = i < 14 ? i * 24 : 320;
+        return '<span class="nat-pv" style="animation-delay:' + d + 'ms">' +
+          '<span class="ix">' + (i + 1) + "</span>" + esc(n) + "</span>";
+      }).join("");
+    }
+  }
+}
+function openNatOverview(btn){
+  var c = natResolve(btn);
+  var m = natModal();
+  var src = btn.getAttribute("data-nat-src") || "hist";
+  var a = parseInt(btn.getAttribute("data-nat-a"), 10);
+  var meta = "";
+  if(src === "hist"){
+    var h = (window.D && D.history) ? D.history[a] : null;
+    if(h){ meta = String(h.ts || "").slice(0, 16); }
+  }else if(window.STD && STD.hist && STD.hist[a]){
+    meta = String(STD.hist[a].ts || "").slice(0, 16);
+  }
+  natPaint(c, meta);
+  m.classList.add("on");
+  /* 详情分片异步到达后原地刷新，保证省份名始终是实际抓取结果 */
+  if(src === "hist" && !isNaN(a) && typeof loadHistDetail === "function"){
+    loadHistDetail(a, function(){
+      if(m.classList.contains("on") && c){ natPaint(c, meta); }
+    });
+  }
+}
 function histCs(h){
   var cs = [];
   (h.changes || []).forEach(function(c, ci){
@@ -2253,7 +3238,7 @@ function histCs(h){
     if(!histN(c)){ return; }
     cs.push({ c:c, ci:ci });
   });
-  return cs;
+  return histNatFirst(cs);
 }
 function histBody(hi, cs){
   if(!cs.length){ return '<div class="ti-none">本轮全部省份均无变化</div>'; }
@@ -2314,11 +3299,1009 @@ function historyChunks(){
    先同步数据状态再返回片段序列，页面无需整页刷新即可流式更新站点。 */
 window.__tariffHistAdopt = function(entries){
   D.history = __normHist(entries || []);
+  applyHistFull();          /* __V20_FULL_LOAD：部分更新后全量详情仍在内存 */
   HIST_LOADED = true; HIST_INIT = false; HIST_P = null; HIST_FAILS = 0;
   updNavChg();
   return historyChunks();
 };
+/* ══════════ 每日总上下线业务趋势（绿红双柱 + 当日明细二级页） ══════════
+    柱状图口径（用户指定）：
+      · 历史日期：绿色 = 上架（本日真实上架 new + 预计上架 pre 并入）、
+        红色 = 下架（off）；当天上架或下架超过 1000 条目时，按数据改为深绿/深红，
+        突出大批量异常日。
+      · 未来日期：只展示预计上架，柱与柱顶数值统一使用「预计上架」蓝色标签
+        （.p-pre）同色系，不混入历史新增/下架数据；严格以北京时间今天为界。
+      · 纵轴改为对数刻度（1/10/100/1000… 十进制幂整齐网格），让个位数与
+        千位数在同一张图内都清晰可辨。
+    上架规则为「今天上架」：历史补录(back) 是往期业务、只在本日被采集到，
+    不计入本日上架，也不出现在二级页的「上架业务」区块，单独分组并记述性质。
+    数据全部来自真实历史明细，按省份累积缓存，避免小包落盘后的部分更新清零。
+    点击任一天的柱状图列，弹出与本站同款玻璃风二级页，展示当天已分类好的
+    总上架 / 总下架业务与套餐资费。 */
+var TREND_DAYS = 15;
+var TODAY_MARK = "#fde68a";   /* 「今天」小三角专用浅黄色（用户指定） */
+function trendColors(){
+  var cs = window.getComputedStyle(document.documentElement);
+  function v(n, d){ return String(cs.getPropertyValue(n) || "").trim() || d; }
+  var dark = document.documentElement.getAttribute("data-theme") === "dark";
+  /* 未来日期「预计上架」蓝柱：取 .p-pre 蓝色标签同色系；
+     超 1000 条目按数据加深为深绿/深红，柱顶数值同步同源。 */
+  var prePill = document.querySelector(".p-pre"), preTxt = "";
+  try{ if(prePill){ preTxt = window.getComputedStyle(prePill).color || ""; } }catch(e){}
+  return {
+    add: v("--ok", "#059669"), del: v("--bad", "#e11d48"),
+    addHi: dark ? "#047857" : "#065f46", addHiTxt: dark ? "#6ee7b7" : "#065f46",
+    delHi: dark ? "#be123c" : "#9f1239", delHiTxt: dark ? "#fda4af" : "#9f1239",
+    pre: dark ? "#60a5fa" : "#2563eb",
+    preTxt: preTxt || (dark ? "#bfdbfe" : "#1d4ed8"),
+    futbg: dark ? "rgba(96,165,250,.05)" : "rgba(37,99,235,.045)",
+    muted: v("--tx3", "#7c8aa5"),
+    grid: dark ? "rgba(255,255,255,.10)" : "#e7ebf2"
+  };
+}
+function trendAddDays(ymd, delta){
+  var p = String(ymd).split("-");
+  var dt = new Date(+p[0], +p[1] - 1, +p[2]);
+  dt.setDate(dt.getDate() + delta);
+  var mm = dt.getMonth() + 1, dd = dt.getDate();
+  return dt.getFullYear() + "-" + (mm < 10 ? "0" : "") + mm + "-" + (dd < 10 ? "0" : "") + dd;
+}
+/* 今天：优先北京时间日期（与站点展示口径一致），并兼容图表所用的 UTC 日期列 */
+function trendToday(){
+  var iso = new Date().toISOString();
+  var bj = String(bjTime(iso.replace("T", " ").slice(0, 19)) || "").slice(0, 10);
+  return [bj, iso.slice(0, 10)];
+}
+function trendShort(v){
+  if(v >= 10000){ return (Math.round(v / 1000) / 10) + "万"; }
+  return String(v);
+}
+/* 对数刻度：以 log(1+v) 映射，上限取不小于最大值的 10 的幂，
+   网格按 1 / 10 / 100 / 1000 … 等距分布；柱高随数量单调增长但压缩大数，
+   个位数预计上架与上千条大批量日可在同一张图内同时清晰呈现。 */
+function trendLogScale(v){
+  var m = Math.max(1, Number(v) || 1);
+  var top = Math.pow(10, Math.ceil(Math.log(m) / Math.LN10));
+  if(top < 10){ top = 10; }
+  var ticks = [], t = 1;
+  while(t <= top){ ticks.push(t); t *= 10; }
+  var denom = Math.log(1 + top);
+  return {
+    max: top, ticks: ticks,
+    frac: function(n){ return Math.log(1 + Math.max(0, n)) / denom; }
+  };
+}
+/* ── 真实统计缓存 ──────────────────────────────────────────────────────
+   小包落盘后的声明式部分更新会用「骨架 entries」覆盖 D.history（省份块只有
+   {"note":"baseline"}，没有 added_names / added_dates），若此时重新统计，
+   上架/下架与预计上架会瞬间清零。因此把扫描结果按省份累积缓存：
+   计数同日取最大值（历史只增不减），明细按「片段+省份+类型+名称」去重合并；
+   缓存为空时回源完整 history.json 补齐。 */
+var TREND_CACHE = { items:{}, preItems:{}, frag:{} };
+var TREND_FETCH = false, TREND_FEE = {};
+function trendFeeKeys(){ return ["资费标准", "套餐资费", "资费", "月费", "价格", "fee", "price"]; }
+function trendFeeOf(c, kind, name){
+  var d = (kind === "off") ? ((c.removed_details || {})[name] || null)
+        : ((c.added_details || {})[name] || (c.restored_details || {})[name] || null);
+  if(!d || typeof d !== "object"){ return ""; }
+  var o = (typeof cnFields === "function") ? cnFields(d) : d, ks = trendFeeKeys();
+  for(var i = 0; i < ks.length; i++){
+    var k = (typeof cnField === "function") ? cnField(ks[i]) : ks[i];
+    var v = o[k] || o[ks[i]];
+    if(v != null && String(v).trim() !== ""){ return String(v).trim(); }
+  }
+  return "";
+}
+function trendEntry(c, h, kind, name, day){
+  return { ts:String(h.ts || ""), prov:String(c.prov || ""), pname:String(c.name || (window.NAME_MAP && NAME_MAP[c.prov]) || c.prov || ""),
+           kind:kind, name:String(name), date:String(day || ""), fee:trendFeeOf(c, kind, name) };
+}
+/* 扫描真实历史片段，产出可直接并入缓存的增量对象 */
+function trendDayScan(hist){
+  var s = { items:{}, preItems:{}, frag:{} };
+  function put(t, d, p, e){
+    var m = t[d] || (t[d] = {}), a = m[p] || (m[p] = []);
+    a.push(e);   /* 去重与资费回填统一交给 trendAbsorb，详情分片加载后可刷新 fee */
+  }
+  (hist || []).forEach(function(h){
+    var rec = histRecDate(h.ts);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(rec)){ return; }
+    var fm = s.frag[rec] || (s.frag[rec] = {});
+    fm[String(h.ts || "")] = 1;
+    /* 计数与二级页明细同源：直接由分类条目数推导，避免「同日多片段取最大值」
+       把真实总量低估。真实数据里 added/restored/removed 与 names 长度完全一致。 */
+    (h.changes || []).forEach(function(c){
+      var prov = String(c.prov || "");
+      /* 与变化历史列表共用完全相同的分类口径（histKinds / histKindDate） */
+      var kinds = histKinds(c, rec);
+      var map = [["new", "new"], ["back", "back"], ["pre", "pre"], ["off", "off"]];
+      map.forEach(function(pair){
+        (kinds[pair[0]] || []).forEach(function(name){
+          var dt = histKindDate(c, pair[0], name);
+          var e = trendEntry(c, h, pair[0], name, dt);
+          put(s.items, rec, prov, e);
+          /* 预计上架：按标签标注的上架日期归集，绘制时并入该日绿柱 */
+          if(pair[0] === "pre" && /^\d{4}-\d{2}-\d{2}$/.test(dt)){
+            put(s.preItems, dt, prov, e);
+          }
+        });
+      });
+    });
+  });
+  return s;
+}
+function trendAbsorb(s){
+  function mergeItems(dst, src){
+    Object.keys(src || {}).forEach(function(d){
+      var t = dst[d] || (dst[d] = {});
+      Object.keys(src[d]).forEach(function(p){
+        var a = t[p] || (t[p] = []), idx = {};
+        function key(e){ return e.ts + "|" + e.prov + "|" + e.kind + "|" + e.name; }
+        a.forEach(function(e, i){ idx[key(e)] = i; });
+        src[d][p].forEach(function(e){
+          var k = key(e), j = idx[k];
+          if(j !== undefined){
+            if(!a[j].fee && e.fee){ a[j].fee = e.fee; }
+          } else { idx[k] = a.length; a.push(e); }
+        });
+      });
+    });
+  }
+  mergeItems(TREND_CACHE.items, s.items); mergeItems(TREND_CACHE.preItems, s.preItems);
+  Object.keys(s.frag || {}).forEach(function(d){
+    var t = TREND_CACHE.frag[d] || (TREND_CACHE.frag[d] = {});
+    Object.keys(s.frag[d]).forEach(function(ts){ t[ts] = 1; });
+  });
+}
+function trendEnsure(){
+  if(TREND_FETCH){ return; }
+  TREND_FETCH = true;
+  __j(DATA_BASE + "history.json").then(function(raw){
+    var list = Array.isArray(raw) ? raw : (raw && raw.history) || [];
+    trendAbsorb(trendDayScan(__normHist(list)));
+    try{ drawHistTrend(); }catch(e){}
+    try{ if(typeof trendRefreshOpen === "function"){ trendRefreshOpen(); } }catch(e){}
+  }).catch(function(){ /* 取不到基线时保留现有统计，不影响其他绘制 */ });
+}
+/* 按分类条目计数：图表柱高与二级页明细严格同源 */
+function trendItemCount(t, day, prov, kinds){
+  var m = t[day] || {}, n = 0;
+  Object.keys(m).forEach(function(p){
+    if(prov && p !== prov){ return; }
+    m[p].forEach(function(e){ if(!kinds || kinds.indexOf(e.kind) >= 0){ n++; } });
+  });
+  return n;
+}
+/* 绿色上架：只算「本日真实上架」的新增业务（new）。
+   历史补录(back)是往期业务、仅在本日被采集到，不计入本日上架；
+   预计上架(pre)按标注日期单独归集，绘制时并入同一根绿柱。 */
+function trendAddCount(day, prov){
+  return trendItemCount(TREND_CACHE.items, day, prov, ["new"]);
+}
+/* 预计上架计数：按预计上架标签标注的上架日期归集（含未来日期与往期所有月份） */
+function trendPreCount(day, prov){
+  return trendItemCount(TREND_CACHE.preItems, day, prov, null);
+}
+function trendDelCount(day, prov){ return trendItemCount(TREND_CACHE.items, day, prov, ["off"]); }
+function trendEntries(t, day, prov){
+  var m = t[day] || {}, out = [];
+  Object.keys(m).forEach(function(p){ if(!prov || p === prov){ out = out.concat(m[p]); } });
+  return out;
+}
+function trendSeries(){
+  var hist = (window.D && window.D.history) || [];
+  /* 有明细就刷新缓存，骨架数据不清零 —— 保证部分更新后统计一直生效 */
+  trendAbsorb(trendDayScan(hist));
+  var prov = (window.state && state.h) || "";
+  var t0 = trendToday()[0];
+  if(!Object.keys(TREND_CACHE.items).length && !Object.keys(TREND_CACHE.preItems).length){ trendEnsure(); }
+  /* __TREND_V12_FULL：不再截取 15 天窗口，自「本站建立日」（最早真实记录日）起
+     把全部历史逐日映射成列，用户可左右随意滑动观看；窗口终点至少覆盖今天
+     （数据滞后子站同样有今天这一列），异常未来 ts 与预计上线目标日不参与定界。 */
+  var first = "", last = "";
+  hist.forEach(function(h){
+    var day = String(h.ts || "").slice(0, 10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(day) && day <= t0){
+      if(!first || day < first){ first = day; }
+      if(!last || day > last){ last = day; }
+    }
+  });
+  Object.keys(TREND_CACHE.items).forEach(function(d){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > t0){ return; }
+    if(!first || d < first){ first = d; }
+    if(!last || d > last){ last = d; }
+  });
+  if(!first){ first = t0; }
+  if(!last || last < t0){ last = t0; }
+  /* 脏数据安全闸：异常早期日期不把图拉成无限长（两年足够覆盖任何站点历史） */
+  var cap = trendAddDays(t0, -730);
+  if(first < cap){ first = cap; }
+  var out = [], seen = {}, guard = 0, d = first;
+  while(d <= last && guard++ < 1100){
+    out.push({ day:d, add:trendAddCount(d, prov), pre:trendPreCount(d, prov),
+               del:trendDelCount(d, prov), future:false });
+    seen[d] = true;
+    d = trendAddDays(d, 1);
+  }
+  /* 未来预计上线日：历史片段里出现过该上架日期的标签，就算当天尚未到达，
+     也照样把这一列画出来，跨年/跨月目标日一并保留在独立分组里。 */
+  /* 未来日期严格以北京时间今天 t0 为界：只呈现预计上架（蓝色标签口径），
+     不混入历史新增或下架，避免未来列出现绿红柱与重复日期列。 */
+  Object.keys(TREND_CACHE.preItems).forEach(function(d){
+    if(seen[d] || d <= t0 || !(trendPreCount(d, prov) > 0)){ return; }
+    out.push({ day:d, add:0, pre:trendPreCount(d, prov), del:0, future:true });
+    seen[d] = true;
+  });
+  /* 预计上线列与连续历史列统一按「年月日数值」升序，避免任何非标准日期串
+     让字典序把跨年列排错位置。 */
+  function dayNum(d){ var p = String(d).split("-"); return (+p[0]) * 10000 + (+p[1]) * 100 + (+p[2]); }
+  out.sort(function(a, b){ return dayNum(a.day) - dayNum(b.day); });
+  return out;
+}
+/* ── 当日明细二级页 ───────────────────────────────────────────────────── */
+var TREND_OPEN_DAY = "", TREND_LOAD_SEQ = 0;
+function trendDayModal(){
+  var m = document.getElementById("tdMask");
+  if(m){ return m; }
+  m = document.createElement("div");
+  m.className = "mask"; m.id = "tdMask";
+  m.innerHTML = '<div class="modal"><div class="mh"><h3 id="tdTitle">当日业务明细</h3>'
+    + '<button class="mx" id="tdX">×</button></div><div class="mb">'
+    + '<div class="td-sum" id="tdSum"></div><div class="td-src" id="tdSrc"></div>'
+    + '<div id="tdBody"></div></div>'
+    + '<div class="mf"><button class="btn pri" id="tdOk">关闭</button></div></div>';
+  (document.body || document.documentElement).appendChild(m);
+  return m;
+}
+function closeTrendDay(){
+  var m = document.getElementById("tdMask");
+  if(m){ m.classList.remove("on"); }
+  TREND_OPEN_DAY = "";
+}
+function trendLoadDetails(day, cb){
+  var hist = (window.D && window.D.history) || [], idx = [];
+  hist.forEach(function(h, i){ if(histRecDate(h.ts) === day){ idx.push(i); } });
+  if(!idx.length || typeof loadHistDetail !== "function"){ cb(); return; }
+  var left = idx.length, done = false;
+  var fin = function(){ if(!done){ done = true; cb(); } };
+  idx.forEach(function(i){ try{ loadHistDetail(i, function(){ if(--left <= 0){ fin(); } }); }catch(e){ if(--left <= 0){ fin(); } } });
+  setTimeout(fin, 4000);   /* 分片不可用时不等死，按已有明细照常展示 */
+}
+function trendFeeFill(entry){
+  if(entry.fee){ return entry.fee; }
+  var m = TREND_FEE[entry.prov];
+  if(m && m[entry.name]){ return m[entry.name]; }
+  return "";
+}
+function trendFeeEnsure(entries, day){
+  var need = {};
+  entries.forEach(function(e){ if(!trendFeeFill(e) && e.prov){ need[e.prov] = 1; } });
+  var provs = Object.keys(need).filter(function(p){ return !TREND_FEE[p]; });
+  if(!provs.length || typeof provSnap !== "function"){ return; }
+  provs.forEach(function(p){
+    TREND_FEE[p] = {};   /* 占位，避免重复发起 */
+    provSnap(p, function(map){
+      var o = {};
+      Object.keys(map || {}).forEach(function(n){
+        var f = (typeof cnFields === "function") ? cnFields(map[n] || {}) : (map[n] || {});
+        o[n] = f["资费标准"] || f.fee || "";
+      });
+      TREND_FEE[p] = o;
+      if(TREND_OPEN_DAY === day){ trendRenderDay(day); }
+    });
+  });
+}
+function trendKindLabel(k){
+  return ({ "new":"新增上架", "back":"历史补录", "pre":"预计上架", "off":"下线停售" })[k] || "变更";
+}
+function trendKindPill(k){
+  return ({ "new":"p-add", "back":"p-rst", "pre":"p-pre", "off":"p-del" })[k] || "p-mod";
+}
+function trendDayData(day){
+  var prov = (window.state && state.h) || "";
+  /* items[day]：按「记录日」归集的当日采集明细；preItems[day]：按「标注上架日」
+     归集的预计上架构。二者分列，历史补录单独成组，不与今日上架混在一起。 */
+  var rec = trendEntries(TREND_CACHE.items, day, prov);
+  var pre = trendEntries(TREND_CACHE.preItems, day, prov);
+  var up = [], preUp = [], down = [], back = [], seen = {};
+  function add(list, e){
+    var key = e.ts + "|" + e.prov + "|" + e.kind + "|" + e.name;
+    if(seen[key]){ return; }
+    seen[key] = 1; list.push(e);
+  }
+  rec.forEach(function(e){
+    if(e.kind === "new"){ add(up, e); }
+    else if(e.kind === "off"){ add(down, e); }
+    else if(e.kind === "back"){ add(back, e); }
+    /* rec 里的 pre 是「本日采集到、标注未来上架」，其明细由 preItems 按标注日
+       给出，此处不重复计入本日的预计上架分组 */
+  });
+  pre.forEach(function(e){ if(e.kind === "pre"){ add(preUp, e); } });
+  var series = trendSeries(), row = null;
+  series.forEach(function(o){ if(o.day === day){ row = o; } });
+  var frag = Object.keys(TREND_CACHE.frag[day] || {}).length;
+  var provs = {};
+  up.concat(preUp).concat(down).concat(back).forEach(function(e){ provs[e.prov] = 1; });
+  return { up:up, preUp:preUp, down:down, back:back,
+           add:(row ? row.add : 0), pre:(row ? row.pre : 0), del:(row ? row.del : 0),
+           frag:frag, provs:Object.keys(provs).length, prov:prov };
+}
+function trendGroupHTML(title, cls, arr, day){
+  var box = "";
+  if(!arr.length){ return ""; }
+  var by = {};
+  arr.forEach(function(e){ (by[e.prov] || (by[e.prov] = [])).push(e); });
+  box += '<div class="td-sec ' + cls + '">' + title + " · " + arr.length + " 条</div>";
+  Object.keys(by).sort(function(a, b){
+    var x = (window.NAME_MAP && NAME_MAP[a]) || by[a][0].pname || a;
+    var y = (window.NAME_MAP && NAME_MAP[b]) || by[b][0].pname || b;
+    return histNatKey(b, y) - histNatKey(a, x) || (x < y ? -1 : (x > y ? 1 : 0));
+  }).forEach(function(p){
+    var list = by[p], nm = (window.NAME_MAP && NAME_MAP[p]) || list[0].pname || p;
+    box += '<div class="td-prov">' + esc(nm) + " · " + list.length + " 条</div>";
+    box += '<div class="td-chips">';
+    var cap = 60;
+    list.slice(0, cap).forEach(function(e){
+      var fee = trendFeeFill(e), dt = e.date || "";
+      box += '<button class="td-chip" data-day="' + day + '" data-ts="' + esc(e.ts) + '" data-prov="' + esc(e.prov)
+        + '" data-kind="' + e.kind + '" data-name="' + esc(e.name) + '">'
+        + '<span class="pill ' + trendKindPill(e.kind) + '">' + trendKindLabel(e.kind) + "</span>"
+        + '<span class="cn">' + esc(e.name) + "</span>"
+        + (fee ? '<span class="fee">' + esc(fee) + "</span>" : "")
+        + (dt ? '<span class="dt">' + esc(dt.slice(5)) + "</span>" : "")
+        + "</button>";
+    });
+    box += "</div>";
+    if(list.length > cap){ box += '<div class="td-more">还有 ' + (list.length - cap) + " 条，未全部展开</div>"; }
+  });
+  return box;
+}
+function trendRenderDay(day){
+  if(TREND_OPEN_DAY !== day){ return; }
+  var d = trendDayData(day);
+  document.getElementById("tdTitle").textContent = day + " 业务明细";
+  document.getElementById("tdSum").innerHTML =
+    '<div class="td-c a"><div class="n">' + trendShort(d.add) + '</div><div class="l">总上架</div></div>'
+    + '<div class="td-c d"><div class="n">' + trendShort(d.del) + '</div><div class="l">总下架</div></div>'
+    + '<div class="td-c"><div class="n">' + trendShort(d.frag) + '</div><div class="l">历史片段</div></div>'
+    + '<div class="td-c"><div class="n">' + trendShort(d.provs) + '</div><div class="l">涉及省份</div></div>'
+    + '<div class="td-c p"><div class="n">' + trendShort(d.pre) + '</div><div class="l">预计上架</div></div>';
+  document.getElementById("tdSrc").innerHTML = "数据依据：本站变化历史真实记录（全部历史片段）"
+    + (d.prov ? " · 当前筛选 " + esc((window.NAME_MAP && NAME_MAP[d.prov]) || d.prov) : " · 全部省份")
+    + " · 上架规则为本日上架；历史补录是以前的业务、只在本日被查到，"
+    + "不计入本日上架，已单独分组。点击业务名可查看资费详情。";
+  var body = trendGroupHTML("上架业务（本日新增上架）", "a", d.up, day)
+           + trendGroupHTML("预计上架（标注本日上架）", "p", d.preUp, day)
+           + trendGroupHTML("下架业务（下线停售）", "d", d.down, day)
+           + trendGroupHTML("历史补录（往期业务，仅本日被查到，不计入本日上架）", "b", d.back, day);
+  document.getElementById("tdBody").innerHTML = body ||
+    ('<div class="dfnone">' + esc("当日无上架/下架业务明细") + "</div>");
+  trendFeeEnsure(d.up.concat(d.preUp).concat(d.down).concat(d.back), day);
+}
+function trendRefreshOpen(){
+  if(TREND_OPEN_DAY){ trendRenderDay(TREND_OPEN_DAY); }
+}
+function openTrendDay(day){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))){ return; }
+  var m = trendDayModal();
+  TREND_OPEN_DAY = day;
+  var seq = ++TREND_LOAD_SEQ;
+  document.getElementById("tdTitle").textContent = day + " 业务明细";
+  document.getElementById("tdSum").innerHTML = "";
+  document.getElementById("tdSrc").innerHTML = "";
+  document.getElementById("tdBody").innerHTML = '<div class="dfnone">正在读取当日真实历史明细…</div>';
+  m.classList.add("on");
+  trendRenderDay(day);
+  trendLoadDetails(day, function(){
+    if(seq !== TREND_LOAD_SEQ || TREND_OPEN_DAY !== day){ return; }
+    trendAbsorb(trendDayScan((window.D && window.D.history) || []));
+    try{ drawHistTrend(); }catch(e){}
+    trendRenderDay(day);
+  });
+}
+/* ══════════ __TREND_V23_TAP_GUARD：滑动不误触单页弹窗 ══════════
+   td-hit 是覆盖整列、贯穿图高的透明 rect，document 冒泡级 click 委托
+   无法区分「轻点」与「横向拖动抬手」；拖动结束浏览器仍会派发一次 click，
+   于是滑动过程中频繁弹出当日明细。
+   注意：partial-stream.js 会用 streamHTMLUnsafe 重写 #tlBox，#histTrend
+   元素随之被重建；因此守卫必须绑在 document 捕获阶段并动态判定事件是否
+   落在趋势区域内，不能绑在一次性取到的容器引用上。
+   凡有实质位移、滚动量或惯性未停，就吞掉紧随其后的 click；静止轻点
+   完全保持原行为，动画与观感不变。 */
+(function(){
+  if(document.__trendTapGuard){ return; }
+  document.__trendTapGuard = 1;
+  var MOVE_LIMIT = 8, SUPPRESS_MS = 420;
+  var press = null, suppressUntil = 0, lastSc = null, lastSl = 0;
+  function pt(e){
+    var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+    return { x: t.clientX || 0, y: t.clientY || 0 };
+  }
+  function ancestors(e){
+    var n = e.target, out = [];
+    while(n && out.length < 40){ out.push(n); n = n.parentNode; }
+    return out;
+  }
+  function inTrend(e){
+    var a = ancestors(e);
+    for(var i = 0; i < a.length; i++){
+      var n = a[i];
+      if(n.id === "histTrend"){ return true; }
+      if(n.classList && (n.classList.contains("trend-scroll") || n.classList.contains("td-hit"))){ return true; }
+    }
+    return false;
+  }
+  function scOf(e){
+    var a = ancestors(e);
+    for(var i = 0; i < a.length; i++){
+      if(a[i].classList && a[i].classList.contains("trend-scroll")){ return a[i]; }
+    }
+    return null;
+  }
+  function down(e){
+    if(!inTrend(e)){ return; }
+    var p = pt(e), sc = scOf(e);
+    lastSc = sc; lastSl = sc ? sc.scrollLeft : 0;
+    press = { x:p.x, y:p.y, sl:lastSl, sc:sc, moved:false };
+  }
+  function move(e){
+    if(!press){ return; }
+    var p = pt(e);
+    if(Math.abs(p.x - press.x) > MOVE_LIMIT || Math.abs(p.y - press.y) > MOVE_LIMIT){ press.moved = true; }
+    if(press.sc && Math.abs(press.sc.scrollLeft - press.sl) > 2){ press.moved = true; }
+  }
+  function up(){
+    if(!press){ return; }
+    lastSc = press.sc || lastSc;
+    lastSl = lastSc ? lastSc.scrollLeft : 0;
+    if(press.moved){ suppressUntil = Date.now() + SUPPRESS_MS; }
+    press = null;
+  }
+  function swallow(e){
+    if(!inTrend(e)){ return; }
+    var drifting = lastSc && Math.abs(lastSc.scrollLeft - lastSl) > 3;  /* 惯性仍在滑 */
+    if(Date.now() < suppressUntil || drifting || (press && press.moved)){
+      suppressUntil = Math.max(suppressUntil, Date.now() + 120);
+      e.preventDefault(); e.stopPropagation();
+    }
+  }
+  ["pointerdown","touchstart","mousedown"].forEach(function(t){ document.addEventListener(t, down, true); });
+  ["pointermove","touchmove","mousemove"].forEach(function(t){ document.addEventListener(t, move, true); });
+  ["pointerup","pointercancel","touchend","touchcancel","mouseup"].forEach(function(t){ document.addEventListener(t, up, true); });
+  document.addEventListener("click", swallow, true);
+})();
+/* 事件委托：柱状图列点击 + 二级页关闭 + 业务条目跳详情 */
+document.addEventListener("click", function(e){
+  var n = e.target, hit = null;
+  while(n && n !== document){
+    if(n.getAttribute && n.getAttribute("data-day")){ hit = n; break; }
+    n = n.parentNode;
+  }
+  if(hit && hit.getAttribute("data-day") && (hit.getAttribute("class") || "").indexOf("td-hit") >= 0){
+    openTrendDay(hit.getAttribute("data-day")); return;
+  }
+  if(hit && (hit.getAttribute("class") || "").indexOf("td-chip") >= 0){
+    var day = hit.getAttribute("data-day"), ts = hit.getAttribute("data-ts"),
+        prov = hit.getAttribute("data-prov"), kind = hit.getAttribute("data-kind"),
+        name = hit.getAttribute("data-name");
+    var hist = (window.D && window.D.history) || [];
+    for(var i = 0; i < hist.length; i++){
+      if(String(hist[i].ts || "") !== ts){ continue; }
+      var cs = hist[i].changes || [];
+      for(var j = 0; j < cs.length; j++){
+        if(String(cs[j].prov || "") !== prov){ continue; }
+        var arr = (typeof histKinds === "function") ? (histKinds(cs[j], histRecDate(hist[i].ts))[kind] || []) : [];
+        var bi = arr.indexOf(name);
+        if(bi >= 0 && typeof openHistDetail === "function"){
+          /* 不再 closeTrendDay()：详情弹框叠加，关闭后回到二级页 */
+          try{ trendDimDay(true); openHistDetail(i, j, kind, bi); }catch(err){}
+          return;
+        }
+      }
+    }
+    if(typeof toast === "function"){ toast("该条资费详情暂不可定位"); }
+    return;
+  }
+  if(e.target && e.target.id === "tdX" || e.target && e.target.id === "tdOk"){ closeTrendDay(); return; }
+  if(e.target && e.target.id === "tdMask" && e.target.classList.contains("mask")){ closeTrendDay(); return; }
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape"){
+    var _nm = document.getElementById("natMask");
+    if(_nm && _nm.classList.contains("on") && typeof closeNatOverview === "function"){ closeNatOverview(); return; }
+    var _hm = document.getElementById("hmMask");
+    if(_hm && _hm.classList.contains("on") && typeof closeHist === "function"){ closeHist(); e.preventDefault(); return; }
+    if(TREND_OPEN_DAY){ closeTrendDay(); e.preventDefault(); }
+  }
+});
+function drawHistTrend(){
+  /* __TREND_V11：固定槽位最小宽度 + 横向阻尼滚动；隔日斑马底纹与每周一虚线分隔；
+     数值直接标在各自柱顶、日期只留日号一行、月份年份改为轴下区间标注、今天用列高亮+小标签；
+     「预计上线」未来列单独分组（虚线分隔 + 独立小标题），不再挤压连续 15 天窗口。
+     柱高仍取 trendSeries() 的真实条数，点击热区沿用 td-hit → openTrendDay 二级页。 */
+  var box = document.getElementById("histTrend");
+  if(!box){ return; }
+  var data = trendSeries();
+  var hp = (window.state && state.h) || "";
+  var scope = hp ? " · " + ((window.NAME_MAP && NAME_MAP[hp]) || hp) : "";
+  try{
+    var _hpEl = document.getElementById("hProv");
+    if(_hpEl && typeof setPickText === "function"){
+      setPickText(_hpEl, hp ? ((window.NAME_MAP && NAME_MAP[hp]) || hp) : "全部省份", "");
+    }
+  }catch(e){}
+  var c = trendColors();
+  /* 斑马/周分隔/今日高亮等新增色值随明暗主题自适应，不改动原 trendColors 口径 */
+  var dark = document.documentElement.getAttribute("data-theme") === "dark";
+  c.zebra = dark ? "rgba(255,255,255,.035)" : "#f5f8ff";
+  c.week = dark ? "rgba(255,255,255,.20)" : "#cdd8ea";
+  c.today = "#2f6bff";
+  c.todaybg = dark ? "rgba(47,107,255,.16)" : "#eef4ff";
+  c.ax = dark ? "#c8d4e8" : "#3a4a66";
+  var head = '<div class="trend-head"><span class="trend-ttl">每日总上下线业务趋势'
+    + scope + '</span><span class="trend-tip">对数刻度 · 点击日期查看当日业务明细</span></div>';
+  if(!data.length){ box.innerHTML = head + '<div class="trend-empty">暂无趋势数据</div>'; return; }
+  var narrow = (box.clientWidth || window.innerWidth) < 520;
+  var MIN_SLOT = narrow ? 46 : 48;              /* ① 槽位固定最小宽度 */
+  var PL = narrow ? 32 : 40, PR = narrow ? 8 : 12, PT = narrow ? 26 : 34;
+  var PH = narrow ? 190 : 280, AX = narrow ? 100 : 112;
+  var H = PT + PH + AX, BASE = PT + PH;
+  var GROUP_GAP = narrow ? 30 : 56;
+  var FS_NUM = narrow ? 11.5 : 13.5, FS_AX = narrow ? 12 : 14, FS_AY = narrow ? 11 : 12.5;
+  var hist = [], fut = [];
+  data.forEach(function(o){ (o.future ? fut : hist).push(o); });
+  var avail = box.clientWidth || (narrow ? 326 : 900);
+  /* 桌面容器够宽时均分放大，手机恒 46px；天数增加只增加总宽，不再挤压每列 */
+  var slot = narrow ? MIN_SLOT : Math.max(MIN_SLOT, (avail - PL - PR) / Math.max(1, hist.length));
+  var bw = slot * 0.28, gap = slot * 0.11;      /* 柱宽 / 双柱间距，留白比例恒定 */
+  var W = PL + hist.length * slot + (fut.length ? GROUP_GAP + fut.length * slot : 0) + PR;
+  var all = hist.concat(fut);
+  function xAt(k){ return k < hist.length
+    ? PL + k * slot
+    : PL + hist.length * slot + GROUP_GAP + (k - hist.length) * slot; }
+  function ccAt(k){ return xAt(k) + slot / 2; }
+  var max = 1;
+  all.forEach(function(o){
+    max = Math.max(max, o.future ? (o.pre || 0) : (o.add + (o.pre || 0)), o.del);
+  });
+  var logScale = trendLogScale(max);
+  function y(v){ return BASE - PH * logScale.frac(v); }
+  var bjToday = trendToday()[0];
+  /* 全量范围下限制逐列交错延迟，避免几百列时最后几列迟迟不入场 */
+  function dly(k, base, step){ return base + Math.min(k, 26) * step; }
+  var s = "";
+
+  /* ③ 隔日浅色斑马底纹 + 每周一一条淡虚线分隔 */
+  all.forEach(function(o, k){
+    var x = xAt(k);
+    if(k % 2 === 0){
+      s += '<rect class="t-zebra" x="' + x.toFixed(1) + '" y="' + PT
+        + '" width="' + slot.toFixed(1) + '" height="' + PH
+        + '" fill="' + c.zebra + '" style="animation-delay:' + dly(k, 0, 22) + 'ms"/>';
+    }
+    var dow = 0;
+    try{ dow = new Date(o.day + "T00:00:00").getDay(); }catch(e){}
+    if(dow === 1 && x > PL){
+      s += '<line class="t-week" x1="' + x.toFixed(1) + '" y1="' + PT + '" x2="' + x.toFixed(1)
+        + '" y2="' + BASE + '" stroke="' + c.week + '" stroke-width="1" stroke-dasharray="3 5"'
+        + ' style="animation-delay:' + dly(k, 120, 16) + 'ms"/>';
+    }
+  });
+  /* 横向网格 + Y 轴对数刻度（1/10/100/1000… 十进制幂等距） */
+  logScale.ticks.forEach(function(tv, k){
+    var yy = y(tv);
+    s += '<line class="t-grid" x1="' + PL + '" y1="' + yy.toFixed(1) + '" x2="' + (W - PR).toFixed(1)
+      + '" y2="' + yy.toFixed(1) + '" stroke="' + c.grid + '" stroke-width="1"'
+      + ' style="animation-delay:' + dly(k, 0, 55) + 'ms"/>'
+      + '<text class="t-ax" x="' + (PL - 7) + '" y="' + (yy + 4).toFixed(1)
+      + '" font-size="' + FS_AY + '" font-weight="600" fill="' + c.muted
+      + '" text-anchor="end">' + trendShort(tv) + '</text>';
+  });
+  /* ④ 今天：列高亮 + 小标签替代三角 */
+  all.forEach(function(o, k){
+    if(o.future || o.day !== bjToday){ return; }
+    var x = xAt(k);
+    s += '<rect class="t-todaybg" x="' + x.toFixed(1) + '" y="' + PT + '" width="' + slot.toFixed(1)
+      + '" height="' + (PH + AX - 8) + '" fill="' + c.todaybg + '" opacity=".8"/>';
+    var labW = narrow ? 30 : 36, labH = narrow ? 15 : 18, ly = PT - labH - 4;
+    s += '<g class="t-todaylab"><rect x="' + (ccAt(k) - labW / 2).toFixed(1) + '" y="' + ly
+      + '" width="' + labW + '" height="' + labH + '" rx="6" fill="' + c.today + '"/>'
+      + '<text x="' + ccAt(k).toFixed(1) + '" y="' + (ly + labH * 0.72).toFixed(1)
+      + '" font-size="' + (narrow ? 9 : 10.5) + '" font-weight="800" fill="#fff"'
+      + ' text-anchor="middle">今天</text></g>';
+  });
+  /* ⑤ 未来「预计上架」列单独分组：浅蓝底 + 虚线分隔 + 蓝色标签色小标题 */
+  if(fut.length){
+    var gx = PL + hist.length * slot + GROUP_GAP / 2;
+    var fx0 = PL + hist.length * slot + GROUP_GAP;
+    s += '<rect class="t-futbg" x="' + fx0.toFixed(1) + '" y="' + PT
+      + '" width="' + (fut.length * slot).toFixed(1) + '" height="' + PH
+      + '" fill="' + c.futbg + '"/>'
+      + '<line class="t-group" x1="' + gx.toFixed(1) + '" y1="' + PT + '" x2="' + gx.toFixed(1)
+      + '" y2="' + (BASE + AX - 10) + '" stroke="' + c.week + '" stroke-width="1.2" stroke-dasharray="4 5"/>'
+      + '<text class="t-group-title t-group" x="' + (gx + 8).toFixed(1) + '" y="' + (PT + 12)
+      + '" style="fill:' + c.preTxt + '">预计上架 · ' + fut.length + ' 天</text>';
+  }
+  /* ④ __TREND_V16_LOG 上架/下架双柱 + 柱顶数值：
+     · 未来日期只画一根「预计上架」蓝柱（与 .p-pre 蓝色标签同色系）；
+     · 历史日期当天上架/下架 > 1000 条目按数据改为深绿/深红；
+     · 柱高按对数刻度 y(v)，柱顶数值与柱色同源。 */
+  var bars = "", vals = "";
+  var BIG = 1000;
+  all.forEach(function(o, k){
+    var cc = ccAt(k), xA = cc - bw - gap / 2, xD = cc + gap / 2;
+    var up = o.future ? (o.pre || 0) : (o.add + (o.pre || 0));
+    var delay = dly(k, 90, 34);
+    var pairs = o.future
+      ? [[up, cc - bw * 0.62, bw * 1.24, c.pre, c.preTxt, "预计上架", ".94"]]
+      : [[up, xA, bw, up > BIG ? c.addHi : c.add, up > BIG ? c.addHiTxt : c.add, "上架", "1"],
+         [o.del, xD, bw, o.del > BIG ? c.delHi : c.del, o.del > BIG ? c.delHiTxt : c.del, "下架", "1"]];
+    pairs.forEach(function(p, pi){
+      var v = p[0], bx = p[1], bwi = p[2], col = p[3], tcol = p[4];
+      if(v > 0){
+        bars += '<rect class="t-bar" x="' + bx.toFixed(1) + '" y="' + y(v).toFixed(1)
+          + '" width="' + bwi.toFixed(1) + '" height="' + (BASE - y(v)).toFixed(1)
+          + '" rx="' + (narrow ? 2.5 : 3.5) + '" fill="' + col + '" opacity="' + p[6]
+          + '" style="animation-delay:' + delay + 'ms"><title>' + o.day + ' ' + p[5] + ' ' + trendShort(v) + '</title></rect>';
+        vals += '<text class="t-val" x="' + (bx + bwi / 2).toFixed(1) + '" y="' + (y(v) - 7).toFixed(1)
+          + '" font-size="' + FS_NUM + '" font-weight="800" fill="' + tcol
+          + '" text-anchor="middle" style="animation-delay:' + (delay + 220) + 'ms">' + trendShort(v) + '</text>';
+      } else if(pi === 0 && !o.future){
+        vals += '<text class="t-val" x="' + (bx + bwi / 2).toFixed(1) + '" y="' + (BASE - 6)
+          + '" font-size="' + (FS_NUM - 2) + '" font-weight="700" fill="' + c.muted
+          + '" text-anchor="middle" style="animation-delay:' + (delay + 220) + 'ms">0</text>';
+      }
+    });
+  });
+  /* ④ 日期只留日号一行；月份/年份改为轴下区间标注（粘性，随视口定位） */
+  var axis = "";
+  all.forEach(function(o, k){
+    var dd = Number(o.day.slice(8, 10)), dl = String(dd);
+    var isToday = (o.day === bjToday && !o.future);
+    axis += '<text class="t-ax" x="' + ccAt(k).toFixed(1) + '" y="' + (BASE + (narrow ? 21 : 24))
+      + '" font-size="' + FS_AX + '" font-weight="' + (isToday ? "800" : "700")
+      + '" fill="' + (isToday ? c.today : c.ax) + '" text-anchor="middle"'
+      + ' style="animation-delay:' + dly(k, 180, 20) + 'ms">' + dl + '</text>';
+  });
+  /* __TREND_V12_FULL 年月分段标注：按 YYYY-MM 分组，在日号下方逐段标注完整年月；
+     未来「预计上线」分组与跨年月份用醒目蓝底 + 竖向虚线强调，滑动时随列移动。
+     单列月份（如跨年的 2027 年段）标签交错两行，避免相邻窄段互相遮挡。 */
+  var segs = [], prevYY = "";
+  all.forEach(function(o, k){
+    var mk2 = o.day.slice(0, 7), q = segs[segs.length - 1];
+    if(!q || q.mk !== mk2 || q.future !== !!o.future){ segs.push({ mk:mk2, k0:k, k1:k, future:!!o.future }); }
+    else { q.k1 = k; }
+  });
+  var LAB_H = narrow ? 17 : 20, LAB_Y = BASE + (narrow ? 32 : 38);
+  segs.forEach(function(g, gi){
+    var x0 = xAt(g.k0), x1 = xAt(g.k1) + slot;
+    var yy = g.mk.slice(0, 4), mm = Number(g.mk.slice(5, 7));
+    var cross = (prevYY !== "" && yy !== prevYY), emph = g.future || cross;
+    var lw = Math.min(narrow ? 92 : 104, Math.max(narrow ? 62 : 72, x1 - x0));
+    var cx2 = Math.min(W - PR - lw / 2, Math.max(PL + lw / 2, (x0 + x1) / 2));
+    var ly = LAB_Y + (gi % 2 ? LAB_H + 3 : 0);
+    axis += '<g class="t-monthlab' + (cross ? ' cross' : (emph ? ' emph' : ''))
+      + '" data-mk="' + g.mk + '" data-k0="' + g.k0 + '" data-k1="' + g.k1
+      + '" style="animation-delay:' + dly(g.k0, 360, 18) + 'ms">'
+      + '<rect x="' + (cx2 - lw / 2).toFixed(1) + '" y="' + ly + '" width="' + lw.toFixed(1)
+      + '" height="' + LAB_H + '" rx="' + (LAB_H / 2) + '"/>'
+      + '<text x="' + cx2.toFixed(1) + '" y="' + (ly + LAB_H * 0.72).toFixed(1)
+      + '" text-anchor="middle">' + yy + '年' + mm + '月</text></g>';
+    if(cross){
+      axis += '<line class="t-yearline" x1="' + x0.toFixed(1) + '" y1="' + PT
+        + '" x2="' + x0.toFixed(1) + '" y2="' + (BASE + AX - 12)
+        + '" stroke="' + c.today + '" stroke-width="1.4" stroke-dasharray="5 4" opacity=".45"/>';
+    }
+    prevYY = yy;
+  });
+  /* __TREND_V13_RANGE 粘性视口区间标注：随滚动按列精确显示当前可见「年月日」区间，
+     跨年时两侧保留完整年份并蓝底白字明显标注 */
+  axis += '<g id="rangeLabel" class="t-range" style="animation-delay:420ms">'
+    + '<rect x="0" y="' + (H - (narrow ? 26 : 29)) + '" width="0" height="' + (narrow ? 20 : 23)
+    + '" rx="10"/><text x="0" y="' + (H - (narrow ? 11 : 13)) + '" text-anchor="middle"></text></g>';
+  /* 每列透明热区：点击柱状图弹出当日业务明细二级页 */
+  var hits = "";
+  all.forEach(function(o, k){
+    hits += '<rect class="td-hit" data-day="' + o.day + '" x="' + xAt(k).toFixed(1) + '" y="' + PT
+      + '" width="' + slot.toFixed(1) + '" height="' + (H - PT).toFixed(1)
+      + '"><title>' + o.day + ' · 点击查看当日业务明细</title></rect>';
+  });
+  var old = box.querySelector(".trend-scroll");
+  var keep = old ? old.scrollLeft : 0;
+  box.innerHTML = head + '<div class="trend-scroll" id="trendScroll"><svg width="' + W.toFixed(1)
+    + '" height="' + H + '" viewBox="0 0 ' + W.toFixed(1) + ' ' + H
+    + '" role="img" aria-label="每日总上下线业务趋势柱状图（对数刻度；绿上架 / 红下架，超1000条目加深；未来日期蓝色预计上架，可左右滑动查看其他日期）">'
+    + s + bars + vals + axis + hits + '</svg><div class="trend-fade" id="trendFade"></div></div>';
+  var sc = document.getElementById("trendScroll");
+  if(sc){
+    /* __TREND_V13_RANGE：缓存每列中心，供粘性标注按列二分精确判定可见首末日 */
+    sc.__trendGeo = all.map(function(o, k){ return { d:o.day, c:xAt(k) + slot / 2 }; });
+    /* __TREND_V15_SMOOTH：缓存滚动所需 DOM 与几何，避免每帧查询与无效写入（观感不变） */
+    var rg = document.getElementById("rangeLabel");
+    sc.__trendRefs = {
+      f: document.getElementById("trendFade"), svg: sc.querySelector("svg"),
+      g: rg, bg: rg ? rg.querySelector("rect") : null, tx: rg ? rg.querySelector("text") : null,
+      months: Array.prototype.map.call(sc.querySelectorAll(".t-monthlab"), function(el){
+        return { el:el, k0:+el.getAttribute("data-k0"), k1:+el.getAttribute("data-k1"), cur:false };
+      })
+    };
+    sc.__trendLast = { fade:"", scrolled:null, txt:"", cls:"", x:"", w:"", txX:"", fs:"", ki:-1 };
+    /* __TREND_V15_SMOOTH：一次性入场动画完整播完后释放动画对象（终态与基础样式一致，观感不变）；
+       无限动画（今天列呼吸 trendPulse / 渐隐箭头 trendNudge）与弹框动画保留 */
+    sc.addEventListener("animationend", function(e){
+      var an = e.animationName || "", t = e.target;
+      if(t && t.style && an !== "trendPulse" && an !== "trendNudge"
+         && an !== "trendModalIn" && an !== "trendModalPop"){ t.style.animation = "none"; }
+    });
+    /* __TREND_V15_SMOOTH：兜底——最长入场动画约 1.3s，播完后统一释放动画对象，
+       旧内核不派发 animationend 时同样生效；终态与基础样式一致，观感不变 */
+    var animEls = Array.prototype.slice.call(sc.querySelectorAll(
+      ".t-zebra,.t-week,.t-grid,.t-group,.t-ax,.t-bar,.t-val,.t-todaylab,.t-monthlab,.t-yearline,.t-range"));
+    setTimeout(function(){
+      for(var z = 0; z < animEls.length; z++){
+        var el = animEls[z];
+        if(el.style && sc.contains(el)){ el.style.animation = "none"; }
+      }
+    }, 1600);
+    /* __TREND_V17_TODAY_CENTER：打开/刷新后进入柱状图一律以「今天」列居中。
+       站点默认视图为概览，首绘发生在 #v-history 隐藏态（clientWidth=0），
+       旧逻辑只在 !old 时居中并把 scrollLeft 钉在 0；切进历史或刷新恢复视图时
+       old 已存在而沿用 keep=0，用户看到的是本站建立日。现在缓存几何与待办标记，
+       由 trendCenterToday 在视图可见、布局就绪后完成居中；用户主动滑动后的位置
+       在小包重绘时仍被尊重。 */
+    var maxL = Math.max(0, sc.scrollWidth - sc.clientWidth), ti = -1;
+    for(var q = 0; q < all.length; q++){
+      if(!all[q].future && all[q].day === bjToday){ ti = q; break; }
+    }
+    var vw = sc.clientWidth || box.clientWidth || window.innerWidth;
+    var openGoal = ti >= 0 ? (xAt(ti) + slot / 2 - vw / 2) : maxL;
+    sc.__trendTodayGoal = Math.max(0, Math.min(maxL, openGoal));
+    sc.__trendTodayVisible = !!(sc.clientWidth || box.clientWidth);
+    if(!old || sc.__trendNeedCenter || window.__trendCenterPending){
+      if(sc.__trendTodayVisible){
+        sc.scrollLeft = sc.__trendTodayGoal;
+        sc.__trendNeedCenter = false;
+        window.__trendCenterPending = false;
+      } else {
+        sc.scrollLeft = 0;
+        sc.__trendNeedCenter = true;
+      }
+    } else { sc.scrollLeft = keep; }
+    trendUpdateFade(sc); trendAttachDamped(sc);
+  }
+}
+/* __TREND_V17_TODAY_CENTER：进入/刷新恢复「变化历史」时，柱状图今日列瞬时居中。
+   监听视图可见性而非单次渲染，确保隐藏态首绘、异步历史包到达、
+   sessionStorage 现场恢复等任意顺序都能落到「今天」居中；
+   用户手动滑动后的横向位置不会被后续数据小包重绘抢占。 */
+function trendCenterToday(force){
+  var box = document.getElementById("histTrend");
+  var sc = document.getElementById("trendScroll");
+  var hv = document.getElementById("v-history");
+  if(!box || !hv || !hv.classList.contains("on")){
+    window.__trendCenterPending = true;
+    if(sc){ sc.__trendNeedCenter = true; }
+    return false;
+  }
+  if(!sc || !sc.clientWidth){
+    window.__trendCenterPending = true;
+    if(sc){ sc.__trendNeedCenter = true; }
+    return false;
+  }
+  if(!force && !sc.__trendNeedCenter && !window.__trendCenterPending && sc.__trendCentered){ return true; }
+  var goal = sc.__trendTodayGoal;
+  if(goal === undefined || goal === null){
+    var geo = sc.__trendGeo || [], today = trendToday()[0], ti = -1;
+    for(var i = 0; i < geo.length; i++){ if(geo[i].d === today){ ti = i; break; } }
+    var maxL = Math.max(0, sc.scrollWidth - sc.clientWidth);
+    goal = ti >= 0 ? (geo[ti].c - sc.clientWidth / 2) : maxL;
+    goal = Math.max(0, Math.min(maxL, goal));
+    sc.__trendTodayGoal = goal;
+  }
+  var maxNow = Math.max(0, sc.scrollWidth - sc.clientWidth);
+  sc.scrollLeft = Math.max(0, Math.min(maxNow, goal));
+  sc.__trendNeedCenter = false;
+  sc.__trendCentered = true;
+  window.__trendCenterPending = false;
+  trendUpdateFade(sc);
+  return true;
+}
+(function(){
+  var hv = document.getElementById("v-history");
+  if(!hv || !window.MutationObserver){ return; }
+  new MutationObserver(function(){
+    if(!hv.classList.contains("on")){ return; }
+    window.__trendCenterPending = true;
+    var sc = document.getElementById("trendScroll");
+    if(sc){ sc.__trendNeedCenter = true; }
+    var run = function(){ trendCenterToday(true); };
+    if(window.requestAnimationFrame){ requestAnimationFrame(function(){ requestAnimationFrame(run); }); }
+    else { setTimeout(run, 30); }
+  }).observe(hv, { attributes:true, attributeFilter:["class"] });
+})();
+/* ② 滚动渐隐提示 + 区间标注跟随视口 */
+function trendUpdateFade(sc){
+  var R = sc.__trendRefs, S = sc.__trendLast;
+  if(!R || !S){ return; }
+  /* __TREND_V15_SMOOTH：只在状态变化时写 className，滚动帧不再触发样式重算 */
+  var want = "trend-fade" + (sc.scrollLeft >= sc.scrollWidth - sc.clientWidth - 2 ? " hidden" : "");
+  if(S.fade !== want && R.f){ R.f.className = want; S.fade = want; }
+  var scrolled = sc.scrollLeft > 4;
+  if(S.scrolled !== scrolled){
+    sc.className = scrolled
+      ? (sc.className.indexOf("scrolled") < 0 ? sc.className + " scrolled" : sc.className)
+      : sc.className.replace(/\s*scrolled/g, "");
+    S.scrolled = scrolled;
+  }
+  trendUpdateRange(sc);
+}
+/* __TREND_V13_RANGE 粘性年月日标注：按列中心二分取视口内首末日，
+   滑动时按列步进实时更新；同年同月省略重复前缀，跨年两侧完整年份并醒目强调，
+   同时点亮当前所在的轴下年月分段标签。UI 沿用原有胶囊样式。
+   __TREND_V15_SMOOTH：DOM 引用与上次状态缓存，滚动帧只在真正变化时写入。 */
+function trendUpdateRange(sc){
+  var R = sc.__trendRefs, S = sc.__trendLast;
+  if(!R || !S){ return; }
+  var g = R.g, bg = R.bg, tx = R.tx;
+  if(!g || !bg || !tx){ return; }
+  var geo = sc.__trendGeo;
+  if(!geo || !geo.length){ return; }
+  var L = sc.scrollLeft, vw = sc.clientWidth || window.innerWidth, Rr = L + vw;
+  /* 列中心落在视口内才算可见：二分找首末索引，避免边缘半露列造成月份误判 */
+  var lo = 0, hi = geo.length, m;
+  while(lo < hi){ m = (lo + hi) >> 1; if(geo[m].c < L){ lo = m + 1; } else { hi = m; } }
+  var i0 = lo;
+  lo = 0; hi = geo.length;
+  while(lo < hi){ m = (lo + hi) >> 1; if(geo[m].c <= Rr){ lo = m + 1; } else { hi = m; } }
+  var i1 = lo - 1;
+  if(i1 < i0){ return; }
+  var a = geo[i0].d, b = geo[i1].d;
+  function full(d){ return d.slice(0, 4) + "年" + Number(d.slice(5, 7)) + "月" + Number(d.slice(8, 10)) + "日"; }
+  function md(d){ return Number(d.slice(5, 7)) + "月" + Number(d.slice(8, 10)) + "日"; }
+  var cross = a.slice(0, 4) !== b.slice(0, 4), txt;
+  if(i0 === i1){ txt = full(a); }
+  else if(cross){ txt = full(a) + " — " + full(b); }
+  else if(a.slice(0, 7) === b.slice(0, 7)){
+    txt = a.slice(0, 4) + "年" + Number(a.slice(5, 7)) + "月" + Number(a.slice(8, 10))
+      + "日 — " + Number(b.slice(8, 10)) + "日";
+  }
+  else { txt = a.slice(0, 4) + "年" + md(a) + " — " + md(b); }
+  /* 当前视口中心所在的年月分段标签轻微加亮，与下方标签精准对应 */
+  var mid = L + vw / 2, ki = i0;
+  while(ki + 1 <= i1 && Math.abs(geo[ki + 1].c - mid) < Math.abs(geo[ki].c - mid)){ ki++; }
+  if(S.ki !== ki){
+    for(var j = 0; j < R.months.length; j++){
+      var mm = R.months[j];
+      var cls = mm.el.getAttribute("class") || "", has = cls.indexOf(" cur") >= 0;
+      var want = (ki >= mm.k0 && ki <= mm.k1);
+      if(has !== want){ mm.el.setAttribute("class", want ? cls + " cur" : cls.replace(/\s*cur/g, "")); }
+      mm.cur = want;
+    }
+    S.ki = ki;
+  }
+  /* 按字符宽度估算（汉字 1em / 数字与符号约 .58em），长文本自动缩小字号防溢出 */
+  var em = 0;
+  for(var i = 0; i < txt.length; i++){ em += /[\u4e00-\u9fa5]/.test(txt.charAt(i)) ? 1 : 0.58; }
+  var narrow = vw < 520;
+  var w = Math.min(vw - 16, Math.max(narrow ? 96 : 120, em * (narrow ? 10.5 : 12) + 22));
+  var cx2 = L + vw / 2;
+  var fs = Math.max(9, Math.min(narrow ? 11.5 : 12, (w - 18) / em));
+  /* __TREND_V15_SMOOTH：逐项比对，只有变化才落到 DOM */
+  var cls2 = "t-range" + (cross ? " cross" : "");
+  var bx = (cx2 - w / 2).toFixed(1), bw2 = w.toFixed(1), txX = cx2.toFixed(1), fsx = fs.toFixed(1) + "px";
+  if(S.cls !== cls2){ g.setAttribute("class", cls2); S.cls = cls2; }
+  if(S.x !== bx){ bg.setAttribute("x", bx); S.x = bx; }
+  if(S.w !== bw2){ bg.setAttribute("width", bw2); S.w = bw2; }
+  if(S.txX !== txX){ tx.setAttribute("x", txX); S.txX = txX; }
+  if(S.fs !== fsx){ tx.style.fontSize = fsx; S.fs = fsx; }
+  if(S.txt !== txt){ tx.textContent = txt; S.txt = txt; }
+}
+/* ② 阻尼感：拖拽阻力 + 惯性衰减 + 边缘橡皮筋回弹 + 滚轮低通跟随 */
+function trendAttachDamped(sc){
+  if(!sc || sc.getAttribute("data-damped")){ return; }
+  sc.setAttribute("data-damped", "1");
+  var FRICTION = 0.93, DRAG = 0.86, EDGE = 0.32;
+  var down = false, lx = 0, lt = 0, v = 0, raf = 0, rubber = 0, spring = 0, goal = null;
+  function maxL(){ return Math.max(0, sc.scrollWidth - sc.clientWidth); }
+  var svgEl = (sc.__trendRefs && sc.__trendRefs.svg) || sc.querySelector("svg"), lastR = null;
+  /* __TREND_V15_SMOOTH：橡皮筋位移未变化时不写 transform，避免滚动帧重复触发 SVG 层合成 */
+  function setRubber(r){
+    rubber = r;
+    if(lastR !== null && Math.abs(lastR - r) < 0.01){ return; }
+    lastR = r;
+    if(svgEl){ svgEl.style.transform = "translateX(" + r.toFixed(2) + "px)"; }
+  }
+  function stop(){ if(raf){ cancelAnimationFrame(raf); raf = 0; } if(spring){ cancelAnimationFrame(spring); spring = 0; } }
+  function glide(){
+    if(Math.abs(v) < 0.02 && Math.abs(rubber) < 0.3){ setRubber(0); raf = 0; return; }
+    var next = sc.scrollLeft - v * 16;
+    if(next < 0){ setRubber(Math.max(-46, (0 - next) * EDGE * -1)); next = 0; }
+    else if(next > maxL()){ setRubber(Math.min(46, (next - maxL()) * EDGE)); next = maxL(); }
+    else { setRubber(0); }
+    sc.scrollLeft = next; v *= FRICTION;
+    raf = requestAnimationFrame(glide);
+  }
+  function rebound(){
+    if(Math.abs(rubber) < 0.3){ setRubber(0); spring = 0; return; }
+    setRubber(rubber * 0.84);
+    spring = requestAnimationFrame(rebound);
+  }
+  sc.addEventListener("pointerdown", function(e){
+    if(e.pointerType === "touch"){ return; }  /* 触屏用原生惯性 + overscroll 阻尼 */
+    down = true; stop(); v = 0; goal = null; lx = e.clientX; lt = (window.performance && performance.now()) || Date.now();
+    if(sc.className.indexOf("dragging") < 0){ sc.className += " dragging"; }
+    try{ sc.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  sc.addEventListener("pointermove", function(e){
+    if(!down){ return; }
+    var now = (window.performance && performance.now()) || Date.now(), dt = Math.max(1, now - lt);
+    var dx = (e.clientX - lx) * DRAG;
+    var target = sc.scrollLeft - dx;
+    if(target < 0){ setRubber(Math.max(-46, target * EDGE)); target = 0; }
+    else if(target > maxL()){ setRubber(Math.min(46, (target - maxL()) * EDGE)); target = maxL(); }
+    else { setRubber(0); }
+    sc.scrollLeft = target;
+    v = v * 0.72 + (dx / dt) * 0.28;
+    lx = e.clientX; lt = now;
+  });
+  function up(){
+    if(!down){ return; }
+    down = false; sc.className = sc.className.replace(/\s*dragging/g, "");
+    if(Math.abs(rubber) > 0.4){ rebound(); } else { glide(); }
+  }
+  sc.addEventListener("pointerup", up);
+  sc.addEventListener("pointercancel", up);
+  sc.addEventListener("lostpointercapture", up);
+  sc.addEventListener("wheel", function(e){
+    var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if(!d){ return; }
+    if(e.preventDefault){ e.preventDefault(); }
+    goal = Math.max(0, Math.min(maxL(), (goal === null ? sc.scrollLeft : goal) + d * 0.85));
+    if(raf){ return; }
+    var step = function(){
+      var diff = goal - sc.scrollLeft;
+      if(Math.abs(diff) < 0.6){ sc.scrollLeft = goal; goal = null; raf = 0; return; }
+      sc.scrollLeft += diff * 0.18;
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }, { passive:false });
+  /* __TREND_V15_SMOOTH：scroll 与惯性/滚轮写入合并为每帧一次回调 */
+  var scrollRaf = 0;
+  sc.addEventListener("scroll", function(){
+    if(scrollRaf){ return; }
+    scrollRaf = requestAnimationFrame(function(){ scrollRaf = 0; trendUpdateFade(sc); });
+  }, { passive:true });
+}
+
+/* ── 弹框层级修复：关闭业务详情弹框时保留「当日明细」二级页 ──
+   旧实现在打开详情前先 closeTrendDay()，详情关闭后直接回到主页；
+   现在详情弹框 z-index 更高、叠加显示，二级页只做轻微压暗，关闭详情即恢复。 */
+function trendDimDay(on){
+  var m = document.getElementById("tdMask");
+  if(m){ m.classList.toggle("dimmed", !!on); }
+}
+(function(){
+  var hm = document.getElementById("hmMask");
+  if(hm && window.MutationObserver){
+    try{
+      new MutationObserver(function(){ trendDimDay(hm.classList.contains("on")); })
+        .observe(hm, { attributes:true, attributeFilter:["class"] });
+    }catch(e){}
+  }
+})();
+/* 缓存部署 / 小包落盘的声明式部分更新完成后，图表随最新历史一起重绘 */
+window.addEventListener("tariff-partial-update", drawHistTrend);
+window.addEventListener("tariff-cache-deploy", drawHistTrend);
 function renderHistory(){
+  /* 省份筛选从本地恢复后，同步「全部省份 / 北京」控件文本 */
+  try{
+    var hp = document.getElementById("hProv");
+    if(hp && typeof setPickText === "function"){
+      setPickText(hp, state.h ? ((window.NAME_MAP && NAME_MAP[state.h]) || state.h) : "全部省份", "");
+    }
+  }catch(e){}
+  try{ drawHistTrend(); }catch(e){}
   var box = document.getElementById("tlBox"), hint = document.getElementById("hHint");
   var tg = document.getElementById("hTogAll");
   if(!hasData()){
@@ -2341,47 +4324,8 @@ function renderHistory(){
     return;
   }
   box.innerHTML = r.chunks.join("");
-  if(tg){ tg.textContent = HIST_ALL ? "全部收起" : "全部展开"; }
 }
 function histShowMore(){ HIST_SHOW += 20; renderHistory(); }
-function histToggleAll(){
-  HIST_ALL = !HIST_ALL;
-  var tl = document.getElementById("tlBox");
-  if(!tl){ return; }
-  var recs = tl.querySelectorAll(".ti");
-  for(var i = 0; i < recs.length; i++){
-    var rec = recs[i];
-    var hi = parseInt(rec.getAttribute("data-hi"), 10);
-    HIST_OPEN[hi] = HIST_ALL;
-    rec.classList.toggle("open", HIST_ALL);
-    var bd = rec.querySelector(".ti-bd");
-    if(bd){
-      /* 首次展开补上懒加载明细，否则「全部展开」只会展开一排空壳 */
-      if(HIST_ALL && bd.getAttribute("data-lazy")){
-        bd.innerHTML = histFill(hi, false);
-        bd.removeAttribute("data-lazy");
-      }
-      bd.style.display = HIST_ALL ? "" : "none";
-    }
-    var ps = rec.querySelectorAll(".tg");
-    for(var j = 0; j < ps.length; j++){
-      var pk = ps[j].getAttribute("data-pk");
-      HIST_POPEN[pk] = HIST_ALL;
-      ps[j].classList.toggle("open", HIST_ALL);
-      var pbd = ps[j].querySelector(".tg-bd");
-      if(pbd){
-        if(HIST_ALL && pbd.getAttribute("data-lazy")){
-          var seg = String(pk).split("_");
-          var cc = ((D.history[seg[0]] || {}).changes || [])[seg[1]];
-          if(cc){ pbd.innerHTML = provBody(seg[0], seg[1], cc); pbd.removeAttribute("data-lazy"); }
-        }
-        pbd.style.display = HIST_ALL ? "" : "none";
-      }
-    }
-  }
-  var tg2 = document.getElementById("hTogAll");
-  if(tg2){ tg2.textContent = HIST_ALL ? "全部收起" : "全部展开"; }
-}
 
 /* ---------- 视图切换 ---------- */
 function setView(v){
@@ -2527,6 +4471,12 @@ function dvHtml(it){
   html += '</div>';
   return html;
 }
+/* 搜索列表 → 资源详情：详情弹框打开期间保留列表（仅被遮罩压暗），
+   关闭详情后列表继续显示，只有用户主动关闭列表/点外部/再次按 Esc 才收起 */
+function __searchDetailOpen(){
+  var a = document.getElementById("mask"), b = document.getElementById("hmMask");
+  return !!(a && a.classList.contains("on")) || !!(b && b.classList.contains("on"));
+}
 function closeModal(){ document.getElementById("mask").classList.remove("on"); }
 /* ---------- 一键触发云端抓取（令牌仅存本机 localStorage） ---------- */
 var CK_OWNER = "rdtscx";
@@ -2610,8 +4560,8 @@ function ckPollRun(tk, t0){
       if(s === "completed"){
         clearInterval(timer);
         if(c === "success"){
-          ckSetStat("抓取完成，正在刷新页面…");
-          setTimeout(function(){ location.href = location.pathname + "?_=" + Date.now(); }, 900);
+          ckSetStat("抓取完成，正在无刷新更新…");
+          setTimeout(function(){ if(window.__tariffHotUpdate){ window.__tariffHotUpdate("ck-poll"); } }, 400);
         }else{
           ckSetStat("任务结束但结论为 " + (c||"未知") + "，数据可能未更新");
         }
@@ -2629,21 +4579,9 @@ function ckPollRun(tk, t0){
 /* 各省在架快照缓存：补录/新增条目没存字段时按省取，避免重复下载 */
 var PROV_SNAP = {}, PROV_SNAPQ = {};
 function provSnap(prov, cb){
-  if(!prov){ cb(null); return; }
-  if(PROV_SNAP[prov]){ cb(PROV_SNAP[prov]); return; }
-  if(PROV_SNAPQ[prov]){ PROV_SNAPQ[prov].push(cb); return; }
-  PROV_SNAPQ[prov] = [cb];
-  var done = function(map){
-    PROV_SNAP[prov] = map || {};
-    var q = PROV_SNAPQ[prov] || []; PROV_SNAPQ[prov] = null;
-    q.forEach(function(fn){ try{ fn(map || {}); }catch(e){} });
-  };
-  __j(DATA_BASE + prov + ".json").then(function(j){
-    var arr = (j && j.items) ? j.items : (Array.isArray(j) ? j : []);
-    var m = {};
-    arr.forEach(function(it){ if(it && it.name){ m[it.name] = it.fields || {}; } });
-    done(m);
-  }).catch(function(){ done({}); });
+  /* __V20_FULL_LOAD：全量包里的 cur 以业务名为键、值为完整 fields，
+     与调用方 map[name] 的取法一致，直接同步回传，不再拉省份快照。 */
+  if(cb){ cb(HIST_CUR || {}); }
 }
 
 /* ══════════ 变更详情弹窗 · 四页统一渲染（v2 · 2026-10-13）══════════
@@ -2689,7 +4627,7 @@ function histDiffRows(rows, bf, af){
     seen[k] = 1;
     out.push({ k:k, b:(b || "（空）"), a:(a || "（空）") });
   });
-  if(!out.length){ return histEmptyBox("该业务本次未记录到字段级差异"); }
+  if(!out.length){ return histEmptyBox("本次未检测出字段级差异，完整内容见下方"); }
   return '<div class="dfnote"><span class="cmp-badge">共 ' + out.length + ' 处改动</span>已按字段逐条列出修改前后</div>' +
     out.map(function(r, i){
       return '<div class="dfrow" style="animation-delay:' + Math.min(i * 45, 270) + 'ms">' +
@@ -2705,7 +4643,7 @@ function histSnapRows(snap){
   var o = cnFields(snap || {}), keys = Object.keys(o).filter(function(k){
     var v = o[k]; return !(v == null || String(v).replace(/\s+/g, "") === "");
   });
-  if(!keys.length){ return histEmptyBox("该业务未留存任何字段内容"); }
+  if(!keys.length){ return histEmptyBox("暂未抓取到该业务的完整字段内容"); }
   var ORDER = ["资费标准", "方案编号", "归属", "资费类型", "适用范围", "适用地区",
                "上线日期", "下线日期", "有效期限", "在网要求", "销售渠道", "退订方式",
                "违约责任", "超出资费说明", "其他服务内容", "其他说明"];
@@ -2762,6 +4700,65 @@ function histCurDiff(name, type, af){
    history.json 只保留摘要（计数 + 业务名），详情拆成 data/hist/<ts>.json。
    原先 2~3MB 一次性下载是手机端「变化历史」打不开、条目点不开的原因。 */
 var HIST_DET = {}, HIST_DETQ = {};
+
+/* ══════════ __V20_FULL_LOAD：变化历史全量加载（不允许懒加载）══════════
+   data/hist_full.json 在站点启动时一次性载入，携带两份真实抓取产物：
+     det = {ts: {prov: 完整变化块}} —— 原 data/hist/<ts>.json 全部分片
+     cur = {业务名: 当前完整 fields}  —— 在架板块 / 全国索引 / 最近真实快照
+   并入内存后，展开任何记录、点开任何业务都不再发起网络请求；字段修改类
+   即使本轮未检测出字段级差异，也一律展示该业务的完整内容。 */
+var HIST_FULL = null, HIST_CUR = {}, HIST_FULL_P = null;
+function histFullUrl(){ return DATA_BASE + "hist_full.json"; }
+function applyHistFull(){
+  if(!HIST_FULL){ return; }
+  (D.history || []).forEach(function(h){
+    if(!h || !h.ts){ return; }
+    var det = HIST_FULL[h.ts];
+    if(det){
+      (h.changes || []).forEach(function(c){
+        var blk = det[c.prov];
+        if(!blk){ return; }
+        Object.keys(blk).forEach(function(k){ c[k] = blk[k]; });
+      });
+    }
+    HIST_DET[h.ts] = true;   /* 全量到位：点开业务不再触发任何分片请求 */
+  });
+}
+function loadHistFull(){
+  if(HIST_FULL_P){ return HIST_FULL_P; }
+  HIST_FULL_P = __j(histFullUrl()).then(function(j){
+    HIST_FULL = (j && j.det) || {};
+    HIST_CUR = (j && j.cur) || {};
+    applyHistFull();
+    return j;
+  }).catch(function(){
+    /* 全量包不可用时也不退回懒加载：内存里已有摘要，直接标记已处理 */
+    HIST_FULL = {}; HIST_CUR = {};
+    (D.history || []).forEach(function(h){ if(h && h.ts){ HIST_DET[h.ts] = true; } });
+    return null;
+  });
+  return HIST_FULL_P;
+}
+/* 当前完整信息：修改后快照 → 全量 cur → 在架 D.items → 空（不编造） */
+function histCurrentFull(name, c, af){
+  var f = null;
+  if(af && Object.keys(af).length){ f = af; }
+  if(!f && c){
+    var m = (c.modified_after || {})[name];
+    if(m && Object.keys(m).length){ f = m; }
+  }
+  if(!f && HIST_CUR && HIST_CUR[name] && Object.keys(HIST_CUR[name]).length){ f = HIST_CUR[name]; }
+  if(!f && D && D.items){
+    for(var i = 0; i < D.items.length; i++){
+      if(D.items[i] && D.items[i].name === name && D.items[i].fields){
+        f = D.items[i].fields; break;
+      }
+    }
+  }
+  return f || {};
+}
+/* 启动即发起全量加载，不等待任何交互 / 标签页切换 */
+try{ loadHistFull(); }catch(e){}
 function histDetUrl(h){
   return DATA_BASE + "hist/" + String(h && h.ts ? h.ts : "").replace(/[^0-9A-Za-z]/g, "-") + ".json";
 }
@@ -2769,32 +4766,23 @@ function loadHistDetail(hi, cb){
   var h = D.history[hi];
   if(!h){ if(cb){ cb(); } return; }
   if(HIST_DET[h.ts]){ if(cb){ cb(); } return; }
-  if(HIST_DETQ[h.ts]){
-    HIST_DETQ[h.ts].then(function(){ if(cb){ cb(); } }).catch(function(){ if(cb){ cb(); } });
-    return;
-  }
-  HIST_DETQ[h.ts] = __j(histDetUrl(h)).then(function(det){
-    (h.changes || []).forEach(function(c){
-      var blk = (det || {})[c.prov];
-      if(!blk){ return; }
-      Object.keys(blk).forEach(function(k){ c[k] = blk[k]; });
-    });
-    HIST_DET[h.ts] = true;
-  }).catch(function(){ HIST_DET[h.ts] = true; });
-  HIST_DETQ[h.ts].then(function(){ if(cb){ cb(); } }).catch(function(){ if(cb){ cb(); } });
+  /* __V20_FULL_LOAD：不再按需 fetch data/hist/<ts>.json 分片。
+     数据已随启动时的全量包并入内存，这里只等那一次加载完成。 */
+  var done = function(){
+    if(!HIST_DET[h.ts]){ HIST_DET[h.ts] = true; }
+    if(cb){ cb(); }
+  };
+  if(HIST_FULL_P){ HIST_FULL_P.then(done).catch(done); return; }
+  loadHistFull().then(done);
 }
 function openHistDetail(hi, ci, type, bi){
   var h = D.history[hi]; if(!h){ return; }
   var c = h.changes[ci]; if(!c){ return; }
-  /* 分片懒加载：仅索引页启用（HIST_DET 存在时才走） */
+  /* __V20_FULL_LOAD：全量包到位后 HIST_DET 已全部置位，此处直通 */
   if(typeof HIST_DET === "object" && HIST_DET && !HIST_DET[h.ts]){
-    try{
-      document.getElementById("hmTitle").textContent = "加载详情…";
-      document.getElementById("hmDiff").innerHTML = histEmptyBox("正在加载该轮变更详情…");
-      document.getElementById("hmMask").classList.add("on");
-    }catch(e){}
-    loadHistDetail(hi, function(){ openHistDetail(hi, ci, type, bi); });
-    return;
+    /* __V20_FULL_LOAD：正常路径启动即全量置位；极端兜底再并一次内存后直通 */
+    applyHistFull();
+    HIST_DET[h.ts] = true;
   }
   var arr = histKinds(c, histRecDate(h.ts))[type] || [];
   var name = arr[bi];
@@ -2821,8 +4809,10 @@ function openHistDetail(hi, ci, type, bi){
   /* ④ 主体（同一套 dfrow 卡片） */
   var box = document.getElementById("hmDiff");
   if(type === "mod"){
+    /* __V20_FULL_LOAD：未检测出字段级差异时，也必须全量展示当前完整信息 */
+    var full = histCurrentFull(name, c, af);
     box.innerHTML = '<div class="dfnote">' + esc(note) + '</div>' + histDiffRows(rows, bf, af) +
-      '<div class="dfsub">完整内容（修改后）</div>' + histSnapRows(af || {});
+      '<div class="dfsub">完整内容（当前全量）</div>' + histSnapRows(full);
     histCurDiff(name, type, af);
     document.getElementById("hmMask").classList.add("on");
     return;
@@ -2834,18 +4824,12 @@ function openHistDetail(hi, ci, type, bi){
     return;
   }
   if(type === "add" || type === "rst" || type === "pre" || type === "new" || type === "back"){
-    box.innerHTML = '<div class="dfnone">正在读取 ' + esc(c.name || "") + ' 在架数据…</div>';
+    /* __V20_FULL_LOAD：在架完整信息已在内存，同步渲染，无「正在读取」加载态 */
+    var f = histCurrentFull(name, c, null);
+    box.innerHTML = '<div class="dfnote">' + esc(note + "（以下为当前在架内容）") + '</div>' +
+      (f && Object.keys(f).length ? histSnapRows(f) : histEmptyBox(note));
+    histCurDiff(name, type, af);
     document.getElementById("hmMask").classList.add("on");
-    histFieldsOf(name, c.prov || c.name, function(f){
-      if(!(curHist && curHist.name === name && curHist.type === type)){ return; }
-      var b = document.getElementById("hmDiff"); if(!b){ return; }
-      if(f && Object.keys(f).length){
-        b.innerHTML = '<div class="dfnote">' + esc(note + "（以下为当前在架内容）") + '</div>' + histSnapRows(f);
-      } else {
-        b.innerHTML = histEmptyBox(note);
-      }
-      histCurDiff(name, type, af);
-    });
     return;
   }
   box.innerHTML = '<div class="dfnote">' + esc(note) + '</div>' + histEmptyBox("本轮未留存该业务的字段快照");
@@ -2855,6 +4839,269 @@ function openHistDetail(hi, ci, type, bi){
 
 /* ---------- 变更详情弹窗 ---------- */
 var curHist = null;
+
+
+/* ══════════ __HS_SEARCH_V1：历史变化全量模糊搜索（替代「全部展开」）══════════
+   索引粒度与 openHistDetail 完全一致：(hi, ci, type, bi)，因此任意命中条目
+   点击后直接复现原业务展示弹窗（逐字段前后对照 + 完整字段快照）。
+   可检索文本 = 业务名 + 省份 + 抓取时间 + 动作标签 + 修改前/后逐字段 +
+                新增/补录/下架快照 + 当前全量字段（histCurrentFull）。
+   模糊口径：去空白与常见标点、大小写无关；支持完整片段、空格分词 AND、
+              以及中文 n-gram 词序打乱命中。 */
+var HS = { idx:[], built:0, total:0, building:false, sig:"", q:"", hits:[],
+           shown:60, open:false, timer:null, lastMs:0 };
+function hsNorm(s){
+  return String(s == null ? "" : s).toLowerCase()
+    .replace(/[\u00a0\u200b-\u200f\ufeff·、，,。；;：:！!？?（）()\[\]【】"'~|]/g, "");
+}
+function hsGrams(s, n){
+  var out = [];
+  if(!s || s.length <= n){ return s ? [s] : out; }
+  for(var i = 0; i + n <= s.length; i++){ out.push(s.slice(i, i + n)); }
+  return out;
+}
+function hsObjText(o, out){
+  if(!o || typeof o !== "object"){ return; }
+  var f = (typeof cnFields === "function") ? cnFields(o) : o;
+  Object.keys(f).forEach(function(k){
+    out.push(String(k));
+    var v = f[k];
+    if(v == null){ return; }
+    out.push(typeof v === "object" ? JSON.stringify(v) : String(v));
+  });
+}
+function hsEntry(hi, ci, type, name, bi, c, h){
+  var out = [name, c.name || "", h.ts || "", KIND_LABEL[type] || type];
+  if(type === "mod"){
+    hsObjText((c.modified_before || {})[name], out);
+    hsObjText((c.modified_after || {})[name], out);
+    var rows = (c.modified_details || {})[name];
+    if(rows && rows.forEach){ rows.forEach(function(r){
+      if(r){ out.push(cnField(r.field || ""), String(r["from"] || ""), String(r.to || "")); }
+    }); }
+  } else if(type === "off"){
+    hsObjText((c.removed_details || {})[name], out);
+  } else {
+    hsObjText((c.added_details || {})[name], out);
+    hsObjText((c.restored_details || {})[name], out);
+  }
+  var af = (type === "mod") ? ((c.modified_after || {})[name] || null) : null;
+  hsObjText(histCurrentFull(name, c, af), out);
+  return { hi:hi, ci:ci, t:type, bi:bi, name:name, prov:c.name || "", ts:h.ts || "",
+           hay:hsNorm(out.join("\u0001")), nhay:hsNorm(name + " " + (c.name || "")) };
+}
+function hsSig(){
+  var hs = D.history || [];
+  return hs.length + "/" + (hs[0] && hs[0].ts ? hs[0].ts : "") + "/" +
+         Object.keys(HIST_CUR || {}).length;
+}
+function hsBuild(){
+  var hs = D.history || [];
+  HS.idx = []; HS.built = 0; HS.total = hs.length; HS.building = true;
+  function step(){
+    var end = Math.min(HS.built + 10, HS.total);
+    for(var hi = HS.built; hi < end; hi++){
+      var h = hs[hi]; if(!h || !h.changes){ continue; }
+      var rd = histRecDate(h.ts);
+      h.changes.forEach(function(c, ci){
+        var kinds = histKinds(c, rd);
+        KIND_ORDER.forEach(function(t){
+          (kinds[t] || []).forEach(function(name, bi){
+            try{ HS.idx.push(hsEntry(hi, ci, t, name, bi, c, h)); }catch(e){}
+          });
+        });
+      });
+    }
+    HS.built = end;
+    if(HS.built < HS.total){ setTimeout(step, 0); }
+    else {
+      HS.building = false;
+      var nowSig = hsSig();
+      if(nowSig !== HS.sig && HS.open){ HS.sig = nowSig; hsBuild(); return; }
+    }
+    if(HS.open){ if(HS.q){ hsRender(true); } else { hsMeta(); } }
+  }
+  setTimeout(step, 0);
+  hsMeta();
+}
+function hsMeta(){
+  var el = document.getElementById("hsMeta"); if(!el){ return; }
+  var dot = '<i class="hs-dot' + (HS.building ? " busy" : "") + '"></i>';
+  if(HS.building){
+    var pct = HS.total ? Math.round(HS.built * 100 / HS.total) : 0;
+    el.innerHTML = dot + '<span>正在建立全量索引 <b>' + pct + '%</b>（已索引 ' + fmt(HS.idx.length) + ' 条业务条例）</span>';
+    return;
+  }
+  if(!HS.q){
+    el.innerHTML = dot + '<span>已索引全部历史变化 <b>' + fmt(HS.idx.length) + '</b> 条业务条例</span>';
+  } else {
+    el.innerHTML = dot + '<span>命中 <b>' + fmt(HS.hits.length) + '</b> 条 / 全量 ' + fmt(HS.idx.length) +
+      ' 条 · ' + HS.lastMs + 'ms</span>';
+  }
+}
+function hsPartHit(hay, part){
+  if(!part){ return true; }
+  if(hay.indexOf(part) >= 0){ return true; }
+  var gs = hsGrams(part, 2);
+  if(gs.length < 2){ return false; }
+  var hit = 0;
+  for(var i = 0; i < gs.length; i++){ if(hay.indexOf(gs[i]) >= 0){ hit++; } }
+  var r = hit / gs.length;
+  return (r >= 0.65 && hit >= 2) || (gs.length === 2 && r >= 0.5 && hit >= 2);
+}
+function hsScore(e, q, qn, parts){
+  var hay = e.hay;
+  if(hay.indexOf(qn) >= 0){
+    return 1000 + (e.nhay.indexOf(qn) >= 0 ? 500 : 0) + (e.t === "mod" ? 40 : 0) -
+           Math.min(hay.indexOf(qn), 400) * 0.01 + (e.hi < 6 ? 12 : 0);
+  }
+  /* 词序无关，但不允许丢词：每个查询词都必须直接命中或高比例 n-gram 命中 */
+  var sum = 0, all = parts.length > 0;
+  for(var i = 0; i < parts.length; i++){
+    if(!hsPartHit(hay, parts[i])){ all = false; break; }
+    var p = hay.indexOf(parts[i]);
+    sum += p >= 0 ? p : 200;
+  }
+  if(all){
+    return 700 + (e.t === "mod" ? 30 : 0) + (e.nhay.indexOf(qn) >= 0 ? 200 : 0) -
+           Math.min(sum, 800) * 0.01 + (e.hi < 6 ? 10 : 0);
+  }
+  return 0;
+}
+function hsHi(s, terms){
+  s = String(s || "");
+  var ranges = [];
+  terms.forEach(function(t){
+    if(!t){ return; }
+    var low = s.toLowerCase(), p = 0, idx;
+    while((idx = low.indexOf(t, p)) >= 0){ ranges.push([idx, idx + t.length]); p = idx + t.length; }
+  });
+  if(!ranges.length){ return esc(s); }
+  ranges.sort(function(a, b){ return a[0] - b[0] || b[1] - a[1]; });
+  var merged = [];
+  ranges.forEach(function(r){
+    var last = merged[merged.length - 1];
+    if(last && r[0] <= last[1]){ last[1] = Math.max(last[1], r[1]); }
+    else { merged.push(r.slice()); }
+  });
+  var out = "", prev = 0;
+  merged.forEach(function(r){
+    out += esc(s.slice(prev, r[0])) + '<mark>' + esc(s.slice(r[0], r[1])) + '</mark>';
+    prev = r[1];
+  });
+  return out + esc(s.slice(prev));
+}
+function hsSnippet(e, qn, parts){
+  var hay = e.hay, pos = -1, used = "";
+  var terms = [qn].concat(parts);
+  for(var i = 0; i < terms.length; i++){
+    var t = terms[i]; if(!t){ continue; }
+    var p = hay.indexOf(t);
+    if(p >= 0){ pos = p; used = t; break; }
+  }
+  if(pos < 0){
+    var gs = hsGrams(qn, 2);
+    for(var j = 0; j < gs.length; j++){
+      var p2 = hay.indexOf(gs[j]);
+      if(p2 >= 0){ pos = p2; used = gs[j]; break; }
+    }
+  }
+  if(pos < 0){ return esc(hay.slice(0, 110).replace(/\u0001/g, " · ")) + (hay.length > 110 ? "…" : ""); }
+  var a = Math.max(0, pos - 34), b = Math.min(hay.length, pos + Math.max(used.length + 42, 62));
+  return (a > 0 ? "…" : "") + hsHi(hay.slice(a, b), [used].concat(parts)).replace(/\u0001/g, " · ") + (b < hay.length ? "…" : "");
+}
+function hsItemHtml(e, i, qn, parts){
+  var tc = HIST_TMAP[e.t] || ["变更", "p-mod"];
+  var nameHtml = hsHi(e.name, parts.length ? [qn].concat(parts) : []);
+  return '<button type="button" class="hs-item" data-hi="' + e.hi + '" data-ci="' + e.ci +
+    '" data-t="' + esc(e.t) + '" data-bi="' + e.bi + '" style="animation-delay:' + Math.min(i * 18, 180) + 'ms">' +
+    '<div class="hs-itop"><span class="hs-name">' + nameHtml + '</span>' +
+    '<span class="pill ' + tc[1] + '">' + tc[0] + '</span></div>' +
+    '<div class="hs-isub">' + esc(e.prov) + ' · ' + esc(e.ts) + '</div>' +
+    '<div class="hs-isnip">' + hsSnippet(e, qn, parts) + '</div></button>';
+}
+function hsRender(keepShown){
+  var box = document.getElementById("hsList"); if(!box){ return; }
+  if(!HS.q){
+    HS.hits = [];
+    box.innerHTML = '<div class="hs-empty">输入业务名称或任意字段文字，例如「光猫」「200元」「宽带 尊享」<br>' +
+      '文档内任意文字均可命中，词序不限；点击结果查看完整业务详情</div>';
+    hsMeta(); return;
+  }
+  var t0 = Date.now(), q = HS.q, qn = hsNorm(q);
+  var parts = q.toLowerCase().split(/[\s,，、;；|/]+/).map(hsNorm).filter(Boolean);
+  var hits = [], idx = HS.idx;
+  for(var i = 0; i < idx.length; i++){
+    var s = hsScore(idx[i], q, qn, parts);
+    if(s > 0){ hits.push({ e:idx[i], s:s }); }
+  }
+  hits.sort(function(a, b){
+    if(Math.abs(a.s - b.s) > 0.5){ return b.s - a.s; }
+    return String(a.e.ts) < String(b.e.ts) ? 1 : (String(a.e.ts) > String(b.e.ts) ? -1 : 0);
+  });
+  HS.hits = hits; HS.lastMs = Date.now() - t0;
+  if(!keepShown){ HS.shown = 60; }
+  hsPaint();
+  hsMeta();
+}
+function hsPaint(){
+  var box = document.getElementById("hsList"); if(!box){ return; }
+  var q = HS.q, qn = hsNorm(q);
+  var parts = q ? q.toLowerCase().split(/[\s,，、;；|/]+/).map(hsNorm).filter(Boolean) : [];
+  var hits = HS.hits, n = Math.min(HS.shown, hits.length);
+  var html = "";
+  for(var i = 0; i < n; i++){ html += hsItemHtml(hits[i].e, i, qn, parts); }
+  if(hits.length > n){
+    html += '<div class="hs-more" id="hsMore">继续显示剩余 ' + fmt(hits.length - n) + ' 条</div>';
+  }
+  if(!hits.length){
+    html = '<div class="hs-empty">没有找到包含「' + esc(q) + '」的历史变化业务条例<br>' +
+      (HS.building ? '索引仍在构建，请稍候再试' : '试试更短的关键词，或只输入字段中的几个字') + '</div>';
+  }
+  box.innerHTML = html;
+}
+function hsOpen(){
+  var pop = document.getElementById("hsPanel"), btn = document.getElementById("hSearchBtn");
+  if(!pop || !btn){ return; }
+  HS.open = true;
+  pop.hidden = false; pop.classList.remove("out");
+  btn.classList.add("on"); btn.setAttribute("aria-expanded", "true");
+  var sig = hsSig();
+  if(sig !== HS.sig || (!HS.idx.length && !HS.building)){ HS.sig = sig; hsBuild(); }
+  else { hsMeta(); }
+  if(!(D.history && D.history.length) && typeof loadHistory === "function"){
+    hsMeta();
+    loadHistory().then(function(){ if(HS.open){ hsOpen(); } });
+  }
+  setTimeout(function(){
+    var ip = document.getElementById("hsInput");
+    if(ip){ try{ ip.focus({preventScroll:true}); }catch(e){ ip.focus(); } }
+  }, 60);
+}
+function hsClose(){
+  var pop = document.getElementById("hsPanel"), btn = document.getElementById("hSearchBtn");
+  if(!pop){ return; }
+  HS.open = false;
+  if(btn){ btn.classList.remove("on"); btn.setAttribute("aria-expanded", "false"); }
+  pop.classList.add("out");
+  setTimeout(function(){ if(!HS.open){ pop.hidden = true; pop.classList.remove("out"); } }, 180);
+}
+document.addEventListener("input", function(e){
+  if(e.target && e.target.id === "hsInput"){
+    HS.q = (e.target.value || "").trim();
+    var c = document.getElementById("hsClear"); if(c){ c.hidden = !HS.q; }
+    if(HS.timer){ clearTimeout(HS.timer); }
+    HS.timer = setTimeout(function(){ hsRender(false); }, 90);
+  }
+}, false);
+document.addEventListener("keydown", function(e){
+  if(!HS.open){ return; }
+  if(e.key === "Escape"){ if(!e.defaultPrevented && !__searchDetailOpen()){ hsClose(); } return; }
+  if(e.key === "Enter" && e.target && e.target.id === "hsInput"){
+    var first = document.querySelector("#hsList .hs-item");
+    if(first){ e.preventDefault(); first.click(); }
+  }
+}, false);
 
 function closeHist(){ document.getElementById("hmMask").classList.remove("on"); curHist = null; }
 function cmpHtml(bf, af, nDiff){
@@ -2975,6 +5222,11 @@ function modUnifiedHtml(bf, af, rows){
 /* ---------- 通用选择弹窗 ---------- */
 var pkCfg = null;
 function openPicker(cfg){
+  /* 所有选择器统一挂钩：选项一经选中的改动立刻落到本地，刷新后仍生效 */
+  if(typeof savePrefs === "function" && typeof cfg.onPick === "function"){
+    var _pick = cfg.onPick;
+    cfg.onPick = function(v){ var r = _pick(v); savePrefs(); return r; };
+  }
   pkCfg = cfg;
   document.getElementById("pkTitle").textContent = cfg.title || "请选择";
   var wrap = document.getElementById("pkSearchWrap");
@@ -3479,8 +5731,32 @@ document.addEventListener("click", function(e){
   }
   /* 关闭按钮 */
   if(el.id === "mx" || el.id === "mOk"){ closeModal(); return; }
-  if(el.id === "hTogAll"){ histToggleAll(); return; }
+  if(HS.open && !__searchDetailOpen() && !(el.closest && (el.closest("#hsPanel") || el.closest("#hSearchBtn")))){ hsClose(); }
+  var hBtn = el.closest ? el.closest("#hSearchBtn") : null;
+  if(hBtn){ if(HS.open){ hsClose(); } else { hsOpen(); } return; }
+  if(el.id === "hsClose"){ hsClose(); return; }
+  if(el.id === "hsClear"){
+    var hi0 = document.getElementById("hsInput"); if(hi0){ hi0.value = ""; }
+    HS.q = ""; var hc = document.getElementById("hsClear"); if(hc){ hc.hidden = true; }
+    hsRender(false);
+    if(hi0){ try{ hi0.focus({preventScroll:true}); }catch(e){ hi0.focus(); } }
+    return;
+  }
+  if(el.id === "hsMore"){
+    HS.shown += 60; hsPaint(); return;
+  }
+  var hsIt = el.closest ? el.closest(".hs-item") : null;
+  if(hsIt){
+    /* 保留搜索列表，关闭详情后列表不消失 */
+    openHistDetail(parseInt(hsIt.getAttribute("data-hi"), 10),
+      parseInt(hsIt.getAttribute("data-ci"), 10),
+      hsIt.getAttribute("data-t"), parseInt(hsIt.getAttribute("data-bi"), 10));
+    return;
+  }
   if(el.id === "histMore"){ histShowMore(); return; }
+  var natBtn = el.closest ? el.closest("[data-nat]") : null;
+  if(natBtn){ openNatOverview(natBtn); return; }
+  if(el.id === "natX" || el.id === "natOk" || el.id === "natMask"){ closeNatOverview(); return; }
   var togEl = el.closest ? el.closest("[data-tog]") : null;
   if(togEl){
     var kind = togEl.getAttribute("data-tog");
@@ -3557,6 +5833,7 @@ document.addEventListener("click", function(e){
     else if(mkEl.id === "pkMask"){ closePicker(); }
     else if(mkEl.id === "opMask"){ document.getElementById("opMask").classList.remove("on"); }
     else if(mkEl.id === "hmMask"){ closeHist(); }
+    else if(mkEl.id === "natMask"){ closeNatOverview(); }
       else if(mkEl.id === "tkMask"){ ckTkClose(); }
     return;
   }
@@ -3626,6 +5903,19 @@ document.addEventListener("click", function(e){
       }});
       return;
     }
+    if(kind === "qprov"){
+      openPicker({ title:"选择省份 · 全国资费", value:(window.PP ? PP.prov : ""),
+        options:[{value:"",label:"全部省份",icon:"🌐",sub:"全部",region:"其他"}].concat(provOptions()),
+        groupBy:true, onPick:function(v){
+          var qp = document.getElementById("qProv");
+          setPickText(qp, v ? ((window.NAME_MAP && NAME_MAP[v]) || v) : "全部省份", "");
+          if(window.PP && PP.setProv){
+            PP.setProv(v);
+            if(window.toast){ toast(v ? "只解压 " + ((window.NAME_MAP && NAME_MAP[v]) || v) + " 的资费包" : "同时解压全部省份资费包"); }
+          }
+        }});
+      return;
+    }
     if(kind === "hprov"){
       openPicker({ title:"筛选省份", value:state.h, options:[{value:"",label:"全部省份",icon:"🌐"}].concat(provOptions()), groupBy:true, onPick:function(v){
         state.h = v;
@@ -3661,15 +5951,8 @@ document.addEventListener("click", function(e){
   /* 排序 */
   var sb = el.closest ? el.closest(".seg button") : null;
   if(sb){
-    var seg = sb.parentNode;
-    var scope = seg.parentNode.getAttribute("data-scope");
-    var bs = seg.querySelectorAll("button");
-    for(var i=0;i<bs.length;i++){ bs[i].classList.toggle("on", bs[i] === sb); }
-    state[scope].sort = sb.getAttribute("data-s");
-    var dbtn = seg.parentNode.querySelector('[data-f="dir"]');
-    if(dbtn){ dbtn.setAttribute("data-dir", state[scope].dir); dbtn.textContent = dirLabel(state[scope].sort, state[scope].dir); }
-    state[scope].page = 1;
-    renderList(scope);
+    var scope = sb.parentNode.parentNode.getAttribute("data-scope");
+    fsSetSort(scope, sb.getAttribute("data-s"));
     return;
   }
   /* 升降序 */
@@ -3687,7 +5970,8 @@ document.addEventListener("click", function(e){
   var cf = el.getAttribute ? el.getAttribute("data-f") : null;
   if(cf === "clearf"){
     var sc3 = el.getAttribute("data-scope") || "p";
-    state[sc3].search = ""; state[sc3].own = ""; state[sc3].type = ""; state[sc3].page = 1;
+    fsClear(sc3);
+    return;
     var tb = document.querySelector('#' + (sc3 === "q" ? "v-quanguo" : "v-prov") + ' .tool');
     if(tb){
       var inp = tb.querySelector('input[data-f="search"]');
@@ -3710,6 +5994,19 @@ document.addEventListener("click", function(e){
     var _inner = pbox && pbox.querySelector ? pbox.querySelector(".pager") : null;
     var _pid = (_inner && _inner.id) || (pbox && pbox.id) || "";
     var ps = _pid === "qPager" ? "q" : "p";
+    if(pg === "go"){
+      var ji = pbox && pbox.querySelector ? pbox.querySelector(".pgjump-i") : null;
+      var jv = ji ? parseInt(ji.value, 10) : 0;
+      var ja = filtered(ps), jper = (ps === "q") ? 30 : 12;
+      var jpages = Math.max(1, Math.ceil(ja.length / jper));
+      if(!(jv > 0)){ if(window.toast){ toast("请输入要跳转的页码"); } return; }
+      state[ps].page = Math.min(Math.max(1, jv), jpages);
+      if(ji){ ji.value = state[ps].page; }
+      renderList(ps);
+      var jt = pbox.getBoundingClientRect().top + window.scrollY - 140;
+      window.scrollTo({ top:jt, behavior:"smooth" });
+      return;
+    }
     if(pg === "prev"){ state[ps].page = Math.max(1, state[ps].page - 1); }
     else if(pg === "next"){ state[ps].page = state[ps].page + 1; }
     else if(pg === "first"){ state[ps].page = 1; }
@@ -3728,14 +6025,86 @@ document.addEventListener("input", function(e){
   var fl = t.getAttribute ? t.getAttribute("data-f") : null;
   if(fl === "search"){
     var sc = t.closest(".tool").getAttribute("data-scope");
-    state[sc].search = t.value;
-    state[sc].page = 1;
-    if(t.__db){ clearTimeout(t.__db); }
-    t.__db = setTimeout(function(){ renderList(sc); }, 120);
+    fsOnInput(sc, t.value);
   }
 });
+
+/* __FS_SEARCH_V1：分类胶囊与弹出结果交互 */
+document.addEventListener("click", function(e){
+  var el = e.target;
+  if(!el || !el.closest){ return; }
+  var chip = el.closest(".cat-chip");
+  if(chip){
+    var bar = chip.closest(".catbar");
+    var scope = bar ? bar.getAttribute("data-scope") : "p";
+    var cat = chip.getAttribute("data-cat"), v = chip.getAttribute("data-v") || "";
+    if(cat === "type"){ state[scope].type = v; }
+    else if(cat === "own"){ state[scope].own = v; }
+    else if(cat === "zero"){ FS[scope].zero = !FS[scope].zero; }
+    state[scope].page = 1;
+    fsSyncUI(scope);
+    renderList(scope);
+    if(FS[scope].open){ fsRender(scope); }
+    return;
+  }
+  var fc = el.closest(".fs-clr");
+  if(fc){
+    var w = fc.closest(".fs-wrap");
+    var sc = w ? w.getAttribute("data-scope") : "p";
+    fsOnInput(sc, "", true);
+    var inp = document.getElementById("fsInput" + sc.toUpperCase());
+    if(inp){ inp.focus(); }
+    return;
+  }
+  var fi = el.closest(".fs-item");
+  if(fi){
+    var fsc = fi.getAttribute("data-fs-scope") || "p";
+    /* 保留搜索列表，关闭详情后列表不消失 */
+    openDetail(parseInt(fi.getAttribute("data-i"), 10), fsc);
+    return;
+  }
+  var fm = el.closest(".fs-more");
+  if(fm){
+    var msc = fm.getAttribute("data-fs-more") || "p";
+    FS[msc].shown += 60;
+    fsRender(msc);
+    return;
+  }
+  var fa = el.closest(".fs-all");
+  if(fa){
+    var asc = fa.getAttribute("data-fs-all") || "p";
+    fsClose(asc);
+    var lst = document.getElementById(asc === "q" ? "qList" : "pList");
+    if(lst){ var top = lst.getBoundingClientRect().top + window.scrollY - 150; window.scrollTo({ top:top, behavior:"smooth" }); }
+    return;
+  }
+  var wrap = el.closest(".fs-wrap");
+  for(var k in FS){
+    if(FS[k].open && !__searchDetailOpen() && !wrap && !(el.closest && el.closest(".mask"))){ fsClose(k); }
+  }
+}, false);
 document.addEventListener("keydown", function(e){
-  if(e.key === "Escape"){ closeModal(); closePicker(); document.getElementById("opMask").classList.remove("on"); }
+  for(var k in FS){
+    if(!FS[k].open){ continue; }
+    if(e.key === "Escape"){ if(!e.defaultPrevented && !__searchDetailOpen()){ fsClose(k); } return; }
+    if(e.key === "Enter" && e.target && e.target.id === "fsInput" + k.toUpperCase()){
+      var first = document.querySelector("#fsList" + k.toUpperCase() + " .fs-item");
+      if(first){ e.preventDefault(); first.click(); }
+    }
+  }
+}, false);
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape"){
+    var _nm2 = document.getElementById("natMask");
+    if(_nm2 && _nm2.classList.contains("on")){ return; }
+    if(e.defaultPrevented){ return; }
+    if(__searchDetailOpen()){
+      if(document.getElementById("mask").classList.contains("on")){ closeModal(); }
+      else { closeHist(); }
+      return;
+    }
+    closeModal(); closePicker(); document.getElementById("opMask").classList.remove("on");
+  }
 });
 window.addEventListener("resize", function(){
   var on = document.querySelector(".tab.on");
@@ -3780,7 +6149,7 @@ function syncCheck(){
 
 
 function boot(){
-  if(SYNC_FRESH){ try{ history.replaceState(null, "", location.href.replace(/([?&])_sync=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?")); }catch(e){} }
+  if(SYNC_FRESH){ try{ if(window.__TARIFF_URL_LOCK__) window.__TARIFF_URL_LOCK__.clean(); }catch(e){} }
   D.items.forEach(function(x,n){ x.__i = n; });
   document.getElementById("updTxt").textContent = "更新于 " + (bjTime(D.updated) || "—");
   try{ syncCheck(); }catch(e){}
@@ -3820,7 +6189,7 @@ if(document.readyState === "loading"){
 }
 
 /* ============ 2026-10-19 缓存根治 ============ */
-/* ① 检测到线上有更新的数据 → 底部提示条，点一下强制重载（带时间戳，不走缓存） */
+/* ① 检测到线上有更新的数据 → 静默无刷新热更新（固定网址，不跳转、不重载） */
 (function(){
   var KEY = "__lastUpdated__" + location.pathname;
   function nowStamp(){
@@ -3835,10 +6204,9 @@ if(document.readyState === "loading"){
     t.className = "on";
   }
   function hardReload(){
-    // 给 HTML 自身也加时间戳，绕开浏览器与 CDN 的 HTML 副本
-    var u = location.href.split("#")[0];
-    u += (u.indexOf("?") >= 0 ? "&" : "?") + "_r=" + Date.now();
-    location.replace(u);
+    /* 固定网址：不跳转、不整页重载，仅无刷新热更新数据与界面 */
+    if(window.__tariffHotUpdate){ window.__tariffHotUpdate("hard-reload"); }
+    else if(window.__tariffSoftRefresh){ window.__tariffSoftRefresh(); }
   }
   window.__hardReload = hardReload;
   function check(){
@@ -3909,6 +6277,7 @@ if(document.readyState === "loading"){
     }catch(e){ return null; }
   }
   function saveState(){
+    if(typeof savePrefs === "function"){ savePrefs(); }
     try{
       var t = tabOf();
       write(SK, { y: window.scrollY || 0,
@@ -3935,6 +6304,8 @@ if(document.readyState === "loading"){
     document.addEventListener("click", function(e){
       var tab = e.target && e.target.closest ? e.target.closest(".tab") : null;
       if(tab){ setTimeout(saveState, 60); }
+      /* 兜底：排序 / 归属 / 类型等所有点击引发的状态改动都落本地 */
+      if(typeof savePrefs === "function"){ setTimeout(savePrefs, 80); }
     }, true);
   })();
 
@@ -3985,19 +6356,22 @@ if(document.readyState === "loading"){
   }
 
   function cleanUrl(){
-    try{
-      var u = location.href.replace(/([?&])_fresh=1&?/, "$1").replace(/([?&])_t=\d+&?/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
-      if(u !== location.href){ history.replaceState(null, "", u); }
-    }catch(e){}
+    try{ if(window.__TARIFF_URL_LOCK__) window.__TARIFF_URL_LOCK__.clean(); }catch(e){}
   }
 
   function repair(why){
+    /* 前 20 秒保护：仅真正启动失败可自愈一次；偶发网络报错不再随机重绘 */
+    var gate = window.__tariffRefreshGate;
+    if(why !== "boot" && gate && Date.now() - gate.bootAt < 20000){
+      if(gate.blocked){ gate.blocked["startup-self-heal"] = (gate.blocked["startup-self-heal"] || 0) + 1; }
+      return;
+    }
     var last = read(WK) || {};
     if(last.t && Date.now() - last.t < 300000){ return; }
     write(WK, { t: Date.now(), why: why });
-    var u = location.href.split("#")[0]
-      .replace(/([?&])_(t|fresh|sync)=[^&]*/g, "$1").replace(/[?&]$/, "").replace(/\?&/g, "?");
-    location.replace(u + (u.indexOf("?") >= 0 ? "&" : "?") + "_fresh=1&_t=" + Date.now());
+    /* 固定网址：自愈只做内存重绘与长效缓存重映射，绝不整页重载 */
+    if(window.__tariffHotUpdate){ window.__tariffHotUpdate("repair:" + why); }
+    else if(window.__tariffSoftRefresh){ window.__tariffSoftRefresh(); }
   }
 
   var errs = 0;

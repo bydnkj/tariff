@@ -24,9 +24,14 @@ on:
       - 'gd/data/hist/**'
       - 'gd/data/hpacks/**'
       - 'version-days.json'
+      - 'data/hist_full_status.json'
       - 'scripts/build_history_packs.py'
+      - 'scripts/build_history_full.py'
+      - 'scripts/sync_history_full.py'
+      - 'scripts/watchdog_hist_full.py'
       - 'scripts/gen_version_days.py'
       - '.github/workflows/history-pack-sync.yml'
+      - '.github/workflows/hist-full-watchdog.yml'
   # 四个 build 工作流用 GITHUB_TOKEN 推送，不会触发 push 型工作流；
   # 用 workflow_run 在其完成后自动重打当天小包与版本号台账，保证
   # 「主站和三个子站点只要有更新内容小压缩包就执行一次」。
@@ -62,10 +67,45 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: 历史详情分片自愈（恢复被并行产物覆写的空分片）
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 并行抓取历史事故会把 <site>/data/hist 分片覆写成 {}；从 git 历史
+          # 找回内容（幂等、只补不改），随后重新打包小包，详情即可恢复展示。
+          python3 scripts/heal_history_shards.py --apply --limit 40
+
+      - name: 全国性业务跨省重复历史自愈（幂等收敛）
+        continue-on-error: true
+        run: |
+          # 全国性（集团/全网）业务的变化只保留在全国栏并登记涉及省份；
+          # 某次并行产物若把全国项又写进省栏，这里自动收回，避免历史复发刷屏。
+          python3 scripts/cleanup_national_duplicates.py --apply
+
+      - name: 同轮变化历史收敛自愈（每轮次只保留一条）
+        continue-on-error: true
+        run: |
+          # 旧链路遗留 / 某次并行产物若又在同一 2 小时轮次写入多条历史，
+          # 这里按轮次合并成一条并迁移详情分片（幂等），避免刷屏复发。
+          python3 scripts/collapse_round_history.py --apply
+
+      - name: 变化历史业务事件去重自愈（各类标签跨记录只记一次）
+        continue-on-error: true
+        run: |
+          # 同一业务在同一标签下只保留首次出现：已下线业务不再于第二轮
+          # 抓取重复挂「下架」，新增/修改/恢复标签同理；详情分片、
+          # 最近 7 天摘要与版本指纹同步刷新，随后重打小包保证前端一致。
+          python3 scripts/dedup_history_business.py --apply
+
       - name: 生成四站变化历史小包并轮更 30 天版本号台账
         run: |
           set -e
           python3 scripts/build_history_packs.py
+          python3 scripts/build_history_full.py
+          # V21：写入灯塔台账（每站包 sha256 / 源最新 ts / 按小时心跳），
+          # 供全量包看门狗判定「抓取后有没有漏压进包」；幂等，内容不变不重写。
+          python3 scripts/sync_history_full.py --apply
           python3 scripts/build_site_bundle.py
           python3 scripts/gen_framework_hash.py
           python3 scripts/gen_version_days.py
@@ -78,6 +118,8 @@ jobs:
         run: |
           set -e
           python3 scripts/build_history_packs.py --check
+          python3 scripts/build_history_full.py --check
+          python3 scripts/sync_history_full.py --check
           python3 scripts/gen_framework_hash.py --check
           python3 - <<'PY'
           import json, re, zipfile, pathlib
@@ -115,8 +157,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add framework.json site-bundle.json site-bundle.zip version-days.json \
                   index.html lt/index.html dx/index.html gd/index.html \
-                  data/hpacks lt/data/hpacks dx/data/hpacks gd/data/hpacks
-          BAD="$(git diff --cached --name-only | grep -vE '^(framework\.json|site-bundle\.json|site-bundle\.zip|version-days\.json|(index\.html|lt/index\.html|dx/index\.html|gd/index\.html)|((lt|dx|gd)/)?data/hpacks/)' || true)"
+                  data/hpacks lt/data/hpacks dx/data/hpacks gd/data/hpacks \
+                  data/hist lt/data/hist dx/data/hist gd/data/hist \
+                  data/hist_full.json lt/data/hist_full.json dx/data/hist_full.json gd/data/hist_full.json \
+                  data/hist_full_status.json \
+                  data/history.json data/history_recent.json data/history_version.json \
+                  lt/data/history.json lt/data/history_version.json \
+                  dx/data/history.json dx/data/history_version.json \
+                  gd/data/history.json gd/data/history_version.json
+          BAD="$(git diff --cached --name-only | grep -vE '^(framework\.json|site-bundle\.json|site-bundle\.zip|version-days\.json|(index\.html|lt/index\.html|dx/index\.html|gd/index\.html)|((lt|dx|gd)/)?data/(hpacks|hist)/|((lt|dx|gd)/)?data/(history\.json|history_recent\.json|history_version\.json|hist_full\.json|hist_full_status\.json))' || true)"
           if [ -n "$BAD" ]; then echo "::error::检测到非预期文件被暂存，已中止"; echo "$BAD"; exit 1; fi
           if git diff --cached --quiet; then
             echo "内容无变化，跳过提交"
@@ -125,12 +174,22 @@ jobs:
           HASH="$(python3 -c "import json;print(json.load(open('framework.json'))['hash'])")"
           git commit -q -m "chore(hist-packs): 四站变化历史小包 + 30天版本号台账 $HASH"
           PUSHED=0
-          for i in 1 2 3 4 5; do
+          # 分省分散抓取后每 2 小时有 129 次单板块提交，派生同步的 push
+          # 极易撞上并发写：5 次重试曾连续耗尽并让本工作流失败（19:42、19:45）。
+          # 提高到 12 次并加抖动退避，让汇总产物最终一致地追上抓取节拍。
+          for i in $(seq 1 12); do
             if git push origin main; then echo "已推送 $HASH"; PUSHED=1; break; fi
-            echo "[warn] push 失败，重新对齐后重试 ($i/5)"
+            echo "[warn] push 失败，重新对齐后重试 ($i/12)"
             git fetch origin main
             git reset --hard FETCH_HEAD
+            # reset --hard 会丢掉上面两个自愈脚本的收敛结果；冲突重试必须
+            # 重新收敛，否则重试提交会用旧的多条历史覆盖回线上（曾导致
+            # 240 条 / 12 个多记录轮次复活）。
+            python3 scripts/cleanup_national_duplicates.py --apply
+            python3 scripts/collapse_round_history.py --apply
             python3 scripts/build_history_packs.py
+            python3 scripts/build_history_full.py
+            python3 scripts/sync_history_full.py --apply
             python3 scripts/build_site_bundle.py
             python3 scripts/gen_framework_hash.py
             python3 scripts/gen_version_days.py
@@ -139,10 +198,17 @@ jobs:
             python3 scripts/gen_version_days.py
             git add framework.json site-bundle.json site-bundle.zip version-days.json \
                     index.html lt/index.html dx/index.html gd/index.html \
-                    data/hpacks lt/data/hpacks dx/data/hpacks gd/data/hpacks
-            BAD="$(git diff --cached --name-only | grep -vE '^(framework\.json|site-bundle\.json|site-bundle\.zip|version-days\.json|(index\.html|lt/index\.html|dx/index\.html|gd/index\.html)|((lt|dx|gd)/)?data/hpacks/)' || true)"
+                    data/hpacks lt/data/hpacks dx/data/hpacks gd/data/hpacks \
+                    data/hist lt/data/hist dx/data/hist gd/data/hist \
+                    data/hist_full.json lt/data/hist_full.json dx/data/hist_full.json gd/data/hist_full.json \
+                    data/hist_full_status.json \
+                    data/history.json data/history_recent.json data/history_version.json \
+                    lt/data/history.json lt/data/history_version.json \
+                    dx/data/history.json dx/data/history_version.json \
+                    gd/data/history.json gd/data/history_version.json
+            BAD="$(git diff --cached --name-only | grep -vE '^(framework\.json|site-bundle\.json|site-bundle\.zip|version-days\.json|(index\.html|lt/index\.html|dx/index\.html|gd/index\.html)|((lt|dx|gd)/)?data/(hpacks|hist)/|((lt|dx|gd)/)?data/(history\.json|history_recent\.json|history_version\.json|hist_full\.json|hist_full_status\.json))' || true)"
             if [ -n "$BAD" ]; then echo "::error::重试时检测到非预期文件，已中止"; echo "$BAD"; exit 1; fi
             git commit -q -m "chore(hist-packs): 四站变化历史小包 retry$i" || true
-            sleep 8
+            sleep $((6 + RANDOM % 9))
           done
           [ "$PUSHED" -eq 1 ] || { echo "::error::多次推送失败"; exit 1; }

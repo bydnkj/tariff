@@ -15,6 +15,15 @@ on:
       - "Unicom Fetch & Build"
       - "Telecom Fetch & Build"
       - "GB Fetch & Build"
+      # 四家整站 build 已让位给分省链路、极少运行；仅靠它们会让看门狗
+      # 退化成 15 分钟 schedule，高负载时被跳过（实测静默近 2 小时）。
+      # 追加由分省产物/心跳驱动的高频链路作为唤醒源，不挂 Auto Recover
+      # 自身，避免两条守护链互相 workflow_run 触发成环。
+      - "Province Commit Worker"
+      - "Fetch Status"
+      - "Province Pack Sync"
+      - "Mobile Heartbeat"
+      - "Ops Heartbeat"
     types: [completed]
   workflow_dispatch:
 
@@ -35,7 +44,9 @@ jobs:
           set -uo pipefail
           for wf in mobile-build.yml dingtalk-summary.yml mobile-heartbeat.yml \
                     ops-heartbeat.yml unicom-build.yml telecom-build.yml gb-build.yml \
-                    fetch-status.yml announce-sync.yml; do
+                    fetch-status.yml announce-sync.yml auto-recover.yml \
+                    parallel-mirror-sync.yml \
+                    hist-full-watchdog.yml; do
             info=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${wf}" 2>/dev/null) || {
               echo "[$wf] 读取失败，跳过"
               continue
@@ -49,6 +60,18 @@ jobs:
               echo "[$wf] active"
             fi
           done
+          # 分省分散抓取的 129 个定时任务 + 汇聚提交器：GitHub 会停用长期
+          # 无活动的工作流，这里按 name 批量恢复（一次列表 API，不逐个查询）。
+          for page in 1 2; do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows?per_page=100&page=$page" 2>/dev/null \
+              | jq -r '.workflows[]? | select((.name | startswith("分省抓取")) or .name == "Province Commit Worker" or .name == "Auto Recover") | select(.state != "active") | .id' \
+              | while read -r WID; do
+                  [ -n "$WID" ] || continue
+                  echo "[分省工作流 $WID] 非 active，自动启用"
+                  gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/${WID}/enable" \
+                    >/dev/null 2>&1 || echo "::warning::[分省工作流 $WID] 自动启用失败"
+                done
+          done
 
       - name: 取消卡死的构建运行
         env:
@@ -56,10 +79,15 @@ jobs:
         run: |
           set -uo pipefail
           CUTOFF=$(date -u -d '2 hours ago' +%s)
+          # 移动抓取步骤 70 分钟闸门 + 构建/提交余量；超过 85 分钟仍在跑的
+          # 必然是僵尸（或并发组排队），取消让出 tariff-build 组给下一轮。
+          MOBILE_CUTOFF=$(date -u -d '85 minutes ago' +%s)
           echo "截止时间: $(date -u -d @$CUTOFF +%FT%TZ) 之前启动的运行将被取消"
-          for wf in mobile-build.yml dingtalk-summary.yml unicom-build.yml telecom-build.yml gb-build.yml mobile-heartbeat.yml ops-heartbeat.yml; do
+          for wf in mobile-build.yml dingtalk-summary.yml unicom-build.yml telecom-build.yml gb-build.yml mobile-heartbeat.yml ops-heartbeat.yml auto-recover.yml; do
+            CUT=$CUTOFF
+            [ "$wf" = "mobile-build.yml" ] && CUT=$MOBILE_CUTOFF
             gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${wf}/runs?per_page=20" 2>/dev/null \
-              | jq -r --argjson cutoff "$CUTOFF" \
+              | jq -r --argjson cutoff "$CUT" \
                 '.workflow_runs[]
                  | select(.status == "in_progress" or .status == "queued" or .status == "waiting")
                  | select((.created_at | sub("\\.\\d+Z$"; "Z") | fromdateiso8601) < $cutoff)
@@ -70,6 +98,21 @@ jobs:
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/cancel" || true
                 done
           done
+          # 分省任务单板块 35 分钟硬超时；超过 45 分钟仍在跑即为僵尸，
+          # 用一次运行列表 API 批量筛选并取消，避免占住并发名额。
+          CUT45=$(date -u -d '45 minutes ago' +%s)
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" 2>/dev/null \
+            | jq -r --argjson cutoff "$CUT45" \
+              '.workflow_runs[]
+               | select(.name | startswith("分省抓取"))
+               | select(.status == "in_progress" or .status == "queued" or .status == "waiting")
+               | select((.created_at | sub("\\.\\d+Z$"; "Z") | fromdateiso8601) < $cutoff)
+               | .id' \
+            | while read -r RUN_ID; do
+                [ -n "$RUN_ID" ] || continue
+                echo "取消卡死的分省运行: $RUN_ID"
+                gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/cancel" || true
+              done
           echo "检查完成"
 
       - name: 数据过期时自动补触发抓取
@@ -93,8 +136,16 @@ jobs:
             [ -n "$TS" ] && AGE=$(( $(date -u +%s) - TS ))
           fi
           echo "线上数据 updated=${UPDATED:-<不可读>}，距今 $((AGE/60)) 分钟"
-          if [ "$AGE" -lt 7800 ]; then
-            echo "数据新鲜，无需补抓"
+          # 90 分钟阈值 → 3 小时（十二回节拍间隔 2 小时）；且必须落在节拍窗口内，
+          # 否则看门狗每 15 分钟一次的检查会在非整点额外拉起抓取，破坏一天 12 回。
+          SINCE=$(( $(date -u +%s) % 7200 ))
+          echo "距最近十二回节拍（北京 0/2/4/6/8/10/12/14/16/18/20/22 整点）$((SINCE/60)) 分钟"
+          if [ "$SINCE" -gt 5400 ]; then
+            echo "非十二回节拍窗口，不补触发"
+            exit 0
+          fi
+          if [ "$AGE" -lt 7200 ]; then
+            echo "数据新鲜（<3 小时），无需补抓"
             exit 0
           fi
           ACTIVE=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mobile-build.yml/runs?per_page=5" 2>/dev/null \
@@ -138,6 +189,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
+          # 同主站：只在十二回节拍窗口内补触发，阈值 2 小时（节拍间隔 2 小时）。
+          SINCE=$(( $(date -u +%s) % 7200 ))
+          if [ "$SINCE" -gt 5400 ]; then
+            echo "非十二回节拍窗口，三家均不补触发"
+            exit 0
+          fi
           check() {
             local wf=$1 dir=$2 th=$3 body u ts age active
             body=""
@@ -165,9 +222,9 @@ jobs:
             gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/${wf}.yml/dispatches" \
               -f ref=main || echo "::warning::[${dir}] 触发失败"
           }
-          check telecom-build dx 6900
-          check gb-build gd 6900
-          check unicom-build lt 6900
+          check telecom-build dx 7200
+          check gb-build gd 7200
+          check unicom-build lt 7200
           echo "三家检查完成"
 
       - name: 心跳保活
@@ -222,6 +279,41 @@ jobs:
             fi
           else
             echo "四站变化历史小包与 history.json 一致"
+          fi
+
+      - name: 变化历史全量包同步链停更自愈
+        # V21 交叉保活：灯塔台账 data/hist_full_status.json 由抓取后同步器
+        # 按小时刷新；超过 3 小时没刷新说明「抓取 → 压缩入 hist_full.json」
+        # 链路停摆（或被 GitHub 停用定时任务），补派发专用看门狗自愈。
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          LED=$(gh api "repos/${GITHUB_REPOSITORY}/contents/data/hist_full_status.json?ref=main" --jq '.content' 2>/dev/null \
+               | base64 -d 2>/dev/null || echo '')
+          TS=$(printf '%s' "$LED" | jq -r '.updated_at // empty' 2>/dev/null || echo '')
+          STALE=0
+          if [ -z "$LED" ] || [ -z "$TS" ]; then
+            echo "全量包灯塔台账缺失或不可解析，标记需自愈"
+            STALE=1
+          else
+            EPOCH=$(date -u -d "$(printf '%s' "$TS" | sed 's/T/ /;s/Z//')" +%s 2>/dev/null || echo 0)
+            AGE=$(( $(date -u +%s) - EPOCH ))
+            echo "[hist-full] 台账心跳距今 $((AGE/60)) 分钟（$TS）"
+            [ "$AGE" -gt 10800 ] && STALE=1
+          fi
+          if [ "$STALE" = "1" ]; then
+            PENDING=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/hist-full-watchdog.yml/runs?per_page=5" 2>/dev/null \
+              | jq '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting")] | length' 2>/dev/null || echo 0)
+            if [ "${PENDING:-0}" = "0" ]; then
+              echo "派发 History Full Watchdog 重建全量包与台账"
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/hist-full-watchdog.yml/dispatches" -f ref=main \
+                || echo "::warning::全量包看门狗派发失败"
+            else
+              echo "已有 ${PENDING} 个全量包看门狗运行，等待其完成"
+            fi
+          else
+            echo "全量包同步链心跳正常"
           fi
 
       - name: Pages 版本文件自愈

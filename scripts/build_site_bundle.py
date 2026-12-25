@@ -28,12 +28,15 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_ZIP = "site-bundle.zip"
 OUT_META = "site-bundle.json"
+OUT_VER = "bundle-version.json"
 SITE_DIRS = {"mobile": "", "unicom": "lt/", "telecom": "dx/", "gb": "gd/"}
 
 # 打进压缩包的框架文件
 FRAMEWORK = [
-    "index.html", "sw.js", "line-router.js", "update-client.js", "prefetch.js",
-    "framework-guard.js", "history-pack-client.js",
+    "index.html", "sw.js", "line-router.js", "update-client.js", "ppack-client.js", "prefetch.js",
+    "content-cache.js", "framework-guard.js", "history-pack-client.js",
+    "parallel-sites.js", "bundle-unzip.js", "bundle-client.js", "refresh-gate.js",
+    "url-lock.js", "stream-hash-client.js",
     "html-setters-polyfill.js", "template-for-polyfill.js", "partial-stream.js",
     "manifest.json", "version.json", "nav.html", "_headers",
     "logo.png",
@@ -66,6 +69,7 @@ def normalize_html(raw):
     s = raw.decode("utf-8", "replace")
     s = re.sub(r'data-fw-hash="[0-9a-f]{8}"', 'data-fw-hash="__FRAMEWORK_HASH__"', s)
     s = re.sub(r'id="fwHash">[0-9a-f]{8}<', 'id="fwHash">__FRAMEWORK_HASH__<', s)
+    s = re.sub(r'data-bundle-hash="[0-9a-f]{8}"', 'data-bundle-hash="__BUNDLE_HASH__"', s)
     return s.encode("utf-8")
 
 
@@ -203,6 +207,30 @@ def main():
     payload = (json.dumps(meta, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     with open(os.path.join(ROOT, OUT_META), "wb") as f:
         f.write(payload)
+    # 独立的框架版本指纹文件（参考 tc/version.json）：不参与 zip 与自身哈希计算，
+    # 彻底避免「写指纹 → 指纹变化」的自引用循环，供 SW/bundle-client 静默比对。
+    fw = {}
+    fp = os.path.join(ROOT, "framework.json")
+    if os.path.isfile(fp):
+        try:
+            fw = json.load(open(fp, encoding="utf-8"))
+        except Exception:
+            pass
+    ver = {
+        "bundle_hash": meta["hash"],
+        "hash": fw.get("hash", ""),
+        "version": fw.get("ver", now.strftime("%Y%m%dT%H%M%S")),
+        "updatedAt": fw.get("ts", now.strftime("%Y-%m-%d %H:%M:%S")),
+        "note": "四站整体框架长效缓存包：首次打开流式解压 site-bundle.zip 落盘，之后仅载入流式增量压缩包",
+        "files": meta["files"],
+        "size": size,
+        "sites": meta["sites"],
+    }
+    vpayload = (json.dumps(ver, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    vp = os.path.join(ROOT, OUT_VER)
+    if not (os.path.isfile(vp) and open(vp, "rb").read() == vpayload):
+        with open(vp, "wb") as f:
+            f.write(vpayload)
     print("[bundle] %s %d 文件 %.1f KB | 包哈希 %s | 内容索引 %d 项" %
           (OUT_ZIP, meta["files"], size / 1024, meta["hash"], len(idx)))
     return 0
