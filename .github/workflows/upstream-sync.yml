@@ -98,10 +98,12 @@ jobs:
           git commit -m "chore(sync): 自动同步上游核心更新 $(date -u +%Y-%m-%dT%H%MZ)"
 
           # 抓取任务每 2 小时也在推送数据，checkout 到 push 之间远端可能已前进。
-          # 推送前先 rebase 到最新 main：本任务只改核心代码、抓取只改数据，互不冲突。
-          for attempt in 1 2 3; do
+          # 推送前先 rebase 到最新 main。index.html / framework.json 等文件也会被本站
+          # 构建任务同时改写，冲突时以本次同步的上游核心版本为准（-X theirs），
+          # 本站抓取生成的数据提交则完整保留。
+          for attempt in 1 2 3 4 5; do
             git fetch origin main
-            git rebase origin/main
+            git rebase -X theirs origin/main
             if git push origin HEAD:main; then
               echo "推送成功（第 $attempt 次尝试）"
               break
