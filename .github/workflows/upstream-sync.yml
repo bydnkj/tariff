@@ -54,7 +54,10 @@ jobs:
           #    - tariff-fetch-source.zip : 源码包（由 zip-sync 生成）
           #    - pipelines/mobile/snapshots/ : 抓取快照
           #    - chart-preview/        : 图表预览图产物
-          grep -vE '^(data/|[^/]+/data/|reports/|version\.json$|version-days\.json$|site-bundle\.(json|zip)$|tariff-fetch-source\.zip$|pipelines/mobile/snapshots/|chart-preview/)' \
+          #    - 本站运行态与个性化文件 : 由本站抓取/自愈任务持续重写，保留本地版本
+          #      README.md / framework.json / line-map.json / peer-mesh.json /
+          #      stream-hashes.txt / index.html / lt|dx|gd/index.html / .github/autorecover/
+          grep -vE '^(data/|[^/]+/data/|reports/|version\.json$|version-days\.json$|site-bundle\.(json|zip)$|tariff-fetch-source\.zip$|pipelines/mobile/snapshots/|chart-preview/|README\.md$|framework\.json$|line-map\.json$|peer-mesh\.json$|stream-hashes\.txt$|index\.html|lt/index\.html|dx/index\.html|gd/index\.html|\.github/autorecover/)' \
             /tmp/up_all.txt > /tmp/core.txt || true
 
           # 3) 逐文件比较 blob 哈希，找出真正有变化的核心文件
