@@ -4,34 +4,47 @@
    "key": "mobile",
    "name": "中国移动",
    "fetch": "2026-12-25 16:28:42",
+   "utc": 1798216122,
+   "show": "2026-12-26 00:28:42",
+   "done_hms": "00:28:42",
+   "today": "2026-12-26",
+   "today_rounds": 0,
+   "scope": "today",
    "changed": true,
-   "add": 1,
+   "add": 0,
    "del": 0,
    "mod": 0,
    "rst": 0,
-   "samples": [
-    "福建：升档享1元300分钟24个月"
-   ]
+   "samples": []
   },
   {
    "key": "unicom",
    "name": "中国联通",
    "fetch": "2026-12-25 17:30:46",
+   "utc": 1798219846,
+   "show": "2026-12-26 01:30:46",
+   "done_hms": "01:30:46",
+   "today": "2026-12-26",
+   "today_rounds": 0,
+   "scope": "today",
    "changed": false,
-   "add": 2,
+   "add": 0,
    "del": 0,
    "mod": 0,
    "rst": 0,
-   "samples": [
-    "陕西：老用户回馈活动存500元送礼10个月（陕西）--立即生效",
-    "甘肃：甘肃下行500Mbps上行40Mbps宽带基本套餐（松耦合版2026）"
-   ]
+   "samples": []
   },
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-25 16:27:45",
-   "changed": true,
+   "fetch": "2026-12-25 18:38:17",
+   "utc": 1798223897,
+   "show": "2026-12-26 02:38:17",
+   "done_hms": "02:38:17",
+   "today": "2026-12-26",
+   "today_rounds": 1,
+   "scope": "today",
+   "changed": false,
    "add": 14,
    "del": 216,
    "mod": 0,
@@ -46,16 +59,18 @@
    "key": "gb",
    "name": "中国广电",
    "fetch": "2026-12-25 18:27:10",
+   "utc": 1798223230,
+   "show": "2026-12-26 02:27:10",
+   "done_hms": "02:27:10",
+   "today": "2026-12-26",
+   "today_rounds": 0,
+   "scope": "today",
    "changed": false,
-   "add": 1,
+   "add": 0,
    "del": 0,
-   "mod": 15,
+   "mod": 0,
    "rst": 0,
-   "samples": [
-    "深圳：广电5G 500M 城中村专享（2026）（月）",
-    "四川：抖音臻选·1000M宽带36个月",
-    "甘肃：存量用户回馈50GB流量包12个月"
-   ]
+   "samples": []
   }
  ]
 }
