@@ -1,15 +1,66 @@
 {
   "version": 1,
-  "last_run": "2026-12-25T18:30:02Z",
-  "last_run_epoch": 1798223402.2794595,
+  "last_run": "2026-12-25T18:33:53Z",
+  "last_run_epoch": 1798223633.7738783,
   "last_deep": 1798223402.2794595,
-  "head": "1b9f9b9b5e804ebd9a4aed0266fc07e61e1f5a93",
+  "head": "a0f2ec42133e1945c75cdfe53b5cc9f59267a9c1",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
-    "rebuild_pages:pages": 1798217038.8316724
+    "rebuild_pages:pages": 1798217038.8316724,
+    "dispatch:hist-full-watchdog.yml": 1798223633.7738783,
+    "dispatch:build-watchdog.yml": 1798223633.7738783
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "repair:data/new_online.json",
+      "kind": "repair",
+      "target": "data/new_online.json",
+      "level": "critical",
+      "why": "文件缺失",
+      "ok": false,
+      "detail": "还原提交失败"
+    },
+    {
+      "key": "repair:data/ppacks/manifest.json",
+      "kind": "repair",
+      "target": "data/ppacks/manifest.json",
+      "level": "critical",
+      "why": "文件缺失",
+      "ok": false,
+      "detail": "还原提交失败"
+    },
+    {
+      "key": "dispatch:hist-full-watchdog.yml",
+      "kind": "dispatch",
+      "target": "hist-full-watchdog.yml",
+      "level": "warn",
+      "why": "派生产物落后",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "2",
+      "level": "critical",
+      "why": "",
+      "ok": false,
+      "detail": "还原提交失败: HTTP Error 422: Unprocessable Entity"
+    }
+  ],
   "unresolved": [],
   "errors": [],
-  "files_bad": {}
+  "files_bad": {
+    "data/new_online.json": "文件缺失",
+    "data/ppacks/manifest.json": "文件缺失"
+  }
 }
