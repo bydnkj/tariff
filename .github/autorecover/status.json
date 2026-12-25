@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2026-12-25T18:33:53Z",
-  "last_run_epoch": 1798223633.7738783,
+  "last_run": "2026-12-25T18:38:08Z",
+  "last_run_epoch": 1798223888.7826896,
   "last_deep": 1798223402.2794595,
-  "head": "a0f2ec42133e1945c75cdfe53b5cc9f59267a9c1",
+  "head": "23b4be834830a8848a2ddcc9fef24a6b18eb3861",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "rebuild_pages:pages": 1798217038.8316724,
@@ -28,24 +28,6 @@
       "why": "文件缺失",
       "ok": false,
       "detail": "还原提交失败"
-    },
-    {
-      "key": "dispatch:hist-full-watchdog.yml",
-      "kind": "dispatch",
-      "target": "hist-full-watchdog.yml",
-      "level": "warn",
-      "why": "派生产物落后",
-      "ok": true,
-      "detail": "已派发"
-    },
-    {
-      "key": "dispatch:build-watchdog.yml",
-      "kind": "dispatch",
-      "target": "build-watchdog.yml",
-      "level": "warn",
-      "why": "看门狗长时间无运行",
-      "ok": true,
-      "detail": "已派发"
     },
     {
       "key": "repair:commit",
