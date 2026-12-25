@@ -25,6 +25,8 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: true
+          # GITHUB_TOKEN 无 workflows 权限，同步上游工作流文件需用带 workflow 作用域的 PAT
+          token: ${{ secrets.SYNC_PAT }}
 
       - name: 拉取上游 main
         run: |
