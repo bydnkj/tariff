@@ -20,7 +20,9 @@ on:
       - "Telecom Fetch & Build"
       - "Unicom Fetch & Build"
       - "Fetch Status"
-    types: [completed]
+    # 抓取脚本一启动（requested / in_progress）就立刻计算并写入新一轮预计时间，
+    # 完成后再按最新真实提交递进重算；completed 保证收尾数据同步。
+    types: [requested, in_progress, completed]
 
 permissions:
   contents: write
@@ -34,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
       - name: 计算并写入四站预计抓取完成时间
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

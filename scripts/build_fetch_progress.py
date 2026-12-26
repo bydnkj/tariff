@@ -291,7 +291,11 @@ def main():
             cur = api_get("https://api.github.com/repos/%s/contents/%s?ref=main" % (repo, path),
                           args.token)
             old = json.loads(base64.b64decode(cur["content"]).decode("utf-8"))
+            # generated_at 是北京时间朴素串，epoch() 按 UTC 解析会偏未来 8 小时，
+            # 导致 now - t 恒为负、节流永远命中、进度文件永久冻结；此处回拨 8 小时。
             t = epoch(old.get("generated_at"))
+            if t is not None:
+                t -= 8 * 3600
             if t is not None and now - t < MIN_INTERVAL and strip_time(old).get("sites"):
                 print("[progress] 距上次生成不足 %d 秒，跳过" % MIN_INTERVAL)
                 return 0

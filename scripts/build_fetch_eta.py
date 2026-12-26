@@ -405,8 +405,9 @@ def main():
         os.replace(tmp, out)
         print("[eta] 已写入本地 " + OUT_PATH)
     else:
-        put_json(OUT_PATH, payload, args.token, args.repo)
-        print("[eta] 已提交 " + OUT_PATH)
+        changed = put_json(OUT_PATH, payload, args.token, args.repo)
+        if changed:
+            print("[eta] 已提交 " + OUT_PATH)
     return 0
 
 

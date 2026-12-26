@@ -1,0 +1,765 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""五项历史变化标签的「单独二次抓取识别 + 逐项验证 + 流式包更新」。
+
+规则（主站 + 三个子站全部生效）
+--------------------------------
+当某轮变化历史里出现「改动」或五项标签变动的业务 / 套餐时：
+    pre  预计上架   added_names 中上架日期 > 抓取日
+    new  新增上架   added_names 中上架日期 = 抓取日（或无日期）
+    back 历史补录   added_names 中上架日期 < 抓取日，或 restored_names
+    mod  字段修改   modified_names（含字段新增 / 减少 / 值变动）
+    off  下线停售   removed_names
+
+对涉及变动的**每一个板块单独发起一次真实二次抓取**（复用各站已验证的
+上游管线单板块抓取实现，与首轮抓取完全独立），然后逐业务二次验证：
+  * mod：modified_details 中每条 field 的 to 值是否与二次抓取真实值一致；
+         字段新增（from 空 → to 非空）/ 字段减少（from 非空 → to 空）是否真实存在；
+         若仍等于 from → reverted（回弹）；与 to 不符 → mismatch。
+  * pre / new / back：二次抓取中是否存在该业务，且上架日期与标签关系正确。
+  * off：二次抓取中是否确实搜不到该业务；若仍存在 → false_removed（误判下架）。
+
+仅在二次抓取「完整、非空、样本量达标」时才允许据此修正误判；上游抖动 /
+残缺一律记 incomplete，不改动任何线上数据，也不伪造验证结论。
+
+验证通过后（--apply）：
+  1) 写 <site>/data/change_verify.json（真实二次抓取证据与逐项 verdict）；
+  2) 对被判为误判的项，按二次抓取真实结果修正最新历史与该板块数据；
+  3) 刷新四站流式压缩包与版本台账：
+     updates/day-*.json.gz、hpacks/day-*.json.gz、site-bundle.zip、
+     framework.json、version-days.json、stream-hashes.txt、peer-mesh.json。
+
+用法：
+  python3 scripts/verify_change_refetch.py                 # 全站只读试算
+  python3 scripts/verify_change_refetch.py --apply         # 全站核验并更新流式包
+  python3 scripts/verify_change_refetch.py --site mobile --apply
+  python3 scripts/verify_change_refetch.py --site gb --history-ts "2026-12-26 14:26:26" --apply
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "pipelines"))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+from pipeline_common import _norm_txt, item_fields, stable_business_key  # noqa: E402
+from site_compact import pack_obj, unpack_obj, unpack_shard  # noqa: E402
+
+SITES = {
+    "mobile":  {"dir": "",     "tz": 0, "label": "中国移动"},
+    "unicom":  {"dir": "lt/",  "tz": 8, "label": "中国联通"},
+    "telecom": {"dir": "dx/",  "tz": 8, "label": "中国电信"},
+    "gb":      {"dir": "gd/",  "tz": 8, "label": "中国广电"},
+}
+LABELS = {"pre": "预计上架", "new": "新增上架", "back": "历史补录",
+          "mod": "字段修改", "off": "下线停售"}
+TYPES = ("added", "removed", "modified", "restored")
+DATE_RE = re.compile(r"(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})")
+
+# 二次抓取样本量最低门槛（相对线上板块条数）；低于此值视为上游抽样残缺
+MIN_RATIO = float(os.getenv("REFETCH_MIN_RATIO") or "0.45")
+# 每站单轮最多二次抓取的板块数（按变动事件数降序），防止单次运行超时
+DEFAULT_MAX_SCOPES = int(os.getenv("REFETCH_MAX_SCOPES") or "12")
+# 单项核验最多保留多少条明细证据
+DETAIL_CAP = 12
+
+
+def now_bj():
+    return datetime.datetime.utcnow() + datetime.timedelta(hours=8)
+
+
+def bj_str(dt=None):
+    return (dt or now_bj()).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def write_json(path, obj):
+    tmp = str(path) + ".tmp"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    if os.path.isfile(path) and open(path, encoding="utf-8").read() == \
+            open(tmp, encoding="utf-8").read():
+        os.unlink(tmp)
+        return False
+    os.replace(tmp, path)
+    return True
+
+
+def norm(s):
+    return _norm_txt(s)
+
+
+def ymd(s):
+    m = DATE_RE.search(str(s or ""))
+    if not m:
+        return ""
+    try:
+        return "%04d-%02d-%02d" % (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return ""
+
+
+def shard_name(ts, tz):
+    """与前端 histDetUrl / build_history_packs 完全一致的分片文件名口径。"""
+    try:
+        dt = datetime.datetime.strptime(str(ts)[:19], "%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return ""
+    return (dt + datetime.timedelta(hours=tz)).strftime("%Y-%m-%d-%H-%M-%S") + ".json"
+
+
+def site_dir(site):
+    return os.path.join(ROOT, SITES[site]["dir"], "data")
+
+
+def load_full_record(site, history_ts=None):
+    """读取最新版（或指定 ts）历史记录，并合并对应详情分片。"""
+    d = site_dir(site)
+    hist = read_json(os.path.join(d, "history.json")) or []
+    if not isinstance(hist, list):
+        return None, {}
+    rec = None
+    if history_ts:
+        for r in hist:
+            if isinstance(r, dict) and str(r.get("ts")) == str(history_ts):
+                rec = r
+                break
+    else:
+        for r in reversed(hist):
+            if isinstance(r, dict) and r.get("ts"):
+                rec = r
+                break
+    if not rec:
+        return None, {}
+    fn = shard_name(rec["ts"], SITES[site]["tz"])
+    shard = unpack_shard(read_json(os.path.join(d, "hist", fn)) or {}) or {}
+    blocks = {}
+    for sec, blk in rec.items():
+        if sec in ("ts", "recovered", "note") or not isinstance(blk, dict):
+            continue
+        sb = shard.get(sec) if isinstance(shard, dict) else None
+        merged = dict(blk)
+        if isinstance(sb, dict):
+            for k, v in sb.items():
+                if k not in merged or not merged[k]:
+                    merged[k] = v
+        blocks[sec] = merged
+    return rec, blocks
+
+
+def kind_date(blk, name):
+    """与前端 histKindDate 完全一致的上架日期取值顺序。"""
+    for key in ("added_dates", "restored_dates"):
+        v = (blk.get(key) or {}).get(name)
+        if v:
+            return ymd(v)
+    for key in ("added_details", "restored_details"):
+        det = (blk.get(key) or {}).get(name)
+        if isinstance(det, dict):
+            for f in ("上架日期", "上线日期", "onDate", "onlinePeriod", "onDateStr"):
+                if det.get(f):
+                    return ymd(det.get(f))
+    return ""
+
+
+def extract_targets(site, rec, blocks):
+    """按前端五项标签口径提取 (板块, 业务名, 标签, 载荷) 清单。"""
+    rec_date = str(rec.get("ts") or "")[:10]
+    out = []
+    for sec, blk in blocks.items():
+        per = {}
+        for name in (blk.get("added_names") or []):
+            name = str(name or "").strip()
+            if not name:
+                continue
+            d = kind_date(blk, name)
+            if d and rec_date and d > rec_date:
+                kind = "pre"
+            elif d and rec_date and d < rec_date:
+                kind = "back"
+            else:
+                kind = "new"
+            per.setdefault((name, kind), {"name": name, "kind": kind, "sec": sec})
+            per[(name, kind)]["on_date"] = d
+        for name in (blk.get("restored_names") or []):
+            name = str(name or "").strip()
+            if name:
+                per.setdefault((name, "back"),
+                               {"name": name, "kind": "back", "sec": sec})
+                per[(name, "back")]["on_date"] = kind_date(blk, name)
+        for name in (blk.get("modified_names") or []):
+            name = str(name or "").strip()
+            if name:
+                item = per.setdefault((name, "mod"),
+                                      {"name": name, "kind": "mod", "sec": sec})
+                item["diffs"] = (blk.get("modified_details") or {}).get(name) or []
+                item["before"] = (blk.get("modified_before") or {}).get(name) or {}
+                item["after"] = (blk.get("modified_after") or {}).get(name) or {}
+        for name in (blk.get("removed_names") or []):
+            name = str(name or "").strip()
+            if name:
+                per.setdefault((name, "off"),
+                               {"name": name, "kind": "off", "sec": sec})
+        out.extend(per.values())
+    return out
+
+
+# ───────────────────────── 四站独立二次真实抓取 ─────────────────────────
+
+def _refetch_mobile(scope, budget=240):
+    """移动：用官方加密接口单独重抓该板块（含正确省码与 SSL 兼容配置）。"""
+    os.environ.setdefault(
+        "OPENSSL_CONF", os.path.join(ROOT, "pipelines", "mobile", "openssl_legacy.cnf"))
+    os.environ["FETCH_WORKERS"] = "5"
+    os.environ["SECTION_INTERVAL"] = "0"
+    os.environ["FETCH_HTTP_TIMEOUT"] = "15"
+    os.environ["FETCH_DEADLINE_SECONDS"] = str(max(30, int(budget)))
+    sys.path.insert(0, os.path.join(ROOT, "pipelines", "mobile"))
+    import fetcher
+    # fetch_section_with_retry 依赖模块级 _DEADLINE_AT 做硬截止
+    fetcher._DEADLINE_AT = time.time() + max(30, int(budget))
+    code = fetcher._section_map().get(scope, ("2", "731"))[1]
+    res = fetcher.fetch_section_with_retry(scope, code, attempts=1)
+    items = res.get("items") or []
+    failed = list(res.get("failed_categories") or [])
+    complete = bool(items) and not failed and not res.get("error")
+    return {"items": items, "complete": complete,
+            "failed": len(failed), "error": (res.get("error") or "")[:200]}
+
+
+def _refetch_unicom(scope, budget=240):
+    """联通：用官方目录 + 列表 + 详情接口单独重抓该板块。"""
+    sys.path.insert(0, os.path.join(ROOT, "pipelines"))
+    import unicom_pipeline as U
+    os.environ["UNICOM_SCOPE_WORKERS"] = "1"
+    os.environ["UNICOM_TOTAL_BUDGET"] = str(max(30, int(budget)))
+    idx = U.load_index(site_dir("unicom"))
+    jobs = U.build_jobs(idx)
+    cats = U.build_categories(idx)
+    if scope not in jobs:
+        return {"items": [], "complete": False, "failed": 1, "error": "未知板块"}
+    res = U.build_scope(scope, *jobs[scope], categories=cats,
+                        deadline=time.time() + max(30, int(budget)))
+    items = res.get("items") or []
+    complete = bool(items) and not res.get("partial")
+    return {"items": items, "complete": complete,
+            "failed": 1 if res.get("partial") else 0, "error": ""}
+
+
+def _refetch_telecom(scope, budget=240):
+    """电信：用官方 wapportalweb 接口单独重抓该板块。"""
+    sys.path.insert(0, os.path.join(ROOT, "pipelines"))
+    import telecom_pipeline as T
+    os.environ["TELECOM_SCOPE_WORKERS"] = "1"
+    os.environ["TELECOM_TOTAL_BUDGET"] = str(max(30, int(budget)))
+    if scope not in T.SCOPES:
+        return {"items": [], "complete": False, "failed": 1, "error": "未知板块"}
+    meta = {}
+    items = T.fetch_scope(scope, T.SCOPES[scope]["prov"], meta)
+    items = T.filter_test_items(items)
+    complete = bool(items) and not meta.get("failed")
+    return {"items": items, "complete": complete,
+            "failed": int(meta.get("failed") or 0), "error": ""}
+
+
+def _refetch_gb(scope, budget=240):
+    """广电：用官方 goods 接口单独重抓该板块。"""
+    sys.path.insert(0, os.path.join(ROOT, "pipelines"))
+    import gb_pipeline as G
+    os.environ["GB_SCOPE_WORKERS"] = "1"
+    os.environ["GB_TOTAL_BUDGET"] = str(max(30, int(budget)))
+    area = {sc: a for sc, a, _n in G.AREAS}.get(scope)
+    if area is None:
+        return {"items": [], "complete": False, "failed": 1, "error": "未知板块"}
+    items, failed = G.fetch_scope(scope, area)
+    return {"items": items, "complete": bool(items) and not failed,
+            "failed": int(failed or 0), "error": ""}
+
+
+REFETCHERS = {"mobile": _refetch_mobile, "unicom": _refetch_unicom,
+              "telecom": _refetch_telecom, "gb": _refetch_gb}
+
+
+def item_name(site, it):
+    if not isinstance(it, dict):
+        return ""
+    if site == "mobile":
+        return str(it.get("name") or it.get("title") or "").strip()
+    return str(it.get("title") or it.get("name") or "").strip()
+
+
+def item_fields_of(site, it):
+    """把二次抓取条目转成与历史 modified_details 同口径的 {字段: 值}。"""
+    if site == "mobile":
+        f = dict(it.get("fields") or {})
+        if it.get("name"):
+            f["name"] = it["name"]
+        return f
+    return item_fields(it)
+
+
+def build_index(site, items):
+    """构造名称索引。"""
+    by_name = {}
+    for it in items or []:
+        n = norm(item_name(site, it))
+        if n and n not in by_name:
+            by_name[n] = it
+    return by_name
+
+
+def find_item(site, by_name, target, all_items=None):
+    """按方案编号优先、业务名称兜底定位二次抓取中的同一业务。"""
+    code = ""
+    for src in (target.get("before"), target.get("after")):
+        if isinstance(src, dict):
+            code = str(src.get("方案编号") or src.get("reportNo") or
+                       src.get("detail.reportNo") or "").strip()
+            if code:
+                break
+    if code:
+        for it in (all_items or list(by_name.values())):
+            f = item_fields_of(site, it)
+            if code in (str(f.get("方案编号") or ""), str(f.get("reportNo") or ""),
+                        str(f.get("detail.reportNo") or "")):
+                return it
+    return by_name.get(norm(target["name"]))
+
+
+def field_value(fields, key):
+    """兼容带 / 不带 detail. 前缀的字段名（随 item_fields 顶层冲突策略变化）。"""
+    if key in fields:
+        return fields[key]
+    if key.startswith("detail."):
+        return fields.get(key.split(".", 1)[1], "")
+    return ""
+
+
+def verify_one(site, target, by_name, all_items=None):
+    """对单个变动业务执行二次验证，返回 verdict + 真实证据。"""
+    kind = target["kind"]
+    name = target["name"]
+    it = find_item(site, by_name, target, all_items=all_items)
+    base = {"name": name, "kind": kind, "label": LABELS[kind],
+            "section": target["sec"]}
+    if kind == "off":
+        if it is None:
+            base.update(verdict="verified", evidence="二次抓取中未检索到该业务，下线停售确认")
+        else:
+            base.update(verdict="false_removed",
+                        evidence="二次抓取中仍检索到该业务，下线停售为误判")
+        return base
+    if it is None:
+        base.update(verdict="missing",
+                    evidence="二次抓取中未检索到该业务，暂不作结论")
+        return base
+    fields = item_fields_of(site, it)
+
+    if kind == "mod":
+        diffs = target.get("diffs") or []
+        if not diffs:
+            # 仅名称存在但分片缺明细时，用 before/after 键集合构造差异
+            before, after = target.get("before") or {}, target.get("after") or {}
+            diffs = [{"field": k, "from": norm(before.get(k)), "to": norm(after.get(k))}
+                     for k in sorted(set(before) | set(after))
+                     if norm(before.get(k)) != norm(after.get(k))]
+        if not diffs:
+            base.update(verdict="incomplete", evidence="历史分片缺少字段级明细")
+            return base
+        matched_to, matched_from, wrong, checks = 0, 0, 0, []
+        for row in diffs[:DETAIL_CAP]:
+            f = str(row.get("field") or "")
+            frm, to = norm(row.get("from")), norm(row.get("to"))
+            actual = norm(field_value(fields, f))
+            if actual == to and to != frm:
+                matched_to += 1
+            elif actual == frm:
+                matched_from += 1
+            else:
+                wrong += 1
+            checks.append({"field": f, "from": frm, "expected": to,
+                           "actual": actual,
+                           "change_type": ("字段新增" if not frm and to else
+                                           "字段减少" if frm and not to else "字段值修改")})
+        base["checks"] = checks
+        if matched_to == len(diffs[:DETAIL_CAP]) and wrong == 0:
+            base.update(verdict="verified",
+                        evidence="二次抓取确认 %d 项字段变动（含增/减字段）" % matched_to)
+        elif matched_from == len(diffs[:DETAIL_CAP]) and wrong == 0:
+            base.update(verdict="reverted",
+                        evidence="二次抓取仍为修改前值，字段变动已回弹")
+        else:
+            base.update(verdict="mismatch",
+                        evidence="二次抓取与记录的修改后值不一致（确认 %d / 回弹 %d / 不符 %d）"
+                                 % (matched_to, matched_from, wrong))
+        return base
+
+    # pre / new / back：核验业务真实存在 + 上架日期与标签关系
+    det = fields
+    on_date = ""
+    for k in ("上架日期", "上线日期", "onDate", "onlinePeriod", "onlineDay",
+              "detail.onDate", "detail.onlinePeriod", "有效期限"):
+        if ymd(det.get(k)):
+            on_date = ymd(det.get(k))
+            break
+    on_date = on_date or target.get("on_date") or ""
+    base["on_date"] = on_date
+    base["expected_on_date"] = target.get("on_date") or ""
+    if target.get("on_date") and on_date and on_date != target["on_date"]:
+        base.update(verdict="mismatch",
+                    evidence="二次抓取上架日期 %s 与历史记录 %s 不一致"
+                             % (on_date, target["on_date"]))
+    else:
+        base.update(verdict="verified",
+                    evidence="二次抓取确认业务存在，%s 标签成立（上架日期 %s）"
+                             % (LABELS[kind], on_date or "未标注"))
+    return base
+
+
+# ───────────────────────── 误判修正（仅真实二次抓取结果） ─────────────────────────
+
+BAD_VERDICTS = {"reverted", "false_removed", "mismatch"}
+
+
+def _entry_name(x):
+    if isinstance(x, dict):
+        return norm(x.get("title") or x.get("name") or "")
+    return norm(x)
+
+
+def drop_from_block(blk, name, kind):
+    """从最新历史板块块中移除单个被证伪的变动事件。"""
+    tag = {"pre": "added", "new": "added", "back": "added",
+           "mod": "modified", "off": "removed"}[kind]
+    for suffix in ("_names", "_details", "_dates", "_before", "_after", "_list"):
+            key = tag + suffix
+            v = blk.get(key)
+            if isinstance(v, list):
+                blk[key] = [x for x in v if _entry_name(x) != norm(name)]
+            elif isinstance(v, dict):
+                v.pop(name, None)
+    if kind == "back":
+        for suffix in ("_names", "_details", "_dates", "_list"):
+            key = "restored" + suffix
+            v = blk.get(key)
+            if isinstance(v, list):
+                blk[key] = [x for x in v if _entry_name(x) != norm(name)]
+            elif isinstance(v, dict):
+                v.pop(name, None)
+    # 计数以 names 剩余条数为准，避免数字与列表不一致
+    blk[tag] = len(blk.get(tag + "_names") or [])
+    blk["restored"] = len(blk.get("restored_names") or [])
+
+
+def apply_corrections(site, rec, blocks, results):
+    """按二次抓取真实结论修正最新历史记录、详情分片与板块数据。"""
+    d = site_dir(site)
+    bad = [r for r in results if r.get("verdict") in BAD_VERDICTS]
+    changed = False
+    if bad:
+        for sec, name, kind in sorted({(r["section"], r["name"], r["kind"]) for r in bad}):
+            blk = blocks.get(sec)
+            if isinstance(blk, dict):
+                drop_from_block(blk, name, kind)
+        for sec, blk in blocks.items():
+            if isinstance(rec.get(sec), dict):
+                rec[sec] = blk
+        hp = os.path.join(d, "history.json")
+        hist = read_json(hp) or []
+        for i, r in enumerate(hist):
+            if isinstance(r, dict) and str(r.get("ts")) == str(rec.get("ts")):
+                hist[i] = rec
+                break
+        write_json(hp, hist)
+        # 同步清理该轮详情分片
+        from round_history import clean_record, history_recent, history_version
+        clean_record(rec)
+        write_json(hp, hist)
+        fn = shard_name(rec["ts"], SITES[site]["tz"])
+        sp = os.path.join(d, "hist", fn)
+        shard = unpack_shard(read_json(sp) or {}) or {}
+        for sec, name, kind in sorted({(r["section"], r["name"], r["kind"]) for r in bad}):
+            sb = shard.get(sec)
+            if isinstance(sb, dict):
+                drop_from_block(sb, name, kind)
+        if shard:
+            from site_compact import pack_shard
+            write_json(sp, pack_shard(shard))
+        write_json(os.path.join(d, "history_version.json"), history_version(hist))
+        rp = os.path.join(d, "history_recent.json")
+        if os.path.isfile(rp):
+            write_json(rp, history_recent(hist))
+        from dedup_history_business import process_site as dedup_site
+        dedup_site(site, apply=True)
+        changed = True
+        print("  [%s] 已按二次抓取真实结果修正 %d 项误判" % (site, len(bad)))
+    return changed
+
+
+def write_scope_data(site, scope, items):
+    """用二次抓取的真实条目更新板块数据文件（保持 v3 紧凑编码）。"""
+    d = site_dir(site)
+    p = os.path.join(d, scope + ".json")
+    old = read_json(p)
+    if not isinstance(old, dict):
+        return False
+    plain = unpack_obj(old)
+    plain["items"] = items
+    if site == "mobile":
+        plain["error"] = None
+        plain["failed_categories"] = []
+    packed = pack_obj(plain)
+    return write_json(p, packed)
+
+
+# ───────────────────────── 流式压缩包刷新 ─────────────────────────
+
+def refresh_stream_packs(sites):
+    """把核验后的最终数据打成流式压缩包，更新版本台账与站点包。"""
+    cmds = []
+    for site in sites:
+        rel = SITES[site]["dir"] + "data"
+        cmds.append([sys.executable, "scripts/build_update_pack.py",
+                     "--site", site, "--dir", rel, "--force"])
+    cmds += [
+        [sys.executable, "scripts/build_history_packs.py"],
+        [sys.executable, "scripts/build_site_bundle.py"],
+        [sys.executable, "scripts/gen_framework_hash.py"],
+        [sys.executable, "scripts/gen_version_days.py"],
+        [sys.executable, "scripts/build_stream_ledger.py"],
+    ]
+    for cmd in cmds:
+        print("[pack]", " ".join(cmd), flush=True)
+        r = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True)
+        if r.returncode:
+            raise RuntimeError("流式包步骤失败 %s: %s" % (" ".join(cmd), r.stderr[-600:]))
+        if r.stdout.strip():
+            print("  " + r.stdout.strip().replace("\n", "\n  ")[-600:], flush=True)
+
+
+# ───────────────────────── 主流程 ─────────────────────────
+
+def verify_site(site, args, budget=None):
+    """对自上次核验以来的新轮次做逐板块独立二次抓取与五项标签核验。"""
+    t0 = time.time()
+    budget = budget if budget is not None else args.deadline
+    d = site_dir(site)
+    hist = read_json(os.path.join(d, "history.json")) or []
+    all_ts = [str(r.get("ts")) for r in hist
+              if isinstance(r, dict) and r.get("ts")]
+    if not all_ts:
+        print("[%s] 无变化历史记录，跳过" % site, flush=True)
+        return None
+    prev = read_json(os.path.join(d, "change_verify.json")) or {}
+    verified_ts = set(prev.get("verified_ts") or [])
+    if args.history_ts:
+        pending_raw = [args.history_ts]
+    else:
+        pool = all_ts[-args.max_rounds * 4:]
+        pending_raw = [t for t in pool if t not in verified_ts][-args.max_rounds:]
+    if not pending_raw:
+        print("[%s] 轮次 %s 已完成二次验证，幂等跳过" % (site, all_ts[-1]), flush=True)
+        return None
+
+    # 逐轮读取历史 + 详情分片，汇总五项标签变动目标（带来源 ts）
+    targets, recs, pending_ts = [], {}, []
+    for ts in pending_raw:
+        if budget and time.time() - t0 > budget:
+            print("[%s] 达到本次核验总预算，剩余轮次留待下轮" % site, flush=True)
+            break
+        rec, blocks = load_full_record(site, ts)
+        if not rec:
+            continue
+        pending_ts.append(ts)
+        recs[ts] = (rec, blocks)
+        for t in extract_targets(site, rec, blocks):
+            t["history_ts"] = ts
+            targets.append(t)
+    if not pending_ts:
+        return None
+    counts = {}
+    for t in targets:
+        counts[t["kind"]] = counts.get(t["kind"], 0) + 1
+    print("[%s] 待核验 %d 轮（%s ~ %s）五项标签变动：%s，共 %d 项" %
+          (site, len(pending_ts), pending_ts[0], pending_ts[-1], counts, len(targets)),
+          flush=True)
+    if not targets:
+        report = {"site": site, "label": SITES[site]["label"],
+                  "schema_version": 1, "history_ts": all_ts[-1],
+                  "verified_at": bj_str(), "status": "completed",
+                  "pending_ts": pending_ts,
+                  "verified_ts": sorted(verified_ts | set(pending_ts)),
+                  "targets": 0, "counts_by_kind": {}, "counts_by_verdict": {},
+                  "scopes": [], "results": []}
+        if args.apply:
+            write_json(os.path.join(d, "change_verify.json"), report)
+        return report
+
+    by_scope = {}
+    for t in targets:
+        by_scope.setdefault(t["sec"], []).append(t)
+    ranked = sorted(by_scope.items(), key=lambda kv: -len(kv[1]))[:args.max_scopes]
+    covered_scopes = {s for s, _ in ranked}
+
+    results, scope_reports, refetched = [], [], {}
+    for scope, stargets in ranked:
+        if budget and time.time() - t0 > budget:
+            print("  [%s] 达到核验时间预算，剩余板块留待下轮" % site, flush=True)
+            for t in stargets:
+                results.append({"name": t["name"], "kind": t["kind"],
+                                "label": LABELS[t["kind"]], "section": scope,
+                                "history_ts": t["history_ts"],
+                                "verdict": "incomplete", "evidence": "达到核验时间预算"})
+            break
+        baseline = read_json(os.path.join(d, scope + ".json")) or {}
+        base_n = len(unpack_obj(baseline).get("items") or [])
+        print("  [%s/%s] 单独二次抓取（变动 %d 项，基线 %d 条）..." %
+              (site, scope, len(stargets), base_n), flush=True)
+        ts_fetch = time.time()
+        scope_budget = min(240, max(30, int(budget - (time.time() - t0))))
+        try:
+            got = REFETCHERS[site](scope, budget=scope_budget)
+        except Exception as e:
+            got = {"items": [], "complete": False, "failed": 1,
+                   "error": traceback.format_exc(limit=2)[-300:]}
+        items = got.get("items") or []
+        ratio = (len(items) / float(base_n)) if base_n else 0.0
+        complete = bool(got.get("complete")) and (not base_n or ratio >= MIN_RATIO)
+        cost = round(time.time() - ts_fetch, 1)
+        print("  [%s/%s] 实抓 %d 条 / 基线 %d 条（%.0f%%），完整=%s，用时 %.1fs%s" %
+              (site, scope, len(items), base_n, ratio * 100, complete, cost,
+               ("，错误=" + got["error"][:120]) if got.get("error") else ""),
+              flush=True)
+        scope_reports.append({"scope": scope, "targets": len(stargets),
+                              "base_items": base_n, "refetched_items": len(items),
+                              "ratio": round(ratio, 3), "complete": complete,
+                              "failed_categories": got.get("failed", 0),
+                              "cost_s": cost, "fetched_at": bj_str()})
+        by_name = build_index(site, items)
+        for t in stargets:
+            if not complete:
+                r = {"name": t["name"], "kind": t["kind"],
+                     "label": LABELS[t["kind"]], "section": scope,
+                     "history_ts": t["history_ts"],
+                     "verdict": "incomplete",
+                     "evidence": "二次抓取不完整（%d/%d 条），不做判定"
+                                 % (len(items), base_n)}
+            else:
+                r = verify_one(site, t, by_name, items)
+                r["history_ts"] = t["history_ts"]
+            results.append(r)
+        if complete:
+            refetched[scope] = items
+
+    # 超出板块预算的轮次目标记 incomplete，该轮不推进 verified_ts
+    for t in targets:
+        if t["sec"] not in covered_scopes:
+            results.append({"name": t["name"], "kind": t["kind"],
+                            "label": LABELS[t["kind"]], "section": t["sec"],
+                            "history_ts": t["history_ts"], "verdict": "incomplete",
+                            "evidence": "超出单轮板块核验上限，留待下轮二次抓取"})
+
+    vc, vk = {}, {}
+    for r in results:
+        vc[r["verdict"]] = vc.get(r["verdict"], 0) + 1
+        vk[r["kind"]] = vk.get(r["kind"], 0) + 1
+    done_ts = [ts for ts in pending_ts
+               if not any(r.get("history_ts") == ts and r.get("verdict") == "incomplete"
+                          for r in results)]
+    verified_ts.update(done_ts)
+    report = {"site": site, "label": SITES[site]["label"],
+              "schema_version": 1, "history_ts": all_ts[-1],
+              "verified_at": bj_str(), "status": "completed",
+              "pending_ts": pending_ts, "verified_ts": sorted(verified_ts),
+              "method": "五项历史变化标签业务/套餐逐板块独立二次真实抓取核验",
+              "targets": len(targets), "verified_scopes": len(scope_reports),
+              "counts_by_kind": vk, "counts_by_verdict": vc,
+              "scopes": scope_reports,
+              "results": results}
+    if args.apply:
+        for ts in pending_ts:
+            sub = [r for r in results if r.get("history_ts") == ts]
+            if not sub or ts not in recs:
+                continue
+            if any(r.get("verdict") == "incomplete" for r in sub):
+                continue
+            # 板块二次抓取完整才允许按真实结果修正该轮误判
+            ok_scopes = {s["scope"] for s in scope_reports if s.get("complete")}
+            safe = [r for r in sub if r.get("verdict") in BAD_VERDICTS
+                    and r.get("section") in ok_scopes]
+            if safe:
+                apply_corrections(site, recs[ts][0], recs[ts][1], safe)
+                # 仅对确有证伪误判的板块，用该板块真实二次抓取结果修正数据
+                for sc in sorted({r["section"] for r in safe}):
+                    if sc in refetched:
+                        write_scope_data(site, sc, refetched[sc])
+        write_json(os.path.join(d, "change_verify.json"), report)
+    print("[%s] 核验完成：%s，耗时 %.1fs" % (site, vc, time.time() - t0), flush=True)
+    return report
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--site", choices=list(SITES) + ["all"], default="all")
+    ap.add_argument("--apply", action="store_true", help="写入核验报告、修正误判并刷新流式包")
+    ap.add_argument("--force", action="store_true", help="即使该轮已核验也重新抓取")
+    ap.add_argument("--history-ts", default="", help="指定要核验的历史轮次 ts")
+    ap.add_argument("--max-scopes", type=int, default=DEFAULT_MAX_SCOPES)
+    ap.add_argument("--max-rounds", type=int, default=int(os.getenv("REFETCH_MAX_ROUNDS") or "6"),
+                    help="单次最多补验的历史轮次数")
+    ap.add_argument("--deadline", type=int, default=int(os.getenv("REFETCH_DEADLINE") or "2700"),
+                    help="四站共享的总核验预算（秒）")
+    ap.add_argument("--skip-packs", action="store_true", help="跳过流式包刷新（调试用）")
+    args = ap.parse_args()
+    sites = list(SITES) if args.site == "all" else [args.site]
+    reports = {}
+    started = time.time()
+    # 四站上游域名与本地数据目录完全独立，并行核验把总耗时从「四站相加」
+    # 压到「最慢一站」，保证 2 小时抓取节拍内稳定完成。
+    import concurrent.futures
+
+    def run_site(site):
+        remain = max(0, int(args.deadline - (time.time() - started)))
+        if remain < 60:
+            print("[%s] 总预算已用尽，留待下轮核验" % site, flush=True)
+            return site, None
+        try:
+            return site, verify_site(site, args, budget=remain)
+        except Exception as e:
+            print("[%s] 核验异常：%s" % (site, e), file=sys.stderr)
+            traceback.print_exc()
+            return site, None
+
+    if len(sites) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(sites)) as pool:
+            for site, r in pool.map(run_site, sites):
+                if r:
+                    reports[site] = r
+    else:
+        _, r = run_site(sites[0])
+        if r:
+            reports[sites[0]] = r
+    if args.apply and reports and not args.skip_packs:
+        refresh_stream_packs(sites)
+    print("[verify-change-refetch] 站点=%s 应用=%s 报告=%d" %
+          (",".join(sites), args.apply, len(reports)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -147,6 +147,11 @@ function dataVersionOf(url, body) {
   try { obj = JSON.parse(typeof body === 'string' ? body : new TextDecoder('utf-8').decode(body)); } catch (e) { return ''; }
   if (!obj || typeof obj !== 'object') return '';
   var v = obj.version || obj.updated || obj.latest || obj.ts || '';
+  /* 抓取状态/进度/预计时间以北京时间 generated_at 作为单调版本，
+     避免 site-bundle.zip 里的旧快照覆盖本地已刷新的实时数据。 */
+  if (!v && /\/data\/(fetch_eta|fetch_progress|fetch_status)\.json$/.test(path)) {
+    v = obj.generated_at || '';
+  }
   if (obj.sites && typeof obj.sites === 'object') {
     Object.keys(obj.sites).forEach(function (k) {
       var s = obj.sites[k];
@@ -565,7 +570,7 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  if (/\/data\/(fetch_status|fetch_progress)\.json$/.test(url.pathname)) {
+  if (/\/data\/(fetch_eta|fetch_status|fetch_progress)\.json$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, url));
     return;
   }

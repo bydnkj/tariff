@@ -308,7 +308,10 @@
   }
 
   /* 实时性清单/状态不走缓存命中，始终回源或竞速 */
-  var REALTIME_DATA = /(^|\/)(fetch_status|latest|manifest|version-days|framework)\.json$/;
+  /* 实时性清单/状态不走缓存命中，始终回源或竞速；
+     fetch_eta / fetch_progress 每轮抓取启动后都会更新，必须始终取最新值，
+     否则会命中 site-bundle.zip 部署进 CacheStorage 的上一轮旧数据。 */
+  var REALTIME_DATA = /(^|\/)(fetch_eta|fetch_progress|fetch_status|latest|manifest|version-days|framework)\.json$/;
   /* 长效缓存优先：二次打开时已落盘的数据直接从本地 CacheStorage 返回，
      不再对已缓存内容发起跨域并联竞速，做到「打开一次后只载入流式增量包」。 */
   function cacheHit(u, rel) {
