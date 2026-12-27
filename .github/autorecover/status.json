@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "last_run": "2026-12-27T21:20:07Z",
-  "last_run_epoch": 1798406407.5084302,
+  "last_run": "2026-12-27T21:46:48Z",
+  "last_run_epoch": 1798408008.107785,
   "last_deep": 1798406407.5084302,
-  "head": "8559c8814f556f0f2924bf892a01f16b008a40a7",
+  "head": "9723294b8e9f80a70e0a4d03b82f29ca6fdda0b8",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798396931.7436438,
-    "repair:data/hpacks/manifest.json": 1798402571.6071498,
-    "repair:data/updates/manifest.json": 1798405571.4182296,
+    "repair:data/hpacks/manifest.json": 1798408008.107785,
+    "repair:data/updates/manifest.json": 1798408008.107785,
     "repair:data/history.json": 1798406407.5084302,
     "repair:dx/data/history.json": 1798338499.2434661,
     "repair:gd/data/history.json": 1798338499.2434661,
@@ -16,27 +16,37 @@
   },
   "actions": [
     {
-      "key": "repair:data/history.json",
+      "key": "repair:data/hpacks/manifest.json",
       "kind": "repair",
-      "target": "data/history.json",
+      "target": "data/hpacks/manifest.json",
       "level": "critical",
-      "why": "items 由 522 骤降至 240（相对已知良好基线）",
+      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 1b8f961bda）"
+      "detail": "已还原（commit 1bda484dda）"
+    },
+    {
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 1220（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 1bda484dda）"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "1",
+      "target": "2",
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit 1b8f961bda"
+      "detail": "commit 1bda484dda"
     }
   ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）"
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+    "data/updates/manifest.json": "size 由 890743 骤降至 1220（相对已知良好基线）"
   }
 }
