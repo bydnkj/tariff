@@ -40,6 +40,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "pipelines"))
 from site_compact import unpack_obj, unpack_shard  # noqa: E402
+from pipeline_common import item_fields  # noqa: E402
 
 # 站点相对目录 -> (展示时区偏移小时, 站点标识)，与 build_history_packs.py 一致
 SITES = {
@@ -49,8 +50,11 @@ SITES = {
     "gd/": ("gb", 8),
 }
 TYPES = ("added", "removed", "modified", "restored")
+# 只取「变动后 / 新增 / 补录 / 下架时」的真实字段快照，绝不包含 modified_before：
+# modified_before 是「变动前的旧值」（例如 2026年12月31日下线日期），一旦进入
+# cur 就会把在架最新值（2027年1月31日）覆盖成旧值，导致变化历史弹窗显示过期字段。
 SNAP_KEYS = ("modified_after", "added_details", "restored_details",
-             "removed_details", "modified_before")
+             "removed_details")
 SKIP_FILES = re.compile(r"^(history|history_recent|history_full|hist_full|latest|qindex|announce|fetch_status|history_version|manifest)\b")
 
 
@@ -123,11 +127,37 @@ def collect_det(data_dir, hist, tz):
     return det
 
 
-def collect_cur(data_dir, names, det):
-    """当前完整信息：优先在架数据，回落最近一次真实快照。"""
-    cur = {}
+def live_fields_from_items(items):
+    """从省份在架板块提取 {业务名: 当前完整 fields}。
 
-    # ① 省份在架板块（v3 紧凑，unpack_obj 还原 {name, fields}）
+    V37：主站条目为 {name, fields}；联通/电信/广电子站条目为
+    {id, title, detail, ...}。此前只识别主站结构，导致三子站 cur 100%
+    由历史快照回填，出现「下线日期/资费标准」等旧值覆盖在架最新字段
+    （以及长文本被历史快照 600 字截断）的同类缺陷。统一用
+    pipeline_common.item_fields 展平顶层 + detail，与历史快照字段口径一致。
+    """
+    out = {}
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        det = it.get("detail")
+        if isinstance(det, dict) and det:
+            n = det.get("name") or it.get("title") or ""
+            f = item_fields(it)
+        else:
+            n = it.get("name")
+            f = it.get("fields")
+        if isinstance(n, str) and n and isinstance(f, dict) and f:
+            out.setdefault(n, f)
+    return out
+
+
+def live_current(data_dir, names):
+    """从省份在架板块（①②）提取当前在架完整字段，绝不掺入历史快照。"""
+    live = {}
+
+    # ① 省份在架板块（v3 紧凑，unpack_obj 还原；兼容主站 name/fields 与
+    #    三子站 title/detail 两种结构）
     for fn in sorted(os.listdir(data_dir)):
         if not fn.endswith(".json") or SKIP_FILES.match(fn):
             continue
@@ -141,13 +171,9 @@ def collect_cur(data_dir, names, det):
         items = j.get("items") if isinstance(j, dict) else None
         if not isinstance(items, list):
             continue
-        for it in items:
-            if not isinstance(it, dict):
-                continue
-            n = it.get("name")
-            f = it.get("fields")
-            if isinstance(n, str) and n in names and isinstance(f, dict) and f:
-                cur.setdefault(n, f)
+        for n, f in live_fields_from_items(items).items():
+            if n in names:
+                live.setdefault(n, f)
 
     # ② 全国资费索引（行内第 7 列为完整字段快照）
     q = read_json(os.path.join(data_dir, "qindex.json"))
@@ -162,9 +188,17 @@ def collect_cur(data_dir, names, det):
                 if idx < len(row) and row[idx] and not f.get(k):
                     f[k] = row[idx]
             if isinstance(n, str) and n in names and f:
-                cur.setdefault(n, f)
+                live.setdefault(n, f)
+    return live
 
-    # ③ 已不在架的业务：按时间升序取历史里最后一次实际抓取到的完整快照
+
+def collect_cur(data_dir, names, det):
+    """当前完整信息：优先在架数据，回落最近一次真实快照。"""
+    cur = live_current(data_dir, names)
+
+    # ③ 仅回填已不在架的业务：按时间升序取历史里最后一次实际抓取到的完整快照。
+    #    在架数据（①②）永远优先，绝不能被历史快照反向覆盖；否则一次旧轮次的
+    #    removed_details / modified_after 会把最新在架字段打回旧版本。
     for ts in sorted(det):
         # prov 顺序固定，保证与写出后的 JSON（sort_keys）回读结果完全一致
         for prov, blk in sorted((det[ts] or {}).items()):
@@ -175,11 +209,11 @@ def collect_cur(data_dir, names, det):
                 if not isinstance(m, dict):
                     continue
                 for n, snap in m.items():
-                    if not isinstance(n, str) or n not in names:
+                    if not isinstance(n, str) or n in cur or n not in names:
                         continue
                     f = snap.get("fields") if isinstance(snap, dict) and "fields" in snap else snap
                     if isinstance(f, dict) and f:
-                        cur[n] = f   # 时间升序覆盖，最终为最近快照
+                        cur[n] = f   # 时间升序覆盖，最终为最近一次真实快照
     return cur
 
 
