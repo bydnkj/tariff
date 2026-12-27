@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-27 22:57:50",
-   "utc": 1798383470,
-   "show": "2026-12-27 22:57:50",
-   "done_hms": "22:57:50",
+   "fetch": "2026-12-28 00:15:08",
+   "utc": 1798388108,
+   "show": "2026-12-28 00:15:08",
+   "done_hms": "00:15:08",
    "today": "2026-12-28",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
    "changed": true,
    "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "del": 201,
+   "mod": 24,
+   "rst": 147,
+   "samples": [
+    "全网(全国)：腾讯会员轻享版（促销版）",
+    "宁夏：网龄回馈流量包12元60GB档",
+    "新疆：动感地带50GB国内通用流量包（2027版）"
+   ]
   },
   {
    "key": "unicom",
@@ -70,7 +74,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 11,
+ "hist_pending_count": 32,
  "henan_verify": false,
  "henan_sites": []
 }
