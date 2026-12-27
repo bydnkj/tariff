@@ -8,18 +8,14 @@
    "show": "2026-12-28 00:35:46",
    "done_hms": "00:35:46",
    "today": "2026-12-28",
-   "today_rounds": 1,
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 0,
-   "del": 194,
-   "mod": 24,
-   "rst": 147,
-   "samples": [
-    "宁夏：网龄回馈流量包12元60GB档",
-    "新疆：动感地带50GB国内通用流量包（2027版）",
-    "福建：优乐包15元档（宠物保障）-24期1"
-   ]
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
@@ -82,7 +78,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 118,
+ "hist_pending_count": 120,
  "henan_verify": false,
  "henan_sites": []
 }
