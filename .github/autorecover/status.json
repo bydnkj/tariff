@@ -1,21 +1,61 @@
 {
   "version": 1,
-  "last_run": "2026-12-27T04:54:06Z",
-  "last_run_epoch": 1798347246.8812075,
-  "last_deep": 1798345774.2293005,
-  "head": "2687751748adec4233ea20c696006a5a8940284e",
+  "last_run": "2026-12-27T06:11:53Z",
+  "last_run_epoch": 1798351913.0341756,
+  "last_deep": 1798351913.0341756,
+  "head": "de16dfb1fa914e257997319efe3e244d3630ac9a",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "rebuild_pages:pages": 1798310414.5029938,
-    "dispatch:build-watchdog.yml": 1798317429.641682,
-    "repair:data/hpacks/manifest.json": 1798346537.3431726,
+    "dispatch:build-watchdog.yml": 1798351913.0341756,
+    "repair:data/hpacks/manifest.json": 1798351913.0341756,
     "repair:data/updates/manifest.json": 1798346537.3431726,
-    "repair:data/history.json": 1798327541.514443,
+    "repair:data/history.json": 1798351913.0341756,
     "repair:dx/data/history.json": 1798338499.2434661,
     "repair:gd/data/history.json": 1798338499.2434661
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
+      "level": "critical",
+      "why": "items 由 522 骤降至 240（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 88823f3e40）"
+    },
+    {
+      "key": "repair:data/hpacks/manifest.json",
+      "kind": "repair",
+      "target": "data/hpacks/manifest.json",
+      "level": "critical",
+      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 88823f3e40）"
+    },
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "2",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit 88823f3e40"
+    }
+  ],
   "unresolved": [],
   "errors": [],
-  "files_bad": {}
+  "files_bad": {
+    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）"
+  }
 }
