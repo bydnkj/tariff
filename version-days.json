@@ -1,13 +1,18 @@
 {
-  "latest": "efc510c8",
+  "latest": "67ff9eba",
   "day": "20261228",
-  "updated": "2026-12-28 00:04:07",
+  "updated": "2026-12-28 00:22:16",
   "days": [
     {
       "day": "20261228",
-      "hash": "efc510c8",
-      "ver": "20261227T160407",
-      "packs": {}
+      "hash": "67ff9eba",
+      "ver": "20261227T162216",
+      "packs": {
+        "mobile": {
+          "file": "data/hpacks/day-20261228.json.gz",
+          "hash": "28869986"
+        }
+      }
     },
     {
       "day": "20261227",
