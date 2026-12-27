@@ -1,20 +1,30 @@
 {
   "version": 1,
-  "last_run": "2026-12-27T12:51:54Z",
-  "last_run_epoch": 1798375914.4117668,
-  "last_deep": 1798375423.6935682,
-  "head": "a9393a7b5d1b27f848681b6c7e747eb6a54cd7bd",
+  "last_run": "2026-12-27T13:46:51Z",
+  "last_run_epoch": 1798379211.8702,
+  "last_deep": 1798379211.8702,
+  "head": "694f89ba5df21d07e889bf975177b489f9c3d731",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "rebuild_pages:pages": 1798310414.5029938,
-    "dispatch:build-watchdog.yml": 1798351913.0341756,
+    "dispatch:build-watchdog.yml": 1798379211.8702,
     "repair:data/hpacks/manifest.json": 1798363378.0306077,
     "repair:data/updates/manifest.json": 1798363378.0306077,
     "repair:data/history.json": 1798363378.0306077,
     "repair:dx/data/history.json": 1798338499.2434661,
     "repair:gd/data/history.json": 1798338499.2434661
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
+    }
+  ],
   "unresolved": [],
   "errors": [],
   "files_bad": {}
