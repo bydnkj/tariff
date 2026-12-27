@@ -1,24 +1,62 @@
 {
   "version": 1,
-  "last_run": "2026-12-27T15:02:21Z",
-  "last_run_epoch": 1798383741.1749232,
-  "last_deep": 1798383282.1288912,
-  "head": "8322c0fa91be8be0833106d2a1101749ffc105b9",
+  "last_run": "2026-12-27T16:24:43Z",
+  "last_run_epoch": 1798388683.0091126,
+  "last_deep": 1798388683.0091126,
+  "head": "ae5999ed6310426311d0a895a04dba381a733635",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "rebuild_pages:pages": 1798310414.5029938,
     "dispatch:build-watchdog.yml": 1798379211.8702,
-    "repair:data/hpacks/manifest.json": 1798383282.1288912,
-    "repair:data/updates/manifest.json": 1798383282.1288912,
-    "repair:data/history.json": 1798383282.1288912,
+    "repair:data/hpacks/manifest.json": 1798388683.0091126,
+    "repair:data/updates/manifest.json": 1798388683.0091126,
+    "repair:data/history.json": 1798388683.0091126,
     "repair:dx/data/history.json": 1798338499.2434661,
     "repair:gd/data/history.json": 1798338499.2434661
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
+      "level": "critical",
+      "why": "items 由 522 骤降至 240（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 26c58252d7）"
+    },
+    {
+      "key": "repair:data/hpacks/manifest.json",
+      "kind": "repair",
+      "target": "data/hpacks/manifest.json",
+      "level": "critical",
+      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 26c58252d7）"
+    },
+    {
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 8967（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 26c58252d7）"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "3",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit 26c58252d7"
+    }
+  ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
+    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
     "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
-    "data/updates/manifest.json": "size 由 890743 骤降至 8014（相对已知良好基线）"
+    "data/updates/manifest.json": "size 由 890743 骤降至 8967（相对已知良好基线）"
   }
 }
