@@ -47,7 +47,6 @@ import sys
 import time
 import traceback
 import uuid
-import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "pipelines"))
@@ -475,34 +474,59 @@ def _refetch_targets_unicom(scope, targets, budget=240):
         n = norm(it.get("title") or it.get("name") or "")
         if n and it.get("source_id"):
             local_sid.setdefault(n, it["source_id"])
-    # 完整枚举目录（仅 id/name，不抓任何非变动业务的详情），
+    # 完整并发枚举目录（仅 id/name，不抓任何非变动业务的详情），
     # 这样「目录里没有」才能作为下线停售的确证。
+    # 上游 threeLevelName 频繁 Connection Reset，串行 44 次请求叠加 5 次退避
+    # 极易耗尽 180s 板块预算（实测 6 省目录失败、544 项被误标 incomplete）。
+    # 并发枚举 + 短重试 + 失败目录补抓一轮，兼顾速度与判定严格性。
     catalog, failed, probes = {}, 0, 0
-    for a in attrs:
-        for cat in cats:
-            if time.time() > deadline:
-                failed += 1
-                continue
-            payload = {"provinceId": pid, "cityId": cid,
+    cat_lock = __import__("threading").Lock()
+    tasks = [(cat, a, {"provinceId": pid, "cityId": cid,
                        "tariffAttributes": int(a) if str(a) in ("1", "2") else 1,
-                       "firstLevel": cat["first"], "secondLevel": cat["second"]}
+                       "firstLevel": cat["first"], "secondLevel": cat["second"]})
+             for a in attrs for cat in cats]
+
+    def fetch_catalog(payload):
+        d = U._post("threeLevelName", payload, retries=3)
+        code, msg = str(d.get("code") or ""), str(d.get("msg") or "")
+        if code == "0001" and msg == "当前目录下暂无资费信息":
+            return []
+        if code != "0000":
+            raise RuntimeError("code=%s msg=%s" % (code, msg[:60]))
+        return [x for x in ((d.get("data") or {}).get("dataList") or []) if x.get("id")]
+
+    def collect(cat, rows):
+        with cat_lock:
+            for x in rows:
+                catalog.setdefault(norm(x.get("name")), {"id": x["id"], "cat": cat})
+
+    import concurrent.futures
+    cat_errors = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        futs = [(cat, a, p, ex.submit(fetch_catalog, p)) for cat, a, p in tasks]
+        for cat, a, p, fut in futs:
             probes += 1
             try:
-                d = U._post("threeLevelName", payload)
-                code, msg = str(d.get("code") or ""), str(d.get("msg") or "")
-                if code == "0001" and msg == "当前目录下暂无资费信息":
-                    continue
-                if code != "0000":
-                    raise RuntimeError("code=%s msg=%s" % (code, msg[:60]))
-                for x in ((d.get("data") or {}).get("dataList") or []):
-                    if x.get("id"):
-                        catalog.setdefault(norm(x.get("name")),
-                                           {"id": x["id"], "cat": cat})
+                collect(cat, fut.result())
             except Exception as e:
-                failed += 1
-                print("  [unicom/%s] 目录 %s/%s(attr=%s) 失败: %s"
-                      % (scope, cat.get("first_name"), cat.get("second_name"), a,
-                         str(e)[:100]), flush=True)
+                cat_errors.append((cat, a, p, str(e)[:100]))
+    # 瞬时重置的目录补抓一轮，仍失败才记 incomplete
+    if cat_errors:
+        retry_failed = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            futs = [(cat, a, p, ex.submit(fetch_catalog, p))
+                    for cat, a, p, _ in cat_errors]
+            for cat, a, p, fut in futs:
+                probes += 1
+                try:
+                    collect(cat, fut.result())
+                except Exception as e:
+                    retry_failed.append((cat, a, str(e)[:100]))
+        for cat, a, err in retry_failed:
+            failed += 1
+            print("  [unicom/%s] 目录 %s/%s(attr=%s) 失败: %s"
+                  % (scope, cat.get("first_name"), cat.get("second_name"), a, err),
+                  flush=True)
     sid_map = {}
     for t in targets:
         n = norm(t["name"])
@@ -516,7 +540,8 @@ def _refetch_targets_unicom(scope, targets, budget=240):
             return None, "budget"
         try:
             d = U._post("operateData/" + sid,
-                        {"provinceId": pid, "cityId": cid, "page": 1, "size": 10000})
+                        {"provinceId": pid, "cityId": cid, "page": 1, "size": 10000},
+                        retries=3)
             dlist = (d.get("data") or {}).get("dataList") or []
             if not dlist:
                 return None, None
@@ -536,8 +561,7 @@ def _refetch_targets_unicom(scope, targets, budget=240):
         except Exception as e:
             return None, str(e)[:100]
 
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         futs = {ex.submit(fetch_one, n, sid): n for n, sid in sid_map.items()}
         for fut in concurrent.futures.as_completed(futs):
             it, err = fut.result()
@@ -611,6 +635,25 @@ def _refetch_targets_gb(scope, targets, budget=240):
     names, codes = _target_keys(targets)
     deadline = time.time() + max(30, int(budget))
 
+    def _query(body):
+        """定向核验使用短超时独立请求：正式管线 G._post 的 40s×4 重试
+        会把单个板块拖到 600s+，远超核验 180s 板块预算。"""
+        import urllib.request
+        payload = json.dumps(body).encode("utf-8")
+        last = None
+        for a in range(3):
+            if time.time() > deadline:
+                break
+            req = urllib.request.Request(G.API + "queryTariffAllByCond", data=payload,
+                                         headers=G.HDRS, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=15, context=G._ctx) as r:
+                    return json.loads(r.read().decode("utf-8"))
+            except Exception as e:
+                last = e
+                time.sleep(1)
+        raise last if last is not None else RuntimeError("budget")
+
     def one(t):
         if time.time() > deadline:
             return [], "budget"
@@ -621,9 +664,14 @@ def _refetch_targets_gb(scope, targets, budget=240):
             "timestamp": int(time.time() * 1000),
         }
         try:
-            d = G._post("queryTariffAllByCond", body)
+            d = _query(body)
             if d.get("ok") is False:
-                raise RuntimeError(str(d.get("message") or "ok=false")[:80])
+                msg = str(d.get("message") or "")
+                # 接口对「确实查不到该业务」返回 ok=false + 查询无数据，
+                # 这是正常的空集（off 标签的确证），不是请求失败。
+                if any(k in msg for k in ("查询无数据", "无数据", "暂无", "没有查询")):
+                    return [], None
+                raise RuntimeError(msg[:80] or "ok=false")
             out = []
             for x in (d.get("data") or []):
                 it = G.parse_item(x)
@@ -636,8 +684,10 @@ def _refetch_targets_gb(scope, targets, budget=240):
 
     items, failed, seen = [], 0, set()
     import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
-        for out, err in ex.map(one, targets):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        futs = [ex.submit(one, t) for t in targets]
+        for fut in concurrent.futures.as_completed(futs):
+            out, err = fut.result()
             if err:
                 failed += 1
                 if err != "budget":
@@ -907,6 +957,12 @@ def refresh_stream_packs(sites):
 
 def verify_site(site, args, budget=None):
     """对自上次核验以来的新轮次做逐板块独立二次抓取与五项标签核验。"""
+    # V34 河南界限裁决窗口保护：河南独立二次验证尚未出结论时，
+    # 全局核验暂缓写入该站历史与流式包，避免两套核验同时改写同一轮历史。
+    from henan_guard import STATE_ACTIVE, load_state
+    if load_state(ROOT).get("pending", {}).get(site) in STATE_ACTIVE:
+        print("[%s] 河南界限二次验证裁决中，全局核验延后一轮" % site, flush=True)
+        return None
     t0 = time.time()
     budget = budget if budget is not None else args.deadline
     d = site_dir(site)
