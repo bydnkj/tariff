@@ -14,6 +14,7 @@
   python3 scripts/check_schedule.py --markdown # 仅输出 Markdown 归类表
 """
 import argparse
+import json
 import os
 import re
 import sys
@@ -35,9 +36,9 @@ EXPECTED_CRON = "0 */2 * * *"
 
 # 归类：类别 → (说明, 文件名列表/匹配)
 CATEGORIES = [
-    ("A 四站整站兜底节拍", "每日 12 回，北京 0/2/4/.../22 整点；分散链路停摆时才全量抓取",
+    ("A 四站整站兜底节拍 + V33 全站点跨仓编排", "每日 12 回，北京 0/2/4/.../22 整点；整点由启动脚本按 lane 全量派发分省任务（繁重 boost），仅派发失败才全量兜底",
      list(FETCH_WORKFLOWS)),
-    ("A2 分省分散抓取", "129 个独立任务；四站点加速仓库各自定时启动并按耗时降序错峰，主仓库仅保留手动兜底",
+    ("A2 分省分散抓取", "129 个独立任务；四站点加速仓库各自执行，繁重板块由四站启动脚本整点 boost 派发，加速仓 cron 为冗余，主仓库仅保留手动兜底",
      PROV_FILES),
     ("A3 分省产物汇聚提交", "每 8 分钟探测，唯一串行消费者；等齐一轮并行任务后一次总结提交并派发省份包同步",
      ["prov-commit-worker.yml"]),
@@ -49,7 +50,7 @@ CATEGORIES = [
      ["fetch-status.yml", "fetch-eta.yml", "history-pack-sync.yml", "bundle-sync.yml",
       "zip-sync.yml", "announce-sync.yml", "dingtalk-summary.yml",
       "line-sync.yml", "new-online-sync.yml", "prov-pack-sync.yml",
-      "parallel-mirror-sync.yml", "stream-mesh-sync.yml", "refetch-verify.yml"]),
+      "parallel-mirror-sync.yml", "stream-mesh-sync.yml"]),
     ("D 监控报告与手动工具", "一次性/手动，不属于抓取节拍",
      ["log-report.yml", "deploy-lines.yml", "backfill-removed-details.yml",
       "backfill_removed.yml", "verify-backfill.yml"]),
@@ -165,6 +166,48 @@ def main():
             errors.append("%s 不应直接提交（写入仓库只允许汇聚提交器）" % f)
     if prov_minutes and set(prov_minutes) != set(range(0, 33)):
         errors.append("分省 cron 错峰分钟应覆盖 0~32，实为 %s" % sorted(set(prov_minutes)))
+
+    # V32 繁重板块自动分工：四站启动脚本必须接入分工派发器，分工表与台账一致
+    plan_path = os.path.join(ROOT, ".github", "autorecover", "heavy-scopes.json")
+    if not os.path.isfile(plan_path):
+        errors.append("缺 V32 繁重分工表 heavy-scopes.json")
+    else:
+        with open(plan_path, encoding="utf-8") as f:
+            hplan = json.load(f)
+        if hplan.get("version") != "v32":
+            errors.append("繁重分工表版本应为 v32")
+        for f in FETCH_WORKFLOWS:
+            src = open(os.path.join(WF_DIR, f), encoding="utf-8").read()
+            site = f.split("-")[0]
+            if "heavy_dispatch.py --site %s" % site not in src:
+                errors.append("%s 未接入 V33 全站点分工派发器" % f)
+            if "PROV_OK=$(curl" in src:
+                errors.append("%s 仍用主仓 PROV_OK 误判跨仓分省链路（会退回不写历史的整站兜底）" % f)
+            if "secrets.TARIFF_CROSS_TOKEN" not in src or "-eq 2" not in src:
+                errors.append("%s 缺跨仓令牌或失败兜底退出码" % f)
+        # V33 变化历史同步守门：抓取状态与历史汇聚产物必须绑定
+        fs = open(os.path.join(WF_DIR, "fetch-status.yml"), encoding="utf-8").read()
+        for token in ("--check-pending", "hist_pending",
+                      "变化历史同步守门", "WF=prov-commit-worker.yml"):
+            if token not in fs:
+                errors.append("fetch-status.yml 缺 V33 历史同步守门要素：%s" % token)
+        idx = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        if "ST.last.hist_pending" not in idx or '|hist:"' not in idx:
+            errors.append("index.html 缺 V33 变化历史同步提示与刷新签名")
+        for site in ("mobile", "unicom", "telecom", "gb"):
+            s = (hplan.get("sites") or {}).get(site) or {}
+            heavy = s.get("heavy") or []
+            flat = [sc for row in (s.get("lanes") or []) for sc in row]
+            if sorted(flat) != sorted(x.get("scope") for x in heavy):
+                errors.append("V32 分工表 %s lanes 与 heavy 清单不一致" % site)
+            for x in heavy:
+                if x.get("boost") is not True:
+                    errors.append("V32 分工表 %s-%s 缺 boost=true" % (site, x.get("scope")))
+                wf = os.path.join(WF_DIR, "prov-%s-%s.yml" % (site, x.get("scope")))
+                if os.path.isfile(wf):
+                    txt = open(wf, encoding="utf-8").read()
+                    if "github.event.inputs.boost" not in txt:
+                        errors.append("%s 缺 boost 加速参数" % os.path.basename(wf))
 
     # 汇聚提交器：唯一串行写入者，节拍与串行组必须固定
     wp = os.path.join(WF_DIR, "prov-commit-worker.yml")
