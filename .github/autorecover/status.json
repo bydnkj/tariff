@@ -1,32 +1,61 @@
 {
   "version": 1,
-  "last_run": "2026-12-28T05:22:32Z",
-  "last_run_epoch": 1798435352.7962115,
-  "last_deep": 1798433701.7392642,
-  "head": "8963ed13566c7c152f095c0d55ebbf4b63261ce7",
+  "last_run": "2026-12-28T06:38:54Z",
+  "last_run_epoch": 1798439934.8262985,
+  "last_deep": 1798439934.8262985,
+  "head": "a2650d04e62cf25cf7f8ab9bd453ac3850176c68",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798421221.568913,
-    "repair:data/hpacks/manifest.json": 1798434286.466023,
-    "repair:data/updates/manifest.json": 1798433962.366813,
-    "repair:data/history.json": 1798421221.568913,
+    "repair:data/hpacks/manifest.json": 1798439934.8262985,
+    "repair:data/updates/manifest.json": 1798439934.8262985,
+    "repair:data/history.json": 1798439934.8262985,
     "rebuild_pages:pages": 1798433701.7392642,
     "dispatch:unicom-build.yml": 1798435352.7962115
   },
   "actions": [
     {
-      "key": "dispatch:unicom-build.yml",
-      "kind": "dispatch",
-      "target": "unicom-build.yml",
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
       "level": "critical",
-      "why": "数据停更 6.5 小时且分省链路失效",
+      "why": "items 由 522 骤降至 240（相对已知良好基线）",
       "ok": true,
-      "detail": "已派发"
+      "detail": "已还原（commit 7b12d4493a）"
+    },
+    {
+      "key": "repair:data/hpacks/manifest.json",
+      "kind": "repair",
+      "target": "data/hpacks/manifest.json",
+      "level": "critical",
+      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 7b12d4493a）"
+    },
+    {
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 1331（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 7b12d4493a）"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "3",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit 7b12d4493a"
     }
   ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）"
+    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+    "data/updates/manifest.json": "size 由 890743 骤降至 1331（相对已知良好基线）"
   }
 }
