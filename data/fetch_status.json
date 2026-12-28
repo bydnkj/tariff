@@ -8,18 +8,14 @@
    "show": "2026-12-28 14:43:03",
    "done_hms": "14:43:03",
    "today": "2026-12-28",
-   "today_rounds": 2,
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 120,
-   "del": 655,
-   "mod": 5093,
-   "rst": 372,
-   "samples": [
-    "全网(全国)：移动云盘黄金会员",
-    "安徽：合肥骑士卡99元(优惠49元/月，36期)",
-    "上海：健康宝-优享版(年包)-钻石白金专享"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
@@ -85,7 +81,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 94,
+ "hist_pending_count": 97,
  "henan_verify": false,
  "henan_sites": []
 }
