@@ -1,20 +1,39 @@
 {
   "version": 1,
-  "last_run": "2026-12-28T16:59:04Z",
-  "last_run_epoch": 1798477144.0050712,
-  "last_deep": 1798477144.0050712,
-  "head": "e1aba04d99ad2f92ed9cdbede17ae8820d87742e",
+  "last_run": "2026-12-28T19:29:28Z",
+  "last_run_epoch": 1798486168.9337246,
+  "last_deep": 1798486168.9337246,
+  "head": "8cb7221eaf7e078f5ea47093bde7b5aaf7e81ba1",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
-    "dispatch:build-watchdog.yml": 1798470276.366368,
+    "dispatch:build-watchdog.yml": 1798486168.9337246,
     "repair:data/hpacks/manifest.json": 1798452798.7808897,
     "repair:data/updates/manifest.json": 1798470276.366368,
     "repair:data/history.json": 1798452798.7808897,
     "rebuild_pages:pages": 1798452798.7808897,
-    "dispatch:unicom-build.yml": 1798435352.7962115,
+    "dispatch:unicom-build.yml": 1798486168.9337246,
     "dispatch:mobile-build.yml": 1798470276.366368
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "dispatch:unicom-build.yml",
+      "kind": "dispatch",
+      "target": "unicom-build.yml",
+      "level": "critical",
+      "why": "数据停更 10.4 小时且分省链路失效",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
+    }
+  ],
   "unresolved": [],
   "errors": [],
   "files_bad": {}
