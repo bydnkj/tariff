@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "last_run": "2026-12-28T19:29:28Z",
-  "last_run_epoch": 1798486168.9337246,
+  "last_run": "2026-12-28T20:26:55Z",
+  "last_run_epoch": 1798489615.8421533,
   "last_deep": 1798486168.9337246,
-  "head": "8cb7221eaf7e078f5ea47093bde7b5aaf7e81ba1",
+  "head": "aa7abd031a41007fb4c0ddfbc12baf47f74db97a",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798486168.9337246,
-    "repair:data/hpacks/manifest.json": 1798452798.7808897,
-    "repair:data/updates/manifest.json": 1798470276.366368,
+    "repair:data/hpacks/manifest.json": 1798489615.8421533,
+    "repair:data/updates/manifest.json": 1798489615.8421533,
     "repair:data/history.json": 1798452798.7808897,
     "rebuild_pages:pages": 1798452798.7808897,
     "dispatch:unicom-build.yml": 1798486168.9337246,
@@ -16,25 +16,37 @@
   },
   "actions": [
     {
-      "key": "dispatch:unicom-build.yml",
-      "kind": "dispatch",
-      "target": "unicom-build.yml",
+      "key": "repair:data/hpacks/manifest.json",
+      "kind": "repair",
+      "target": "data/hpacks/manifest.json",
       "level": "critical",
-      "why": "数据停更 10.4 小时且分省链路失效",
+      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已派发"
+      "detail": "已还原（commit 2b3d3e0d13）"
     },
     {
-      "key": "dispatch:build-watchdog.yml",
-      "kind": "dispatch",
-      "target": "build-watchdog.yml",
-      "level": "warn",
-      "why": "看门狗长时间无运行",
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 1083（相对已知良好基线）",
       "ok": true,
-      "detail": "已派发"
+      "detail": "已还原（commit 2b3d3e0d13）"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "2",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit 2b3d3e0d13"
     }
   ],
   "unresolved": [],
   "errors": [],
-  "files_bad": {}
+  "files_bad": {
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+    "data/updates/manifest.json": "size 由 890743 骤降至 1083（相对已知良好基线）"
+  }
 }
