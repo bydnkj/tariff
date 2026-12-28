@@ -3,23 +3,19 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-29 03:36:43",
-   "utc": 1798486603,
-   "show": "2026-12-29 03:36:43",
-   "done_hms": "03:36:43",
+   "fetch": "2026-12-29 04:29:31",
+   "utc": 1798489771,
+   "show": "2026-12-29 04:29:31",
+   "done_hms": "04:29:31",
    "today": "2026-12-29",
-   "today_rounds": 1,
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 49,
-   "del": 346,
-   "mod": 6169,
-   "rst": 569,
-   "samples": [
-    "宁夏：网龄回馈流量包12元60GB档",
-    "宁夏：98元畅享套餐优惠至69",
-    "宁夏：全球通加油礼包续约活动_续约"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
@@ -45,14 +41,14 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-28 19:37:11",
-   "utc": 1798486631,
-   "show": "2026-12-29 03:37:11",
-   "done_hms": "03:37:11",
+   "fetch": "2026-12-28 20:28:30",
+   "utc": 1798489710,
+   "show": "2026-12-29 04:28:30",
+   "done_hms": "04:28:30",
    "today": "2026-12-29",
    "today_rounds": 1,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 3,
    "del": 21,
    "mod": 5,
@@ -86,9 +82,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 33,
- "henan_verify": true,
- "henan_sites": [
-  "telecom"
- ]
+ "hist_pending_count": 77,
+ "henan_verify": false,
+ "henan_sites": []
 }
