@@ -1,13 +1,13 @@
 {
   "file": "site-bundle.zip",
-  "hash": "4d845833",
-  "size": 807630,
+  "hash": "aae13bd7",
+  "size": 807184,
   "files": 58,
-  "generated_at": "2026-12-28 15:45:41",
+  "generated_at": "2026-12-28 16:06:06",
   "sites": {
     "mobile": {
       "updated": "2026-12-28 17:04:31",
-      "files": 9462
+      "files": 9471
     },
     "unicom": {
       "updated": "2026-12-28 09:04:38",
@@ -236,17 +236,17 @@
     {
       "path": "data/fetch_eta.json",
       "size": 22019,
-      "hash": "2953a560"
+      "hash": "7fe1193e"
     },
     {
       "path": "data/fetch_progress.json",
       "size": 615,
-      "hash": "51ee77a1"
+      "hash": "464fbc3a"
     },
     {
       "path": "data/fetch_status.json",
-      "size": 1998,
-      "hash": "35d28f1f"
+      "size": 1437,
+      "hash": "6b1cb73a"
     },
     {
       "path": "data/fujian.json",
@@ -3395,13 +3395,13 @@
     },
     {
       "path": "data/hist_full.json",
-      "size": 59286949,
-      "hash": "7e9aec30"
+      "size": 59294738,
+      "hash": "8996ad80"
     },
     {
       "path": "data/hist_full_status.json",
       "size": 925,
-      "hash": "53f1450a"
+      "hash": "7999ae81"
     },
     {
       "path": "data/history.json",
@@ -3810,8 +3810,8 @@
     },
     {
       "path": "data/new_online.json",
-      "size": 2542471,
-      "hash": "8b20adbc"
+      "size": 2334611,
+      "hash": "c91f0307"
     },
     {
       "path": "data/ningxia.json",
@@ -3916,7 +3916,7 @@
     {
       "path": "data/ppacks/manifest.json",
       "size": 3290,
-      "hash": "4198849b"
+      "hash": "9a7d912b"
     },
     {
       "path": "data/ppacks/neimenggu.json.gz",
@@ -3925,8 +3925,8 @@
     },
     {
       "path": "data/ppacks/ningxia.json.gz",
-      "size": 208712,
-      "hash": "188e51b2"
+      "size": 208710,
+      "hash": "e5af746e"
     },
     {
       "path": "data/ppacks/qinghai.json.gz",
@@ -25744,6 +25744,16 @@
       "hash": "e1980d7b"
     },
     {
+      "path": "data/qd/25NX200253.json",
+      "size": 749,
+      "hash": "ddf803fc"
+    },
+    {
+      "path": "data/qd/25NX200548.json",
+      "size": 704,
+      "hash": "6294cb93"
+    },
+    {
       "path": "data/qd/25NX202196.json",
       "size": 1084,
       "hash": "e3d4d457"
@@ -27752,6 +27762,21 @@
       "path": "data/qd/26FJ203979.json",
       "size": 1431,
       "hash": "dc1463c9"
+    },
+    {
+      "path": "data/qd/26FJ203980.json",
+      "size": 1411,
+      "hash": "0814ea22"
+    },
+    {
+      "path": "data/qd/26FJ203981.json",
+      "size": 1506,
+      "hash": "674f7914"
+    },
+    {
+      "path": "data/qd/26FJ203982.json",
+      "size": 1497,
+      "hash": "bfecda9f"
     },
     {
       "path": "data/qd/26GD200544.json",
@@ -35112,6 +35137,11 @@
       "path": "data/qd/26HI200662.json",
       "size": 1581,
       "hash": "9ce4aa00"
+    },
+    {
+      "path": "data/qd/26HI200663.json",
+      "size": 936,
+      "hash": "d3066615"
     },
     {
       "path": "data/qd/26HL200453.json",
@@ -42969,6 +42999,21 @@
       "hash": "c5416045"
     },
     {
+      "path": "data/qd/26SD203319.json",
+      "size": 633,
+      "hash": "daa9013a"
+    },
+    {
+      "path": "data/qd/26SH201085.json",
+      "size": 765,
+      "hash": "8870cfdc"
+    },
+    {
+      "path": "data/qd/26SH201086.json",
+      "size": 801,
+      "hash": "e29b44d8"
+    },
+    {
       "path": "data/qd/26SX202150.json",
       "size": 749,
       "hash": "ee43f344"
@@ -47280,8 +47325,8 @@
     },
     {
       "path": "data/qindex.json",
-      "size": 9944668,
-      "hash": "91de4c34"
+      "size": 9954161,
+      "hash": "2c15b8cb"
     },
     {
       "path": "data/qinghai.json",
@@ -48731,7 +48776,7 @@
     {
       "path": "dx/data/ppacks/manifest.json",
       "size": 3112,
-      "hash": "f3c89a41"
+      "hash": "1b533fdd"
     },
     {
       "path": "dx/data/ppacks/neimenggu.json.gz",
@@ -49826,7 +49871,7 @@
     {
       "path": "gd/data/ppacks/manifest.json",
       "size": 3219,
-      "hash": "04ed02c5"
+      "hash": "57fa1df6"
     },
     {
       "path": "gd/data/ppacks/neimenggu.json.gz",
@@ -51026,7 +51071,7 @@
     {
       "path": "lt/data/ppacks/manifest.json",
       "size": 3293,
-      "hash": "9f9fb4f4"
+      "hash": "db5515a9"
     },
     {
       "path": "lt/data/ppacks/neimenggu.json.gz",
