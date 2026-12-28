@@ -3,74 +3,92 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-28 17:04:31",
-   "utc": 1798477471,
-   "show": "2026-12-29 01:04:31",
-   "done_hms": "01:04:31",
+   "fetch": "2026-12-29 03:36:43",
+   "utc": 1798486603,
+   "show": "2026-12-29 03:36:43",
+   "done_hms": "03:36:43",
    "today": "2026-12-29",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 49,
+   "del": 346,
+   "mod": 6169,
+   "rst": 569,
+   "samples": [
+    "宁夏：网龄回馈流量包12元60GB档",
+    "宁夏：98元畅享套餐优惠至69",
+    "宁夏：全球通加油礼包续约活动_续约"
+   ]
   },
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "2026-12-28 09:04:38",
-   "utc": 1798448678,
-   "show": "2026-12-28 17:04:38",
-   "done_hms": "17:04:38",
+   "fetch": "2026-12-28 19:36:50",
+   "utc": 1798486610,
+   "show": "2026-12-29 03:36:50",
+   "done_hms": "03:36:50",
    "today": "2026-12-29",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
    "changed": true,
-   "add": 0,
+   "add": 2,
    "del": 0,
-   "mod": 0,
+   "mod": 191,
    "rst": 0,
-   "samples": []
+   "samples": [
+    "全网(全国)：影视会员年包",
+    "全网(全国)：腾讯王卡5G版30GB国内通用流量包-立即生效",
+    "内蒙古：联通沃派数字人套餐59元"
+   ]
   },
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-28 09:04:50",
-   "utc": 1798448690,
-   "show": "2026-12-28 17:04:50",
-   "done_hms": "17:04:50",
+   "fetch": "2026-12-28 19:37:11",
+   "utc": 1798486631,
+   "show": "2026-12-29 03:37:11",
+   "done_hms": "03:37:11",
    "today": "2026-12-29",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
    "changed": true,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "add": 3,
+   "del": 21,
+   "mod": 5,
+   "rst": 43,
+   "samples": [
+    "新疆：乌分融合960包年优惠礼包2612",
+    "甘肃：新体系保底129元含宽带（1000M）",
+    "贵州：19.9元10GB流量月包"
+   ]
   },
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-28 09:04:54",
-   "utc": 1798448694,
-   "show": "2026-12-28 17:04:54",
-   "done_hms": "17:04:54",
+   "fetch": "2026-12-28 19:37:16",
+   "utc": 1798486636,
+   "show": "2026-12-29 03:37:16",
+   "done_hms": "03:37:16",
    "today": "2026-12-29",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
    "changed": true,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "add": 1,
+   "del": 1,
+   "mod": 36,
+   "rst": 1,
+   "samples": [
+    "内蒙古：广电慧家内蒙古89元档月套餐",
+    "全网(全国)：192流量卡10元套餐（促销）",
+    "海南：存量用户回馈50GB流量包（12个月）"
+   ]
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 152,
- "henan_verify": false,
- "henan_sites": []
+ "hist_pending_count": 1,
+ "henan_verify": true,
+ "henan_sites": [
+  "telecom"
+ ]
 }
