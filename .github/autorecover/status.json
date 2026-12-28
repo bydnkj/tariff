@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "last_run": "2026-12-28T06:38:54Z",
-  "last_run_epoch": 1798439934.8262985,
-  "last_deep": 1798439934.8262985,
-  "head": "a2650d04e62cf25cf7f8ab9bd453ac3850176c68",
+  "last_run": "2026-12-28T08:45:45Z",
+  "last_run_epoch": 1798447545.0033898,
+  "last_deep": 1798447545.0033898,
+  "head": "5a92b63c3948d3f6ad322f515b4a86ef956711de",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
-    "dispatch:build-watchdog.yml": 1798421221.568913,
-    "repair:data/hpacks/manifest.json": 1798439934.8262985,
-    "repair:data/updates/manifest.json": 1798439934.8262985,
-    "repair:data/history.json": 1798439934.8262985,
+    "dispatch:build-watchdog.yml": 1798447545.0033898,
+    "repair:data/hpacks/manifest.json": 1798447545.0033898,
+    "repair:data/updates/manifest.json": 1798447545.0033898,
+    "repair:data/history.json": 1798447545.0033898,
     "rebuild_pages:pages": 1798433701.7392642,
     "dispatch:unicom-build.yml": 1798435352.7962115
   },
@@ -21,7 +21,7 @@
       "level": "critical",
       "why": "items 由 522 骤降至 240（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 7b12d4493a）"
+      "detail": "已还原（commit 5cae941427）"
     },
     {
       "key": "repair:data/hpacks/manifest.json",
@@ -30,7 +30,7 @@
       "level": "critical",
       "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 7b12d4493a）"
+      "detail": "已还原（commit 5cae941427）"
     },
     {
       "key": "repair:data/updates/manifest.json",
@@ -39,7 +39,16 @@
       "level": "critical",
       "why": "size 由 890743 骤降至 1331（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 7b12d4493a）"
+      "detail": "已还原（commit 5cae941427）"
+    },
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
     },
     {
       "key": "repair:commit",
@@ -48,7 +57,7 @@
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit 7b12d4493a"
+      "detail": "commit 5cae941427"
     }
   ],
   "unresolved": [],
