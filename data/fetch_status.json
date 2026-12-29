@@ -3,31 +3,35 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-29 15:46:07",
-   "utc": 1798530367,
-   "show": "2026-12-29 15:46:07",
-   "done_hms": "15:46:07",
+   "fetch": "2026-12-29 16:09:10",
+   "utc": 1798531750,
+   "show": "2026-12-29 16:09:10",
+   "done_hms": "16:09:10",
    "today": "2026-12-29",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
    "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "add": 58,
+   "del": 474,
+   "mod": 5884,
+   "rst": 567,
+   "samples": [
+    "贵州：焕新5G手机购流量活动",
+    "贵州：终端专享70元产品包（含5G流量）",
+    "贵州：39元校园资费有宽带版活动"
+   ]
   },
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "2026-12-29 07:46:16",
-   "utc": 1798530376,
-   "show": "2026-12-29 15:46:16",
-   "done_hms": "15:46:16",
+   "fetch": "2026-12-29 08:09:15",
+   "utc": 1798531755,
+   "show": "2026-12-29 16:09:15",
+   "done_hms": "16:09:15",
    "today": "2026-12-29",
    "today_rounds": 5,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 4,
    "del": 109,
    "mod": 558,
@@ -41,14 +45,14 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-29 07:46:21",
-   "utc": 1798530381,
-   "show": "2026-12-29 15:46:21",
-   "done_hms": "15:46:21",
+   "fetch": "2026-12-29 08:09:18",
+   "utc": 1798531758,
+   "show": "2026-12-29 16:09:18",
+   "done_hms": "16:09:18",
    "today": "2026-12-29",
    "today_rounds": 5,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 4,
    "del": 24,
    "mod": 51,
@@ -82,9 +86,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 107,
- "henan_verify": true,
- "henan_sites": [
-  "telecom"
- ]
+ "hist_pending_count": 129,
+ "henan_verify": false,
+ "henan_sites": []
 }
