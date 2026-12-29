@@ -54,10 +54,10 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-29 17:49:52",
-   "utc": 1798566592,
-   "show": "2026-12-30 01:49:52",
-   "done_hms": "01:49:52",
+   "fetch": "2026-12-29 17:58:16",
+   "utc": 1798567096,
+   "show": "2026-12-30 01:58:16",
+   "done_hms": "01:58:16",
    "today": "2026-12-30",
    "today_rounds": 1,
    "scope": "today",
@@ -73,8 +73,8 @@
    ]
   }
  ],
- "hist_pending": false,
- "hist_pending_count": 0,
+ "hist_pending": true,
+ "hist_pending_count": 1,
  "henan_verify": true,
  "henan_sites": [
   "mobile"
