@@ -8,18 +8,14 @@
    "show": "2026-12-30 00:12:40",
    "done_hms": "00:12:40",
    "today": "2026-12-30",
-   "today_rounds": 1,
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 82,
-   "del": 383,
-   "mod": 5521,
-   "rst": 444,
-   "samples": [
-    "西藏：西藏天气预报（语音）",
-    "西藏：西藏-咪咕NBA联盟通年包",
-    "全网(全国)：移动云盘体验版"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
@@ -73,8 +69,8 @@
    "samples": []
   }
  ],
- "hist_pending": true,
- "hist_pending_count": 43,
+ "hist_pending": false,
+ "hist_pending_count": 0,
  "henan_verify": true,
  "henan_sites": [
   "mobile"
