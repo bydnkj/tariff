@@ -1,27 +1,27 @@
 {
-  "bundle_hash": "d94bf41d",
-  "hash": "f7582ec6",
-  "version": "20261228T141126",
-  "updatedAt": "2026-12-28 14:11:26",
+  "bundle_hash": "49a4ea50",
+  "hash": "f1c719d5",
+  "version": "20261228T154304",
+  "updatedAt": "2026-12-28 15:43:04",
   "note": "四站整体框架长效缓存包：首次打开流式解压 site-bundle.zip 落盘，之后仅载入流式增量压缩包",
   "files": 58,
-  "size": 1327483,
+  "size": 1355273,
   "sites": {
     "mobile": {
-      "updated": "2026-12-28 18:36:42",
-      "files": 10811
+      "updated": "2026-12-28 15:18:40",
+      "files": 10814
     },
     "unicom": {
-      "updated": "2026-12-28 10:36:52",
-      "files": 248
+      "updated": "2026-12-28 15:07:57",
+      "files": 249
     },
     "telecom": {
-      "updated": "2026-12-28 10:40:38",
-      "files": 320
+      "updated": "2026-12-28 14:53:08",
+      "files": 319
     },
     "gb": {
-      "updated": "2026-12-28 10:37:17",
-      "files": 259
+      "updated": "2026-12-28 14:53:12",
+      "files": 261
     }
   }
 }
