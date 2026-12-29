@@ -12,7 +12,7 @@
    "scope": "today",
    "changed": true,
    "add": 4,
-   "del": 43,
+   "del": 42,
    "mod": 1007,
    "rst": 134,
    "samples": [
@@ -24,14 +24,14 @@
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "2026-12-29 22:30:21",
-   "utc": 1798583421,
-   "show": "2026-12-30 06:30:21",
-   "done_hms": "06:30:21",
+   "fetch": "2026-12-29 23:34:03",
+   "utc": 1798587243,
+   "show": "2026-12-30 07:34:03",
+   "done_hms": "07:34:03",
    "today": "2026-12-30",
    "today_rounds": 2,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 2,
    "del": 0,
    "mod": 114,
@@ -66,18 +66,18 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-29 22:30:38",
-   "utc": 1798583438,
-   "show": "2026-12-30 06:30:38",
-   "done_hms": "06:30:38",
+   "fetch": "2026-12-29 23:34:07",
+   "utc": 1798587247,
+   "show": "2026-12-30 07:34:07",
+   "done_hms": "07:34:07",
    "today": "2026-12-30",
    "today_rounds": 2,
    "scope": "today",
-   "changed": true,
-   "add": 1,
-   "del": 1,
-   "mod": 90,
-   "rst": 3,
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 89,
+   "rst": 1,
    "samples": [
     "浙江：广电慧家全业务69元档套餐（浙江）",
     "山东：全能王副宽带20元1000M",
@@ -85,8 +85,10 @@
    ]
   }
  ],
- "hist_pending": true,
- "hist_pending_count": 7,
- "henan_verify": false,
- "henan_sites": []
+ "hist_pending": false,
+ "hist_pending_count": 0,
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
