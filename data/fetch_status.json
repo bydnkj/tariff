@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-30 06:30:14",
-   "utc": 1798583414,
-   "show": "2026-12-30 06:30:14",
-   "done_hms": "06:30:14",
+   "fetch": "2026-12-30 07:11:56",
+   "utc": 1798585916,
+   "show": "2026-12-30 07:11:56",
+   "done_hms": "07:11:56",
    "today": "2026-12-30",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 4,
+   "del": 43,
+   "mod": 1007,
+   "rst": 134,
+   "samples": [
+    "河南：高清电视TY优惠包",
+    "河南：80元无忧行卡（7天版）",
+    "河南：预存2999元自由话费承诺99元月用36个月-享学习机一台-自有渠道"
+   ]
   },
   {
    "key": "unicom",
@@ -83,8 +87,6 @@
  ],
  "hist_pending": true,
  "hist_pending_count": 1,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "henan_verify": false,
+ "henan_sites": []
 }
