@@ -3,44 +3,36 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-29 22:11:55",
-   "utc": 1798553515,
-   "show": "2026-12-29 22:11:55",
-   "done_hms": "22:11:55",
-   "today": "2026-12-29",
-   "today_rounds": 1,
+   "fetch": "2026-12-29 23:58:41",
+   "utc": 1798559921,
+   "show": "2026-12-29 23:58:41",
+   "done_hms": "23:58:41",
+   "today": "2026-12-30",
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 91,
-   "del": 611,
-   "mod": 6780,
-   "rst": 647,
-   "samples": [
-    "新疆：移动看家云存升级包（7天事件升级30天全天）",
-    "新疆：神州行骑士卡69",
-    "新疆：承诺消费享爱家光网优惠-110元档"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "2026-12-29 10:02:18",
-   "utc": 1798538538,
-   "show": "2026-12-29 18:02:18",
-   "done_hms": "18:02:18",
-   "today": "2026-12-29",
-   "today_rounds": 6,
+   "fetch": "2026-12-29 15:58:45",
+   "utc": 1798559925,
+   "show": "2026-12-29 23:58:45",
+   "done_hms": "23:58:45",
+   "today": "2026-12-30",
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 4,
-   "del": 109,
-   "mod": 563,
-   "rst": 1,
-   "samples": [
-    "全网(全国)：中国联通APP签到",
-    "贵州：全屋光宽带包年趸交2599元/2年（贵州）(次月生效)",
-    "全网(全国)：腾讯天王卡3.0国内通用流量包30GB"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "telecom",
@@ -49,46 +41,36 @@
    "utc": 1798531758,
    "show": "2026-12-29 16:09:18",
    "done_hms": "16:09:18",
-   "today": "2026-12-29",
-   "today_rounds": 5,
+   "today": "2026-12-30",
+   "today_rounds": 0,
    "scope": "today",
    "changed": false,
-   "add": 4,
-   "del": 24,
-   "mod": 51,
-   "rst": 169,
-   "samples": [
-    "江苏：苏金卡49档",
-    "浙江：电信提供路由器一台(合约36期）",
-    "河北：星卡39元（2022版）"
-   ]
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-29 10:02:23",
-   "utc": 1798538543,
-   "show": "2026-12-29 18:02:23",
-   "done_hms": "18:02:23",
-   "today": "2026-12-29",
-   "today_rounds": 5,
+   "fetch": "2026-12-29 15:58:53",
+   "utc": 1798559933,
+   "show": "2026-12-29 23:58:53",
+   "done_hms": "23:58:53",
+   "today": "2026-12-30",
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 0,
-   "del": 2,
-   "mod": 468,
-   "rst": 18,
-   "samples": [
-    "山西：25版高校校园年套餐",
-    "黑龙江：IPTV云视界200M(S2022)",
-    "上海：[TM][2025]繁花100M(促销)-828元/2年"
-   ]
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 11,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "hist_pending_count": 12,
+ "henan_verify": false,
+ "henan_sites": []
 }
