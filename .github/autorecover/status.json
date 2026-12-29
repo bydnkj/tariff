@@ -1,42 +1,52 @@
 {
   "version": 1,
-  "last_run": "2026-12-29T04:13:51Z",
-  "last_run_epoch": 1798517631.6744623,
-  "last_deep": 1798516104.745429,
-  "head": "4afb20b3aee14b2a2e885ff569ce6d41619f6a2c",
+  "last_run": "2026-12-29T08:04:44Z",
+  "last_run_epoch": 1798531484.4938786,
+  "last_deep": 1798531484.4938786,
+  "head": "a77f9e09834fec210cedd760ee1fdd533891dc7e",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798514796.178781,
     "repair:data/hpacks/manifest.json": 1798516104.745429,
-    "repair:data/updates/manifest.json": 1798517631.6744623,
-    "repair:data/history.json": 1798516104.745429,
+    "repair:data/updates/manifest.json": 1798531484.4938786,
+    "repair:data/history.json": 1798531484.4938786,
     "rebuild_pages:pages": 1798452798.7808897,
     "dispatch:unicom-build.yml": 1798486168.9337246,
     "dispatch:mobile-build.yml": 1798470276.366368
   },
   "actions": [
     {
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
+      "level": "critical",
+      "why": "items 由 522 骤降至 240（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 36330856a3）"
+    },
+    {
       "key": "repair:data/updates/manifest.json",
       "kind": "repair",
       "target": "data/updates/manifest.json",
       "level": "critical",
-      "why": "size 由 890743 骤降至 1294（相对已知良好基线）",
+      "why": "size 由 890743 骤降至 1331（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 6a019b2230）"
+      "detail": "已还原（commit 36330856a3）"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "1",
+      "target": "2",
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit 6a019b2230"
+      "detail": "commit 36330856a3"
     }
   ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/updates/manifest.json": "size 由 890743 骤降至 1294（相对已知良好基线）"
+    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
+    "data/updates/manifest.json": "size 由 890743 骤降至 1331（相对已知良好基线）"
   }
 }
