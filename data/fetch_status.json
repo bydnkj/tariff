@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-29 16:09:10",
-   "utc": 1798531750,
-   "show": "2026-12-29 16:09:10",
-   "done_hms": "16:09:10",
+   "fetch": "2026-12-29 22:11:55",
+   "utc": 1798553515,
+   "show": "2026-12-29 22:11:55",
+   "done_hms": "22:11:55",
    "today": "2026-12-29",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 91,
+   "del": 611,
+   "mod": 6780,
+   "rst": 647,
+   "samples": [
+    "新疆：移动看家云存升级包（7天事件升级30天全天）",
+    "新疆：神州行骑士卡69",
+    "新疆：承诺消费享爱家光网优惠-110元档"
+   ]
   },
   {
    "key": "unicom",
@@ -82,7 +86,9 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 29,
- "henan_verify": false,
- "henan_sites": []
+ "hist_pending_count": 32,
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
