@@ -1,17 +1,18 @@
 {
-  "latest": "8e7c84c0",
-  "day": "20261229",
-  "updated": "2026-12-29 23:07:03",
+  "latest": "9bbe7eac",
+  "day": "20261230",
+  "updated": "2026-12-30 00:11:31",
   "days": [
     {
+      "day": "20261230",
+      "hash": "9bbe7eac",
+      "ver": "20261229T161131",
+      "packs": {}
+    },
+    {
       "day": "20261229",
-      "hash": "8e7c84c0",
-      "ver": "20261229T150703",
+      "hash": "ef5dadb1",
       "packs": {
-        "mobile": {
-          "file": "data/hpacks/day-20261229.json.gz",
-          "hash": "ae9f79f5"
-        },
         "unicom": {
           "file": "lt/data/hpacks/day-20261229.json.gz",
           "hash": "7eb18576"
@@ -595,24 +596,6 @@
         "gb": {
           "file": "gd/data/hpacks/day-20261201.json.gz",
           "hash": "2f9437c4"
-        }
-      }
-    },
-    {
-      "day": "20261130",
-      "hash": "71406e13",
-      "packs": {
-        "mobile": {
-          "file": "data/hpacks/day-20261130.json.gz",
-          "hash": "67df5058"
-        },
-        "unicom": {
-          "file": "lt/data/hpacks/day-20261130.json.gz",
-          "hash": "b355b4c3"
-        },
-        "gb": {
-          "file": "gd/data/hpacks/day-20261130.json.gz",
-          "hash": "c8b62468"
         }
       }
     }
