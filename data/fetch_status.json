@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-30 00:12:40",
-   "utc": 1798560760,
-   "show": "2026-12-30 00:12:40",
-   "done_hms": "00:12:40",
+   "fetch": "2026-12-30 06:02:19",
+   "utc": 1798581739,
+   "show": "2026-12-30 06:02:19",
+   "done_hms": "06:02:19",
    "today": "2026-12-30",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 4,
+   "del": 43,
+   "mod": 1007,
+   "rst": 134,
+   "samples": [
+    "河南：2026年Q2全家WiFi后置-绿色上网版-承诺15元-24个月",
+    "河南：80元无忧行卡（7天版）",
+    "河南：预存2999元自由话费承诺99元月用36个月-享学习机一台-自有渠道"
+   ]
   },
   {
    "key": "unicom",
@@ -74,9 +78,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 1,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "hist_pending_count": 10,
+ "henan_verify": false,
+ "henan_sites": []
 }
