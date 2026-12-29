@@ -1,42 +1,31 @@
 {
   "version": 1,
-  "last_run": "2026-12-29T14:05:32Z",
-  "last_run_epoch": 1798553132.927017,
+  "last_run": "2026-12-29T14:07:12Z",
+  "last_run_epoch": 1798553232.9665074,
   "last_deep": 1798553132.927017,
-  "head": "3e7a7bc59de3d1ed66db02a91cd57dba8e02b366",
+  "head": "fda68259c939a7cdd8b461536460a3e2386899fd",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798543653.0150173,
     "repair:data/hpacks/manifest.json": 1798516104.745429,
     "repair:data/updates/manifest.json": 1798553132.927017,
     "repair:data/history.json": 1798531484.4938786,
-    "rebuild_pages:pages": 1798535677.927776,
+    "rebuild_pages:pages": 1798553232.9665074,
     "dispatch:unicom-build.yml": 1798486168.9337246,
     "dispatch:mobile-build.yml": 1798470276.366368
   },
   "actions": [
     {
-      "key": "repair:data/updates/manifest.json",
-      "kind": "repair",
-      "target": "data/updates/manifest.json",
-      "level": "critical",
-      "why": "size 由 890743 骤降至 1331（相对已知良好基线）",
+      "key": "rebuild_pages:pages",
+      "kind": "rebuild_pages",
+      "target": "pages",
+      "level": "warn",
+      "why": "Pages 最新构建 errored",
       "ok": true,
-      "detail": "已还原（commit e44081956f）"
-    },
-    {
-      "key": "repair:commit",
-      "kind": "repair_commit",
-      "target": "1",
-      "level": "critical",
-      "why": "",
-      "ok": true,
-      "detail": "commit e44081956f"
+      "detail": "已请求重建 Pages"
     }
   ],
   "unresolved": [],
   "errors": [],
-  "files_bad": {
-    "data/updates/manifest.json": "size 由 890743 骤降至 1331（相对已知良好基线）"
-  }
+  "files_bad": {}
 }
