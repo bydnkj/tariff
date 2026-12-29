@@ -54,19 +54,23 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-29 16:09:10",
-   "utc": 1798560550,
-   "show": "2026-12-30 00:09:10",
-   "done_hms": "00:09:10",
+   "fetch": "2026-12-29 17:49:52",
+   "utc": 1798566592,
+   "show": "2026-12-30 01:49:52",
+   "done_hms": "01:49:52",
    "today": "2026-12-30",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
+   "changed": true,
    "add": 0,
    "del": 0,
-   "mod": 0,
+   "mod": 23,
    "rst": 0,
-   "samples": []
+   "samples": [
+    "辽宁：丹东-DAT-北方云50套餐-宽带15元/月",
+    "吉林：全省广电慧家V5",
+    "全网(全国)：充300元返150元"
+   ]
   }
  ],
  "hist_pending": false,
