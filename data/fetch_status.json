@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-29 05:03:57",
-   "utc": 1798491837,
-   "show": "2026-12-29 05:03:57",
-   "done_hms": "05:03:57",
+   "fetch": "2026-12-29 08:30:37",
+   "utc": 1798504237,
+   "show": "2026-12-29 08:30:37",
+   "done_hms": "08:30:37",
    "today": "2026-12-29",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 49,
+   "del": 456,
+   "mod": 6078,
+   "rst": 537,
+   "samples": [
+    "青海：99元神州行骑士卡",
+    "青海：AI视频彩铃包",
+    "青海：话费礼包合约（低消）"
+   ]
   },
   {
    "key": "unicom",
@@ -82,7 +86,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 32,
+ "hist_pending_count": 54,
  "henan_verify": true,
  "henan_sites": [
   "telecom"
