@@ -1,13 +1,17 @@
 {
-  "latest": "0bd53750",
+  "latest": "e19b59bf",
   "day": "20261230",
-  "updated": "2026-12-30 05:09:41",
+  "updated": "2026-12-30 06:01:38",
   "days": [
     {
       "day": "20261230",
-      "hash": "0bd53750",
-      "ver": "20261229T210941",
+      "hash": "e19b59bf",
+      "ver": "20261229T220138",
       "packs": {
+        "mobile": {
+          "file": "data/hpacks/day-20261230.json.gz",
+          "hash": "a03c03ce"
+        },
         "gb": {
           "file": "gd/data/hpacks/day-20261230.json.gz",
           "hash": "16746a44"
