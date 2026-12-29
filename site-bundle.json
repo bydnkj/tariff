@@ -1,16 +1,16 @@
 {
   "file": "site-bundle.zip",
-  "hash": "fc08e7d7",
-  "size": 1069660,
+  "hash": "ea0ddea7",
+  "size": 1069521,
   "files": 58,
-  "generated_at": "2026-12-29 16:39:47",
+  "generated_at": "2026-12-29 16:41:45",
   "sites": {
     "mobile": {
-      "updated": "2026-12-29 23:58:41",
-      "files": 9751
+      "updated": "2026-12-30 00:12:40",
+      "files": 9752
     },
     "unicom": {
-      "updated": "2026-12-29 15:58:45",
+      "updated": "2026-12-29 16:09:09",
       "files": 242
     },
     "telecom": {
@@ -18,7 +18,7 @@
       "files": 315
     },
     "gb": {
-      "updated": "2026-12-29 15:58:53",
+      "updated": "2026-12-29 16:09:10",
       "files": 227
     }
   },
@@ -55,8 +55,8 @@
     },
     {
       "path": "data/anhui.json",
-      "size": 1859912,
-      "hash": "386d73c1"
+      "size": 1857082,
+      "hash": "414eabfd"
     },
     {
       "path": "data/announce.json",
@@ -220,8 +220,8 @@
     },
     {
       "path": "data/beijing.json",
-      "size": 2041045,
-      "hash": "58aeee3a"
+      "size": 2040806,
+      "hash": "e840ddbc"
     },
     {
       "path": "data/change_verify.json",
@@ -230,63 +230,63 @@
     },
     {
       "path": "data/chongqing.json",
-      "size": 1792467,
-      "hash": "ada2e1d1"
+      "size": 1790207,
+      "hash": "6a79a6be"
     },
     {
       "path": "data/fetch_eta.json",
-      "size": 30269,
-      "hash": "1ed61d46"
+      "size": 31795,
+      "hash": "a4c70660"
     },
     {
       "path": "data/fetch_progress.json",
       "size": 615,
-      "hash": "d79b1b59"
+      "hash": "a848c3c0"
     },
     {
       "path": "data/fetch_status.json",
-      "size": 2125,
-      "hash": "00e3ab24"
+      "size": 1603,
+      "hash": "e86dbee7"
     },
     {
       "path": "data/fujian.json",
-      "size": 2472568,
-      "hash": "55449d51"
+      "size": 2470150,
+      "hash": "2ad43b15"
     },
     {
       "path": "data/gansu.json",
-      "size": 1801702,
-      "hash": "557cc869"
+      "size": 1799548,
+      "hash": "23e87c37"
     },
     {
       "path": "data/guangdong.json",
-      "size": 2585816,
-      "hash": "c51440e9"
+      "size": 2585837,
+      "hash": "6cac3c9f"
     },
     {
       "path": "data/guangxi.json",
-      "size": 1834528,
-      "hash": "dc9f7d0a"
+      "size": 1835887,
+      "hash": "3874802e"
     },
     {
       "path": "data/guizhou.json",
-      "size": 1500117,
-      "hash": "01fb8259"
+      "size": 1498128,
+      "hash": "b65a1580"
     },
     {
       "path": "data/hainan.json",
-      "size": 1783870,
-      "hash": "104de42a"
+      "size": 1786061,
+      "hash": "5ee73b54"
     },
     {
       "path": "data/hebei.json",
-      "size": 2586190,
-      "hash": "7aec0af5"
+      "size": 2584480,
+      "hash": "ec0654fc"
     },
     {
       "path": "data/heilongjiang.json",
-      "size": 1535454,
-      "hash": "e3d0b8c1"
+      "size": 1537718,
+      "hash": "cb9a754e"
     },
     {
       "path": "data/henan.json",
@@ -295,13 +295,13 @@
     },
     {
       "path": "data/henan_guard.json",
-      "size": 8846,
-      "hash": "1cb89b85"
+      "size": 8798,
+      "hash": "12425218"
     },
     {
       "path": "data/henan_guard/pending-mobile.json",
       "size": 12633,
-      "hash": "3f2e6f42"
+      "hash": "6d43e75a"
     },
     {
       "path": "data/henan_guard/pending-telecom.json",
@@ -3445,18 +3445,23 @@
     },
     {
       "path": "data/hist/2026-12-29-22-48-46.json",
-      "size": 598284,
-      "hash": "44f75263"
+      "size": 364936,
+      "hash": "195e9369"
+    },
+    {
+      "path": "data/hist/2026-12-30-00-08-42.json",
+      "size": 1915440,
+      "hash": "63b4bc41"
     },
     {
       "path": "data/hist_full.json",
-      "size": 33428139,
-      "hash": "c7f4f2bc"
+      "size": 32867373,
+      "hash": "8de138d0"
     },
     {
       "path": "data/hist_full_status.json",
       "size": 924,
-      "hash": "685de228"
+      "hash": "d25f561d"
     },
     {
       "path": "data/history.json",
@@ -3476,7 +3481,7 @@
     {
       "path": "data/history_version.json",
       "size": 45,
-      "hash": "768ad269"
+      "hash": "7628d562"
     },
     {
       "path": "data/hpacks/day-20261124.json.gz",
@@ -3660,43 +3665,43 @@
     },
     {
       "path": "data/hubei.json",
-      "size": 1829286,
-      "hash": "67ceb58a"
+      "size": 1831828,
+      "hash": "34268a12"
     },
     {
       "path": "data/hunan.json",
-      "size": 1910713,
-      "hash": "00e17edf"
+      "size": 1912412,
+      "hash": "1b2d6257"
     },
     {
       "path": "data/jiangsu.json",
-      "size": 2257811,
-      "hash": "6777b018"
+      "size": 2257546,
+      "hash": "8010312c"
     },
     {
       "path": "data/jiangxi.json",
-      "size": 2559187,
-      "hash": "49097805"
+      "size": 2559228,
+      "hash": "62f83a68"
     },
     {
       "path": "data/jilin.json",
-      "size": 1822064,
-      "hash": "dcf47d6f"
+      "size": 1818163,
+      "hash": "68f79557"
     },
     {
       "path": "data/latest.json",
       "size": 9675,
-      "hash": "21129916"
+      "hash": "2c007dae"
     },
     {
       "path": "data/liaoning.json",
-      "size": 1869221,
-      "hash": "7b6e4d83"
+      "size": 1869014,
+      "hash": "20afa697"
     },
     {
       "path": "data/neimenggu.json",
       "size": 1711916,
-      "hash": "824c4f6d"
+      "hash": "61478d8d"
     },
     {
       "path": "data/new_online.json",
@@ -3705,178 +3710,178 @@
     },
     {
       "path": "data/ningxia.json",
-      "size": 1834055,
-      "hash": "51c1ee8a"
+      "size": 1833462,
+      "hash": "28670b32"
     },
     {
       "path": "data/ppacks/_dict.json.gz",
-      "size": 792316,
-      "hash": "9c3f5175"
+      "size": 793109,
+      "hash": "4eaafca8"
     },
     {
       "path": "data/ppacks/anhui.json.gz",
-      "size": 210500,
-      "hash": "b92eb84b"
+      "size": 210569,
+      "hash": "5410577a"
     },
     {
       "path": "data/ppacks/beijing.json.gz",
-      "size": 234909,
-      "hash": "fa9189c1"
+      "size": 235195,
+      "hash": "e17ea539"
     },
     {
       "path": "data/ppacks/chongqing.json.gz",
-      "size": 197747,
-      "hash": "56b607a8"
+      "size": 197581,
+      "hash": "f0b45ef8"
     },
     {
       "path": "data/ppacks/fujian.json.gz",
-      "size": 294899,
-      "hash": "b363bf11"
+      "size": 295041,
+      "hash": "eccaeced"
     },
     {
       "path": "data/ppacks/gansu.json.gz",
-      "size": 198546,
-      "hash": "9561739d"
+      "size": 198381,
+      "hash": "fd92b8bd"
     },
     {
       "path": "data/ppacks/guangdong.json.gz",
-      "size": 309695,
-      "hash": "93be0eb1"
+      "size": 309665,
+      "hash": "3cd590d9"
     },
     {
       "path": "data/ppacks/guangxi.json.gz",
-      "size": 209835,
-      "hash": "b5530dba"
+      "size": 208770,
+      "hash": "7cff4107"
     },
     {
       "path": "data/ppacks/guizhou.json.gz",
-      "size": 152142,
-      "hash": "6aab23de"
+      "size": 152060,
+      "hash": "3e2948fc"
     },
     {
       "path": "data/ppacks/hainan.json.gz",
-      "size": 205705,
-      "hash": "744a872b"
+      "size": 206115,
+      "hash": "9e9a34fd"
     },
     {
       "path": "data/ppacks/hebei.json.gz",
-      "size": 316109,
-      "hash": "ae5e4fd1"
+      "size": 316415,
+      "hash": "e4d60efc"
     },
     {
       "path": "data/ppacks/heilongjiang.json.gz",
-      "size": 155472,
-      "hash": "008bc6ac"
+      "size": 155129,
+      "hash": "13776f6c"
     },
     {
       "path": "data/ppacks/henan.json.gz",
-      "size": 433135,
-      "hash": "e9a81025"
+      "size": 440039,
+      "hash": "3a91f850"
     },
     {
       "path": "data/ppacks/hubei.json.gz",
-      "size": 215672,
-      "hash": "f4246e7f"
+      "size": 215651,
+      "hash": "0f9559c8"
     },
     {
       "path": "data/ppacks/hunan.json.gz",
-      "size": 209513,
-      "hash": "bc97af11"
+      "size": 209462,
+      "hash": "c3949a10"
     },
     {
       "path": "data/ppacks/jiangsu.json.gz",
-      "size": 255404,
-      "hash": "d58cbb5e"
+      "size": 255670,
+      "hash": "ce24c89c"
     },
     {
       "path": "data/ppacks/jiangxi.json.gz",
-      "size": 320859,
-      "hash": "c4e2bbb1"
+      "size": 320223,
+      "hash": "12b8946d"
     },
     {
       "path": "data/ppacks/jilin.json.gz",
-      "size": 213897,
-      "hash": "de14b36e"
+      "size": 213841,
+      "hash": "aa3319d8"
     },
     {
       "path": "data/ppacks/liaoning.json.gz",
-      "size": 212677,
-      "hash": "768c61af"
+      "size": 212913,
+      "hash": "7a7b83a8"
     },
     {
       "path": "data/ppacks/manifest.json",
       "size": 3283,
-      "hash": "038605fc"
+      "hash": "7c80aa63"
     },
     {
       "path": "data/ppacks/neimenggu.json.gz",
-      "size": 186354,
-      "hash": "64e1f80e"
+      "size": 186716,
+      "hash": "da538354"
     },
     {
       "path": "data/ppacks/ningxia.json.gz",
-      "size": 208873,
-      "hash": "7cc99ff4"
+      "size": 209045,
+      "hash": "e0213a7e"
     },
     {
       "path": "data/ppacks/qinghai.json.gz",
-      "size": 164378,
-      "hash": "5460c2f7"
+      "size": 164487,
+      "hash": "be8a0106"
     },
     {
       "path": "data/ppacks/quanguo.json.gz",
-      "size": 89772,
-      "hash": "61b2b232"
+      "size": 89709,
+      "hash": "dd67e95d"
     },
     {
       "path": "data/ppacks/shaanxi.json.gz",
-      "size": 173142,
-      "hash": "0f28474d"
+      "size": 173041,
+      "hash": "f9de634f"
     },
     {
       "path": "data/ppacks/shandong.json.gz",
-      "size": 241698,
-      "hash": "da12d762"
+      "size": 241490,
+      "hash": "a96350e9"
     },
     {
       "path": "data/ppacks/shanghai.json.gz",
-      "size": 185602,
-      "hash": "5c01ca06"
+      "size": 186045,
+      "hash": "4c0a2d95"
     },
     {
       "path": "data/ppacks/shanxi.json.gz",
-      "size": 197100,
-      "hash": "d771b817"
+      "size": 196909,
+      "hash": "d771fdf3"
     },
     {
       "path": "data/ppacks/sichuan.json.gz",
-      "size": 229907,
-      "hash": "51975eb6"
+      "size": 229803,
+      "hash": "9443859a"
     },
     {
       "path": "data/ppacks/tianjin.json.gz",
-      "size": 170636,
-      "hash": "d291eeba"
+      "size": 170334,
+      "hash": "32daeba4"
     },
     {
       "path": "data/ppacks/xinjiang.json.gz",
-      "size": 213490,
-      "hash": "9a0bc455"
+      "size": 213573,
+      "hash": "d2a933dd"
     },
     {
       "path": "data/ppacks/xizang.json.gz",
-      "size": 166155,
-      "hash": "f8826bf5"
+      "size": 166138,
+      "hash": "385e388b"
     },
     {
       "path": "data/ppacks/yunnan.json.gz",
-      "size": 246271,
-      "hash": "9b3a0e5b"
+      "size": 246229,
+      "hash": "efc6fb3e"
     },
     {
       "path": "data/ppacks/zhejiang.json.gz",
-      "size": 222867,
-      "hash": "b8d3c125"
+      "size": 222380,
+      "hash": "c8584e8d"
     },
     {
       "path": "data/qd/24AH200116.json",
@@ -48725,33 +48730,33 @@
     },
     {
       "path": "data/qinghai.json",
-      "size": 1541318,
-      "hash": "fe3d8d02"
+      "size": 1544782,
+      "hash": "54a28a8f"
     },
     {
       "path": "data/quanguo.json",
       "size": 1324919,
-      "hash": "4fce684e"
+      "hash": "312d6339"
     },
     {
       "path": "data/shaanxi.json",
-      "size": 1618241,
-      "hash": "dc28f5b3"
+      "size": 1618098,
+      "hash": "4f6b893c"
     },
     {
       "path": "data/shandong.json",
-      "size": 2128795,
-      "hash": "be26e788"
+      "size": 2126566,
+      "hash": "892a336b"
     },
     {
       "path": "data/shanghai.json",
-      "size": 1647172,
-      "hash": "27e11394"
+      "size": 1646582,
+      "hash": "3067e6df"
     },
     {
       "path": "data/shanxi.json",
-      "size": 1715528,
-      "hash": "02c79187"
+      "size": 1715616,
+      "hash": "b5a4edff"
     },
     {
       "path": "data/sichuan.json",
@@ -48760,8 +48765,8 @@
     },
     {
       "path": "data/tianjin.json",
-      "size": 1577323,
-      "hash": "f5997778"
+      "size": 1579381,
+      "hash": "8ac397b5"
     },
     {
       "path": "data/updates/day-20261229.json.gz",
@@ -48780,13 +48785,13 @@
     },
     {
       "path": "data/xinjiang.json",
-      "size": 2068677,
-      "hash": "fae37376"
+      "size": 2068252,
+      "hash": "9875ab1a"
     },
     {
       "path": "data/xizang.json",
-      "size": 1595844,
-      "hash": "c2aa4fb0"
+      "size": 1594564,
+      "hash": "7fd32f2e"
     },
     {
       "path": "data/yunnan.json",
@@ -48795,8 +48800,8 @@
     },
     {
       "path": "data/zhejiang.json",
-      "size": 1923404,
-      "hash": "b0621d81"
+      "size": 1920545,
+      "hash": "0e9607e7"
     },
     {
       "path": "dx/data/_miss.json",
@@ -50216,7 +50221,7 @@
     {
       "path": "dx/data/ppacks/manifest.json",
       "size": 3124,
-      "hash": "6e537f01"
+      "hash": "6e9f200a"
     },
     {
       "path": "dx/data/ppacks/neimenggu.json.gz",
@@ -51050,8 +51055,8 @@
     },
     {
       "path": "gd/data/hist_full.json",
-      "size": 9442970,
-      "hash": "63cd6ab7"
+      "size": 9610310,
+      "hash": "7f1e1e19"
     },
     {
       "path": "gd/data/history.json",
@@ -51236,7 +51241,7 @@
     {
       "path": "gd/data/latest.json",
       "size": 6170,
-      "hash": "0e3a72dc"
+      "hash": "af73e09a"
     },
     {
       "path": "gd/data/liaoning.json",
@@ -51351,7 +51356,7 @@
     {
       "path": "gd/data/ppacks/manifest.json",
       "size": 3219,
-      "hash": "cca76102"
+      "hash": "46358d69"
     },
     {
       "path": "gd/data/ppacks/neimenggu.json.gz",
@@ -52476,7 +52481,7 @@
     {
       "path": "lt/data/latest.json",
       "size": 8322,
-      "hash": "41e067aa"
+      "hash": "c1df74d8"
     },
     {
       "path": "lt/data/liaoning.json",
@@ -52495,173 +52500,173 @@
     },
     {
       "path": "lt/data/ppacks/_dict.json.gz",
-      "size": 765557,
-      "hash": "ca3a99de"
+      "size": 765556,
+      "hash": "6080918e"
     },
     {
       "path": "lt/data/ppacks/anhui.json.gz",
-      "size": 370883,
-      "hash": "c2b703c7"
+      "size": 370880,
+      "hash": "adf21888"
     },
     {
       "path": "lt/data/ppacks/beijing.json.gz",
-      "size": 355534,
-      "hash": "dc32a555"
+      "size": 355533,
+      "hash": "99cdf695"
     },
     {
       "path": "lt/data/ppacks/chongqing.json.gz",
-      "size": 490828,
-      "hash": "c9930227"
+      "size": 490827,
+      "hash": "e7c4d1a0"
     },
     {
       "path": "lt/data/ppacks/fujian.json.gz",
-      "size": 437546,
-      "hash": "e94a36ae"
+      "size": 437545,
+      "hash": "10605e3d"
     },
     {
       "path": "lt/data/ppacks/gansu.json.gz",
-      "size": 385178,
-      "hash": "2bc588f2"
+      "size": 385176,
+      "hash": "f059d3f1"
     },
     {
       "path": "lt/data/ppacks/guangdong.json.gz",
-      "size": 458779,
-      "hash": "917667f4"
+      "size": 458777,
+      "hash": "e44a295b"
     },
     {
       "path": "lt/data/ppacks/guangxi.json.gz",
-      "size": 385865,
-      "hash": "80db170f"
+      "size": 385864,
+      "hash": "e37be5d0"
     },
     {
       "path": "lt/data/ppacks/guizhou.json.gz",
-      "size": 389133,
-      "hash": "a7d15f2b"
+      "size": 389131,
+      "hash": "0e5652c5"
     },
     {
       "path": "lt/data/ppacks/hainan.json.gz",
-      "size": 416958,
-      "hash": "b51eafb8"
+      "size": 416957,
+      "hash": "88f4a7ad"
     },
     {
       "path": "lt/data/ppacks/hebei.json.gz",
-      "size": 426384,
-      "hash": "bb724d96"
+      "size": 426383,
+      "hash": "8aa6d5db"
     },
     {
       "path": "lt/data/ppacks/heilongjiang.json.gz",
-      "size": 409284,
-      "hash": "643ec3bb"
+      "size": 409283,
+      "hash": "252b0afb"
     },
     {
       "path": "lt/data/ppacks/henan.json.gz",
-      "size": 374932,
-      "hash": "9d3b3caf"
+      "size": 374930,
+      "hash": "cdf0a94a"
     },
     {
       "path": "lt/data/ppacks/hubei.json.gz",
-      "size": 386527,
-      "hash": "d3389ed8"
+      "size": 386525,
+      "hash": "657457dc"
     },
     {
       "path": "lt/data/ppacks/hunan.json.gz",
-      "size": 431343,
-      "hash": "6263df35"
+      "size": 431342,
+      "hash": "1e8867f8"
     },
     {
       "path": "lt/data/ppacks/jiangsu.json.gz",
-      "size": 452668,
-      "hash": "adfbdfe3"
+      "size": 452666,
+      "hash": "803e951c"
     },
     {
       "path": "lt/data/ppacks/jiangxi.json.gz",
-      "size": 412907,
-      "hash": "a791e51d"
+      "size": 412906,
+      "hash": "562f68bb"
     },
     {
       "path": "lt/data/ppacks/jilin.json.gz",
-      "size": 384727,
-      "hash": "c91af9b9"
+      "size": 384726,
+      "hash": "cb7416e5"
     },
     {
       "path": "lt/data/ppacks/liaoning.json.gz",
-      "size": 396268,
-      "hash": "2e2e2e49"
+      "size": 396266,
+      "hash": "e62ff033"
     },
     {
       "path": "lt/data/ppacks/manifest.json",
       "size": 3291,
-      "hash": "cde62449"
+      "hash": "78f760bc"
     },
     {
       "path": "lt/data/ppacks/neimenggu.json.gz",
       "size": 366507,
-      "hash": "e4383338"
+      "hash": "32d66562"
     },
     {
       "path": "lt/data/ppacks/ningxia.json.gz",
-      "size": 407291,
-      "hash": "4335616c"
+      "size": 407290,
+      "hash": "b9eb5e0c"
     },
     {
       "path": "lt/data/ppacks/qinghai.json.gz",
-      "size": 379625,
-      "hash": "a480384f"
+      "size": 379613,
+      "hash": "f2399a3e"
     },
     {
       "path": "lt/data/ppacks/quanguo.json.gz",
-      "size": 332733,
-      "hash": "ea22e879"
+      "size": 332731,
+      "hash": "f807699b"
     },
     {
       "path": "lt/data/ppacks/shaanxi.json.gz",
       "size": 420350,
-      "hash": "ced49aee"
+      "hash": "89460e66"
     },
     {
       "path": "lt/data/ppacks/shandong.json.gz",
-      "size": 377050,
-      "hash": "5f4b9007"
+      "size": 377049,
+      "hash": "fb4a95eb"
     },
     {
       "path": "lt/data/ppacks/shanghai.json.gz",
-      "size": 422431,
-      "hash": "afd07755"
+      "size": 422430,
+      "hash": "d249da84"
     },
     {
       "path": "lt/data/ppacks/shanxi.json.gz",
-      "size": 368083,
-      "hash": "e85a0400"
+      "size": 368082,
+      "hash": "20dbd94e"
     },
     {
       "path": "lt/data/ppacks/sichuan.json.gz",
-      "size": 402721,
-      "hash": "ac32810e"
+      "size": 402718,
+      "hash": "acef6942"
     },
     {
       "path": "lt/data/ppacks/tianjin.json.gz",
-      "size": 391085,
-      "hash": "ce83c722"
+      "size": 391083,
+      "hash": "5c6a5ea6"
     },
     {
       "path": "lt/data/ppacks/xinjiang.json.gz",
-      "size": 366315,
-      "hash": "2f2819d0"
+      "size": 366314,
+      "hash": "6c2f7fbb"
     },
     {
       "path": "lt/data/ppacks/xizang.json.gz",
-      "size": 377261,
-      "hash": "8fb72894"
+      "size": 377260,
+      "hash": "af6fcbd9"
     },
     {
       "path": "lt/data/ppacks/yunnan.json.gz",
-      "size": 437830,
-      "hash": "abacbb7b"
+      "size": 437828,
+      "hash": "38b8d9e5"
     },
     {
       "path": "lt/data/ppacks/zhejiang.json.gz",
-      "size": 430182,
-      "hash": "5b89c053"
+      "size": 430180,
+      "hash": "8961883c"
     },
     {
       "path": "lt/data/qinghai.json",
