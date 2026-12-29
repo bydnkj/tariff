@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2026-12-29T22:00:11Z",
-  "last_run_epoch": 1798581611.9739575,
+  "last_run": "2026-12-29T22:01:46Z",
+  "last_run_epoch": 1798581706.9402633,
   "last_deep": 1798581515.56018,
-  "head": "0746347f50ffa5f51dca5fc596d8c55ad3abcc54",
+  "head": "5f7e123a2bd2fa8f21ef04e89a80fa3dfda52ddf",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798570916.9431367,
@@ -13,38 +13,8 @@
     "rebuild_pages:pages": 1798566519.7112348,
     "dispatch:telecom-build.yml": 1798581611.9739575
   },
-  "actions": [
-    {
-      "key": "repair:data/updates/manifest.json",
-      "kind": "repair",
-      "target": "data/updates/manifest.json",
-      "level": "critical",
-      "why": "size 由 890743 骤降至 551（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit de1ba45792）"
-    },
-    {
-      "key": "dispatch:telecom-build.yml",
-      "kind": "dispatch",
-      "target": "telecom-build.yml",
-      "level": "critical",
-      "why": "数据停更 13.8 小时且分省链路失效",
-      "ok": true,
-      "detail": "已派发"
-    },
-    {
-      "key": "repair:commit",
-      "kind": "repair_commit",
-      "target": "1",
-      "level": "critical",
-      "why": "",
-      "ok": true,
-      "detail": "commit de1ba45792"
-    }
-  ],
+  "actions": [],
   "unresolved": [],
   "errors": [],
-  "files_bad": {
-    "data/updates/manifest.json": "size 由 890743 骤降至 551（相对已知良好基线）"
-  }
+  "files_bad": {}
 }
