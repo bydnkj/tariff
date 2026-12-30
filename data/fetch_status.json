@@ -3,22 +3,22 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-30 07:16:03",
-   "utc": 1798586163,
-   "show": "2026-12-30 07:16:03",
-   "done_hms": "07:16:03",
+   "fetch": "2026-12-30 08:12:12",
+   "utc": 1798589532,
+   "show": "2026-12-30 08:12:12",
+   "done_hms": "08:12:12",
    "today": "2026-12-30",
-   "today_rounds": 1,
+   "today_rounds": 2,
    "scope": "today",
    "changed": true,
-   "add": 4,
-   "del": 42,
-   "mod": 1007,
-   "rst": 134,
+   "add": 80,
+   "del": 556,
+   "mod": 6530,
+   "rst": 607,
    "samples": [
-    "河南：高清电视TY优惠包",
-    "河南：80元无忧行卡（7天版）",
-    "河南：预存2999元自由话费承诺99元月用36个月-享学习机一台-自有渠道"
+    "上海：80元无忧行卡（7天版）",
+    "上海：固话通话包优惠版（9元）",
+    "上海：智选套餐（2026版）流量包（40元20GB）"
    ]
   },
   {
@@ -85,10 +85,8 @@
    ]
   }
  ],
- "hist_pending": false,
- "hist_pending_count": 0,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "hist_pending": true,
+ "hist_pending_count": 32,
+ "henan_verify": false,
+ "henan_sites": []
 }
