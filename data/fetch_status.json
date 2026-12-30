@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-31 02:54:45",
-   "utc": 1798656885,
-   "show": "2026-12-31 02:54:45",
-   "done_hms": "02:54:45",
+   "fetch": "2026-12-31 04:35:50",
+   "utc": 1798662950,
+   "show": "2026-12-31 04:35:50",
+   "done_hms": "04:35:50",
    "today": "2026-12-31",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 246,
+   "del": 624,
+   "mod": 6734,
+   "rst": 720,
+   "samples": [
+    "宁夏：大王卡升级包（存量）",
+    "宁夏：98元畅享套餐优惠至69",
+    "宁夏：线上渠道回馈活动3元话费"
+   ]
   },
   {
    "key": "unicom",
@@ -71,6 +75,8 @@
  ],
  "hist_pending": true,
  "hist_pending_count": 32,
- "henan_verify": false,
- "henan_sites": []
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
