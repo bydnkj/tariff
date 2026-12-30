@@ -284,10 +284,22 @@
   /* 完整历史基线：小包未落全 / 清单 404 / 缓存被清时，直接读本站点完整
      history.json（SW 走 cacheFirstSWR，命中缓存秒开）。这是「历史绝不丢失」
      的最后一道兜底——小包只是加速与增量，绝不是唯一数据源。 */
+  /* 与 index.html 的 __j 使用同一个按天缓存键：两处取同一份全量 history.json 时
+     命中同一条 HTTP/SW 缓存，不再把十几 MB 的文件下载两遍。 */
+  function dayKey() {
+    var d = new Date();
+    return '' + d.getFullYear() + (d.getMonth() + 1) + d.getDate();
+  }
   function fullHistory() {
-    return fetch(SITE + 'data/history.json', { cache: 'default' }).then(function (r) {
-      return r && r.ok ? r.json() : null;
-    }).then(function (h) {
+    /* 走页面同一份 __j：与首屏、历史区共用 60 秒结果复用与在飞去重，
+       同一个 history.json 不再被各通道各下一遍 */
+    var url = SITE + 'data/history.json';
+    var p = (typeof window.__tariffJ === 'function')
+      ? window.__tariffJ(url).catch(function () { return null; })
+      : fetch(url + '?_d=' + dayKey(), { cache: 'default' })
+          .then(function (r) { return r && r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+    return p.then(function (h) {
       if (Array.isArray(h) && h.length) { state.mode = 'full'; return h; }
       state.mode = 'pending';
       return [];
@@ -448,6 +460,10 @@
         return String(b.day || '').localeCompare(String(a.day || ''));
       });
       var queue = info.need.slice();
+      /* 严格按天倒序逐个落盘：先落最新的当天包，再依次往前补更早的天。
+         不设批量上限、不丢弃任何一天——每包解压完立刻精准插入列表，
+         页面边收边补齐，最终一条历史都不少。 */
+      // 不再分批：全部包串行落盘
       function one(item) {
         var url = item._url || packUrl(item);
         /* 不按累计时间判定失败：慢网下允许长时间流式加载 */
@@ -489,6 +505,17 @@
                   }));
                 } catch (e) {}
               }
+              /* 落盘即应用：本包解压出的记录马上按 ts 精准插入历史列表，
+                 不必等其余包就绪，也不会整块重绘打断用户正在看的内容。 */
+              try {
+                if (window.__tariffHistPatch && pack.entries) {
+                  window.__tariffHistPatch(pack.entries);
+                } else {
+                  window.dispatchEvent(new CustomEvent('tariff-hist-pack-day', {
+                    detail: { day: item.day, entries: pack.entries }
+                  }));
+                }
+              } catch (e) {}
               try {
                 window.dispatchEvent(new CustomEvent('tariff-hist-pack-applied', {
                   detail: { day: item.day, done: applied, total: info.need.length }
@@ -498,17 +525,20 @@
           }).catch(function () { failed++; });
         }).catch(function () { failed++; });
       }
-      /* 3 路并发流式落盘：串行逐个 MessageChannel 写缓存会把首屏拖成几十秒 */
+      /* 单路串行：按天倒序一天一天落盘，严格「新包先载入、再依次载入更早的天」。
+         每包落盘后立即应用到页面，串行不会让用户空等，也避免并发抢占带宽。 */
       function worker() {
         var item = queue.shift();
         if (!item) return Promise.resolve();
         return one(item).then(worker);
       }
-      var workers = [];
-      for (var wi = 0; wi < 3; wi++) workers.push(worker());
+      var workers = [worker()];
       return Promise.all(workers).then(function () {
         state.applied = applied; state.failed = failed;
-        if (!applied) { setBusy(false); return; }
+        if (!applied) {
+          setBusy(false);
+          return;
+        }
         /* 「落盘即应用」：只要本轮有新包落盘，就用本地缓存里的全部小包
            合并出最新历史并流式更新页面。旧实现要求零失败才 complete，
            任一归档包网络抖动/503 就永不触发应用，主站变化历史会一直停在

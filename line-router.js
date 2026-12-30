@@ -341,9 +341,16 @@
       return c.match(u.href, { ignoreSearch: true });
     }).catch(function () { return null; });
   }
+  /* V38：大文件不参与并联竞速。
+     更新包（.json.gz）与全量包（hist_full / history / history_recent）在
+     10MB 级，两条线路同时下发时 body 往往在 abort 之前就已收完，等于把
+     同一个大文件完整下载两遍、首屏带宽白白翻倍。这类资源改为同源优先、
+     失败后才按原顺序降级，竞速只保留给 latest / manifest / announce 等小文件。 */
+  var HEAVY_DATA = /(\.json\.gz$|\/hist_full\.json$|\/history\.json$|\/history_recent\.json$)/;
+  function heavyData(rel) { return HEAVY_DATA.test(rel); }
   function fetchRemote(u, rel, init) {
     /* V22：白名单资源且镜像线路就绪 → 主仓 + 最快镜像并联竞速 */
-    if (raceable(rel) && state.mirrorReady) {
+    if (raceable(rel) && !heavyData(rel) && state.mirrorReady) {
       var mirrors = matchMirrors(rel);
       if (mirrors.length) {
         var ids = ['github'].concat(mirrors).slice(0, RACE_CFG.max);
@@ -416,6 +423,8 @@
       return r && r.ok ? r.json() : null;
     }).catch(function () { return null; }).then(function (cfg) {
       if (!cfg || cfg.v !== 22 || !Array.isArray(cfg.lines)) return;
+      /* 供 parallel-sites.js 复用，避免同一份小清单被同页请求两次 */
+      window.__TARIFF_PARALLEL_SOURCES = cfg;
       var race = cfg.race || {};
       if (race.max) RACE_CFG.max = Math.max(2, Math.min(4, Number(race.max) || 3));
       if (race.probe_ms) RACE_CFG.probe_ms = Number(race.probe_ms) || 4000;
