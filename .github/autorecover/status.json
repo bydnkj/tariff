@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2026-12-30T18:48:51Z",
-  "last_run_epoch": 1798656531.8971643,
+  "last_run": "2026-12-30T18:50:24Z",
+  "last_run_epoch": 1798656624.1081872,
   "last_deep": 1798656531.8971643,
-  "head": "56f8f72576c7116b4f52292d2b704ee34bec6850",
+  "head": "ebda8357dbe7b3db318f70e21db60fe7900c60bb",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798642265.204472,
@@ -13,30 +13,10 @@
     "rebuild_pages:pages": 1798644146.1931846,
     "dispatch:telecom-build.yml": 1798642265.204472
   },
-  "actions": [
-    {
-      "key": "repair:data/history.json",
-      "kind": "repair",
-      "target": "data/history.json",
-      "level": "critical",
-      "why": "items 由 522 骤降至 240（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit 56af9af6f9）"
-    },
-    {
-      "key": "repair:commit",
-      "kind": "repair_commit",
-      "target": "1",
-      "level": "critical",
-      "why": "",
-      "ok": true,
-      "detail": "commit 56af9af6f9"
-    }
-  ],
+  "actions": [],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
     "data/updates/manifest.json": "size 由 890743 骤降至 1208（相对已知良好基线）"
   }
 }
