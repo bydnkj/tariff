@@ -10,15 +10,15 @@
    "today": "2026-12-30",
    "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 94,
-   "del": 561,
-   "mod": 7456,
-   "rst": 757,
+   "changed": true,
+   "add": 0,
+   "del": 24,
+   "mod": 360,
+   "rst": 6,
    "samples": [
-    "山西：升档至129元及以上加赠200GB全国流量24个月",
-    "山西：240元  IPTV随心看电视（12个月）",
-    "山西：1G流量24小时包"
+    "全网(全国)：爱家防诈宝升级包",
+    "全网(全国)：咪咕影之刃零游戏升级包",
+    "全网(全国)：神州行欢孝卡2024版-19元"
    ]
   },
   {
@@ -87,6 +87,8 @@
  ],
  "hist_pending": true,
  "hist_pending_count": 1,
- "henan_verify": false,
- "henan_sites": []
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
