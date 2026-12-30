@@ -1,22 +1,61 @@
 {
   "version": 1,
-  "last_run": "2026-12-30T11:26:36Z",
-  "last_run_epoch": 1798629996.7364385,
-  "last_deep": 1798629745.2773345,
-  "head": "24ecce4db48496156bab3b235aac2e2207ee038f",
+  "last_run": "2026-12-30T13:43:38Z",
+  "last_run_epoch": 1798638218.592341,
+  "last_deep": 1798638218.592341,
+  "head": "19e250223ee89629581d2d783b6cfb20be089855",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798613895.4105349,
-    "repair:data/hpacks/manifest.json": 1798629745.2773345,
-    "repair:data/updates/manifest.json": 1798629745.2773345,
-    "repair:data/history.json": 1798629745.2773345,
+    "repair:data/hpacks/manifest.json": 1798638218.592341,
+    "repair:data/updates/manifest.json": 1798638218.592341,
+    "repair:data/history.json": 1798638218.592341,
     "rebuild_pages:pages": 1798607629.7021735,
     "dispatch:telecom-build.yml": 1798581611.9739575
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
+      "level": "critical",
+      "why": "items 由 522 骤降至 240（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 52621e88fa）"
+    },
+    {
+      "key": "repair:data/hpacks/manifest.json",
+      "kind": "repair",
+      "target": "data/hpacks/manifest.json",
+      "level": "critical",
+      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 52621e88fa）"
+    },
+    {
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 1616（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 52621e88fa）"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "3",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit 52621e88fa"
+    }
+  ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
+    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
     "data/updates/manifest.json": "size 由 890743 骤降至 1616（相对已知良好基线）"
   }
 }
