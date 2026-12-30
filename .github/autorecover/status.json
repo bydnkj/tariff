@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "last_run": "2026-12-30T21:00:52Z",
-  "last_run_epoch": 1798664452.332639,
+  "last_run": "2026-12-30T21:30:38Z",
+  "last_run_epoch": 1798666238.7999446,
   "last_deep": 1798662859.4377086,
-  "head": "4d9eeeb881a566c98d101093ae9b1646ef9e2359",
+  "head": "8da1346313e9a09f5c1a3bdb8f4c778c8682ce85",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798642265.204472,
-    "repair:data/hpacks/manifest.json": 1798664452.332639,
+    "repair:data/hpacks/manifest.json": 1798666238.7999446,
     "repair:data/updates/manifest.json": 1798664452.332639,
     "repair:data/history.json": 1798662859.4377086,
     "rebuild_pages:pages": 1798644146.1931846,
@@ -21,31 +21,21 @@
       "level": "critical",
       "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit cdd96aaba5）"
-    },
-    {
-      "key": "repair:data/updates/manifest.json",
-      "kind": "repair",
-      "target": "data/updates/manifest.json",
-      "level": "critical",
-      "why": "size 由 890743 骤降至 1263（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit cdd96aaba5）"
+      "detail": "已还原（commit 3e33a6ceb0）"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "2",
+      "target": "1",
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit cdd96aaba5"
+      "detail": "commit 3e33a6ceb0"
     }
   ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
-    "data/updates/manifest.json": "size 由 890743 骤降至 1263（相对已知良好基线）"
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）"
   }
 }
