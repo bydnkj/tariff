@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2026-12-30T20:35:26Z",
-  "last_run_epoch": 1798662926.942873,
+  "last_run": "2026-12-30T20:36:52Z",
+  "last_run_epoch": 1798663012.9360087,
   "last_deep": 1798662859.4377086,
-  "head": "982ee35e45476df654035c3a205c0de91e8b3d12",
+  "head": "5d596e26601d28eff01aa28450e3dfcb1c243a3f",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798642265.204472,
@@ -16,5 +16,7 @@
   "actions": [],
   "unresolved": [],
   "errors": [],
-  "files_bad": {}
+  "files_bad": {
+    "data/updates/manifest.json": "size 由 890743 骤降至 1263（相对已知良好基线）"
+  }
 }
