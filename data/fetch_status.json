@@ -8,14 +8,18 @@
    "show": "2026-12-30 15:29:23",
    "done_hms": "15:29:23",
    "today": "2026-12-30",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
    "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "add": 94,
+   "del": 561,
+   "mod": 7456,
+   "rst": 757,
+   "samples": [
+    "山西：升档至129元及以上加赠200GB全国流量24个月",
+    "山西：240元  IPTV随心看电视（12个月）",
+    "山西：1G流量24小时包"
+   ]
   },
   {
    "key": "unicom",
@@ -51,7 +55,7 @@
    "changed": true,
    "add": 2,
    "del": 4,
-   "mod": 87,
+   "mod": 86,
    "rst": 45,
    "samples": [
     "新疆：预存500元分摊10个月合约",
@@ -82,7 +86,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 31,
+ "hist_pending_count": 101,
  "henan_verify": false,
  "henan_sites": []
 }
