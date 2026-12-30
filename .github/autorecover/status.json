@@ -1,20 +1,59 @@
 {
   "version": 1,
-  "last_run": "2026-12-30T13:53:03Z",
-  "last_run_epoch": 1798638783.7479365,
-  "last_deep": 1798638218.592341,
-  "head": "ea2a21d1b37ca0dcd8f47a22eea615e031b74cd5",
+  "last_run": "2026-12-30T14:51:05Z",
+  "last_run_epoch": 1798642265.204472,
+  "last_deep": 1798642265.204472,
+  "head": "0b4545c597aab4c10a728ff1200b5f7feafdfdc8",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
-    "dispatch:build-watchdog.yml": 1798613895.4105349,
+    "dispatch:build-watchdog.yml": 1798642265.204472,
     "repair:data/hpacks/manifest.json": 1798638218.592341,
-    "repair:data/updates/manifest.json": 1798638218.592341,
+    "repair:data/updates/manifest.json": 1798642265.204472,
     "repair:data/history.json": 1798638218.592341,
     "rebuild_pages:pages": 1798638562.7558858,
-    "dispatch:telecom-build.yml": 1798581611.9739575
+    "dispatch:telecom-build.yml": 1798642265.204472
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 1616（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 5cef4ad7c6）"
+    },
+    {
+      "key": "dispatch:telecom-build.yml",
+      "kind": "dispatch",
+      "target": "telecom-build.yml",
+      "level": "critical",
+      "why": "数据停更 9.3 小时且分省链路失效",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "1",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit 5cef4ad7c6"
+    }
+  ],
   "unresolved": [],
   "errors": [],
-  "files_bad": {}
+  "files_bad": {
+    "data/updates/manifest.json": "size 由 890743 骤降至 1616（相对已知良好基线）"
+  }
 }
