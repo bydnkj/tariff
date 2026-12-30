@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "last_run": "2026-12-30T09:46:12Z",
-  "last_run_epoch": 1798623972.6970868,
-  "last_deep": 1798623972.6970868,
-  "head": "7347a9cd8b145dc0f28123c0ab968af99b7bebde",
+  "last_run": "2026-12-30T11:22:25Z",
+  "last_run_epoch": 1798629745.2773345,
+  "last_deep": 1798629745.2773345,
+  "head": "97bb50d10a502ebf053083142fe7854b17d2fad6",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798613895.4105349,
-    "repair:data/hpacks/manifest.json": 1798623972.6970868,
-    "repair:data/updates/manifest.json": 1798623972.6970868,
-    "repair:data/history.json": 1798623972.6970868,
+    "repair:data/hpacks/manifest.json": 1798629745.2773345,
+    "repair:data/updates/manifest.json": 1798629745.2773345,
+    "repair:data/history.json": 1798629745.2773345,
     "rebuild_pages:pages": 1798607629.7021735,
     "dispatch:telecom-build.yml": 1798581611.9739575
   },
@@ -21,7 +21,7 @@
       "level": "critical",
       "why": "items 由 522 骤降至 240（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 633f3e177e）"
+      "detail": "已还原（commit 7dd7cbfd34）"
     },
     {
       "key": "repair:data/hpacks/manifest.json",
@@ -30,7 +30,7 @@
       "level": "critical",
       "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 633f3e177e）"
+      "detail": "已还原（commit 7dd7cbfd34）"
     },
     {
       "key": "repair:data/updates/manifest.json",
@@ -39,7 +39,7 @@
       "level": "critical",
       "why": "size 由 890743 骤降至 1580（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 633f3e177e）"
+      "detail": "已还原（commit 7dd7cbfd34）"
     },
     {
       "key": "repair:commit",
@@ -48,7 +48,7 @@
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit 633f3e177e"
+      "detail": "commit 7dd7cbfd34"
     }
   ],
   "unresolved": [],
