@@ -1,9 +1,9 @@
 {
   "file": "site-bundle.zip",
-  "hash": "338eb66d",
-  "size": 826742,
-  "files": 58,
-  "generated_at": "2026-12-30 13:03:08",
+  "hash": "dda67a98",
+  "size": 832028,
+  "files": 61,
+  "generated_at": "2026-12-30 13:20:05",
   "sites": {
     "mobile": {
       "updated": "2026-12-30 19:27:59",
@@ -241,7 +241,7 @@
     {
       "path": "data/fetch_progress.json",
       "size": 615,
-      "hash": "c8293200"
+      "hash": "79fd0b21"
     },
     {
       "path": "data/fetch_status.json",
@@ -52950,8 +52950,18 @@
     },
     {
       "path": "history-pack-client.js",
-      "size": 26582,
-      "hash": "e96d64e0"
+      "size": 28273,
+      "hash": "373dd959"
+    },
+    {
+      "path": "hot-patch-client.js",
+      "size": 3749,
+      "hash": "3c1070cd"
+    },
+    {
+      "path": "hot-patch.json",
+      "size": 44,
+      "hash": "0f0e25ac"
     },
     {
       "path": "html-setters-polyfill.js",
@@ -52965,8 +52975,13 @@
     },
     {
       "path": "line-router.js",
-      "size": 28698,
-      "hash": "14abd98e"
+      "size": 29444,
+      "hash": "a7b2c89b"
+    },
+    {
+      "path": "live-patch-client.js",
+      "size": 2184,
+      "hash": "f6935909"
     },
     {
       "path": "logo.png",
@@ -54230,13 +54245,13 @@
     },
     {
       "path": "parallel-sites.js",
-      "size": 6040,
-      "hash": "5761b633"
+      "size": 6252,
+      "hash": "3a53e9af"
     },
     {
       "path": "partial-stream.js",
-      "size": 11595,
-      "hash": "7d6bcfd2"
+      "size": 13744,
+      "hash": "bbc382c3"
     },
     {
       "path": "ppack-client.js",
@@ -54245,8 +54260,8 @@
     },
     {
       "path": "prefetch.js",
-      "size": 5263,
-      "hash": "41be9c87"
+      "size": 5233,
+      "hash": "d3ed8390"
     },
     {
       "path": "refresh-gate.js",
@@ -54260,8 +54275,8 @@
     },
     {
       "path": "sw.js",
-      "size": 28664,
-      "hash": "b6584b0b"
+      "size": 29682,
+      "hash": "6fdb745a"
     },
     {
       "path": "template-for-polyfill.js",
@@ -54270,8 +54285,8 @@
     },
     {
       "path": "update-client.js",
-      "size": 35152,
-      "hash": "a86c0633"
+      "size": 35552,
+      "hash": "e1cfbb6a"
     },
     {
       "path": "url-lock.js",
