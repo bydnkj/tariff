@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-31 01:20:53",
-   "utc": 1798651253,
-   "show": "2026-12-31 01:20:53",
-   "done_hms": "01:20:53",
+   "fetch": "2026-12-31 02:42:52",
+   "utc": 1798656172,
+   "show": "2026-12-31 02:42:52",
+   "done_hms": "02:42:52",
    "today": "2026-12-31",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 246,
+   "del": 814,
+   "mod": 7262,
+   "rst": 736,
+   "samples": [
+    "上海：80元无忧行卡（7天版）",
+    "上海：固话通话包优惠版（9元）",
+    "上海：45分钟国漫语音优惠包"
+   ]
   },
   {
    "key": "unicom",
@@ -69,8 +73,10 @@
    "samples": []
   }
  ],
- "hist_pending": false,
- "hist_pending_count": 0,
- "henan_verify": false,
- "henan_sites": []
+ "hist_pending": true,
+ "hist_pending_count": 32,
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
