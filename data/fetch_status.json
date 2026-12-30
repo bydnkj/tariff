@@ -8,18 +8,14 @@
    "show": "2026-12-31 06:50:50",
    "done_hms": "06:50:50",
    "today": "2026-12-31",
-   "today_rounds": 2,
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 250,
-   "del": 850,
-   "mod": 7941,
-   "rst": 864,
-   "samples": [
-    "全网(全国)：视频彩铃基础会员包",
-    "全网(全国)：移动云盘白银会员月卡",
-    "全网(全国)：跨省300M宽带产品（2025版）"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
@@ -76,7 +72,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 46,
+ "hist_pending_count": 63,
  "henan_verify": false,
  "henan_sites": []
 }
