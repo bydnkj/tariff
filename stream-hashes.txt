@@ -1,8 +1,8 @@
 # tariff stream package hash ledger (v1)
 # CURRENT: 主站点 + 四个加速仓库当前分发的流式压缩包哈希（sha256 前 12 位）
 # MESH:    四仓互认回执；HISTORY: 追加式分发历史（仅哈希变化时新增）
-# ledger_rev=15a61899c951
-CURRENT|rdtscx/tariff|mobile|site-bundle.zip|24b23bbf4666|6ccc793f|2026-12-31 05:31:49|primary
+# ledger_rev=14f3e2a09f4b
+CURRENT|rdtscx/tariff|mobile|site-bundle.zip|f69d59f18c8d|49a4ea50|2026-12-31 05:31:49|primary
 CURRENT|rdtscx/tariff-yidong|mobile|data/updates/day-20261231.json.gz|fb0492dc41ab|fb0492dc41ab|2026-12-31 05:31:50|mirror
 CURRENT|rdtscx/tariff-liantong|unicom|lt/data/updates/day-20261231.json.gz|4e2aebc4e455|4e2aebc4e455|2026-12-30 17:21:02|mirror
 CURRENT|rdtscx/tariff-dianxin|telecom|dx/data/updates/day-20261231.json.gz|36b279869bec|36b279869bec|2026-12-30 17:21:03|mirror
@@ -460,3 +460,4 @@ HIST|rdtscx/tariff-yidong|mobile|data/hpacks/day-20261231.json.gz|abf3313a4999|a
 HIST|rdtscx/tariff-liantong|unicom|lt/data/updates/day-20261231.json.gz|4e2aebc4e455|4e2aebc4e455|2026-12-30 17:21:02|mirror
 HIST|rdtscx/tariff-dianxin|telecom|dx/data/updates/day-20261231.json.gz|36b279869bec|36b279869bec|2026-12-30 17:21:03|mirror
 HIST|rdtscx/tariff-guangdian|gb|gd/data/updates/day-20261231.json.gz|90f488b3a50f|90f488b3a50f|2026-12-30 17:21:05|mirror
+HIST|rdtscx/tariff|mobile|site-bundle.zip|f69d59f18c8d|49a4ea50|2026-12-31 05:31:49|primary
