@@ -3,40 +3,42 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-31 05:31:49",
-   "utc": 1798666309,
-   "show": "2026-12-31 05:31:49",
-   "done_hms": "05:31:49",
+   "fetch": "2026-12-31 06:50:50",
+   "utc": 1798671050,
+   "show": "2026-12-31 06:50:50",
+   "done_hms": "06:50:50",
    "today": "2026-12-31",
-   "today_rounds": 1,
+   "today_rounds": 2,
    "scope": "today",
-   "changed": false,
-   "add": 246,
-   "del": 558,
-   "mod": 6720,
-   "rst": 709,
+   "changed": true,
+   "add": 250,
+   "del": 850,
+   "mod": 7941,
+   "rst": 864,
    "samples": [
-    "宁夏：大王卡升级包（存量）",
-    "宁夏：98元畅享套餐优惠至69",
-    "宁夏：线上渠道回馈活动3元话费"
+    "全网(全国)：视频彩铃基础会员包",
+    "全网(全国)：移动云盘白银会员月卡",
+    "全网(全国)：跨省300M宽带产品（2025版）"
    ]
   },
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "2026-12-30 17:20:57",
-   "utc": 1798651257,
-   "show": "2026-12-31 01:20:57",
-   "done_hms": "01:20:57",
+   "fetch": "2026-12-30 22:51:00",
+   "utc": 1798671060,
+   "show": "2026-12-31 06:51:00",
+   "done_hms": "06:51:00",
    "today": "2026-12-31",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
+   "changed": true,
    "add": 0,
    "del": 0,
-   "mod": 0,
+   "mod": 2,
    "rst": 0,
-   "samples": []
+   "samples": [
+    "全网(全国)：2026-年终感恩回馈"
+   ]
   },
   {
    "key": "telecom",
@@ -58,10 +60,10 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-30 17:21:00",
-   "utc": 1798651260,
-   "show": "2026-12-31 01:21:00",
-   "done_hms": "01:21:00",
+   "fetch": "2026-12-30 22:51:01",
+   "utc": 1798671061,
+   "show": "2026-12-31 06:51:01",
+   "done_hms": "06:51:01",
    "today": "2026-12-31",
    "today_rounds": 0,
    "scope": "today",
@@ -74,9 +76,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 37,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "hist_pending_count": 46,
+ "henan_verify": false,
+ "henan_sites": []
 }
