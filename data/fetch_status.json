@@ -3,35 +3,35 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-30 13:35:21",
-   "utc": 1798608921,
-   "show": "2026-12-30 13:35:21",
-   "done_hms": "13:35:21",
+   "fetch": "2026-12-30 14:59:54",
+   "utc": 1798613994,
+   "show": "2026-12-30 14:59:54",
+   "done_hms": "14:59:54",
    "today": "2026-12-30",
    "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 103,
-   "del": 783,
-   "mod": 6806,
-   "rst": 672,
+   "changed": true,
+   "add": 94,
+   "del": 803,
+   "mod": 7489,
+   "rst": 774,
    "samples": [
-    "西藏：西藏天气预报（语音）",
-    "西藏：西藏-咪咕NBA联盟通年包",
-    "全网(全国)：移动云盘体验版"
+    "山西：升档至129元及以上加赠200GB全国流量24个月",
+    "山西：240元  IPTV随心看电视（12个月）",
+    "山西：1G流量24小时包"
    ]
   },
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "2026-12-30 05:35:31",
-   "utc": 1798608931,
-   "show": "2026-12-30 13:35:31",
-   "done_hms": "13:35:31",
+   "fetch": "2026-12-30 07:00:03",
+   "utc": 1798614003,
+   "show": "2026-12-30 15:00:03",
+   "done_hms": "15:00:03",
    "today": "2026-12-30",
    "today_rounds": 4,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 10,
    "del": 84,
    "mod": 465,
@@ -66,29 +66,27 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-30 05:35:54",
-   "utc": 1798608954,
-   "show": "2026-12-30 13:35:54",
-   "done_hms": "13:35:54",
+   "fetch": "2026-12-30 07:00:11",
+   "utc": 1798614011,
+   "show": "2026-12-30 15:00:11",
+   "done_hms": "15:00:11",
    "today": "2026-12-30",
-   "today_rounds": 4,
+   "today_rounds": 5,
    "scope": "today",
    "changed": true,
    "add": 1,
    "del": 1,
-   "mod": 542,
-   "rst": 25,
+   "mod": 544,
+   "rst": 26,
    "samples": [
-    "北京：一年200M双网影音包38元档",
-    "浙江：25单宽带套餐1000M-30促销",
-    "深圳：广电5G 139一年趸交套餐"
+    "山西：存量用户回馈50GB流量包（12个月）",
+    "四川：抖推赚·川流TV+800M宽带升级12个月",
+    "北京：一年200M双网影音包38元档"
    ]
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 1,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "hist_pending_count": 39,
+ "henan_verify": false,
+ "henan_sites": []
 }
