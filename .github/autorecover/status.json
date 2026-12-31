@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2026-12-31T19:39:57Z",
-  "last_run_epoch": 1798745997.3035343,
+  "last_run": "2026-12-31T19:41:42Z",
+  "last_run_epoch": 1798746102.628512,
   "last_deep": 1798745997.3035343,
-  "head": "fdaa93fce8cfb66c2672f313ecc338295781a412",
+  "head": "13a6d9831d35089e8b798d740c059f6efb3952ae",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798735122.2644558,
@@ -14,49 +14,10 @@
     "dispatch:telecom-build.yml": 1798677989.694623,
     "dispatch:unicom-build.yml": 1798735122.2644558
   },
-  "actions": [
-    {
-      "key": "repair:data/history.json",
-      "kind": "repair",
-      "target": "data/history.json",
-      "level": "critical",
-      "why": "items 由 522 骤降至 240（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit a35dd94a89）"
-    },
-    {
-      "key": "repair:data/hpacks/manifest.json",
-      "kind": "repair",
-      "target": "data/hpacks/manifest.json",
-      "level": "critical",
-      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit a35dd94a89）"
-    },
-    {
-      "key": "repair:data/updates/manifest.json",
-      "kind": "repair",
-      "target": "data/updates/manifest.json",
-      "level": "critical",
-      "why": "size 由 890743 骤降至 1209（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit a35dd94a89）"
-    },
-    {
-      "key": "repair:commit",
-      "kind": "repair_commit",
-      "target": "3",
-      "level": "critical",
-      "why": "",
-      "ok": true,
-      "detail": "commit a35dd94a89"
-    }
-  ],
+  "actions": [],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
-    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
-    "data/updates/manifest.json": "size 由 890743 骤降至 1209（相对已知良好基线）"
+    "data/updates/manifest.json": "size 由 890743 骤降至 1246（相对已知良好基线）"
   }
 }
