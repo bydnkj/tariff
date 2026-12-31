@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-31T22:55:12Z",
+  "updated": "2026-12-31T22:56:43Z",
   "files": {
     "data/latest.json": {
       "sha": "54e26090cd574c803574f55586cd7ab377c76ed9",
@@ -110,15 +110,15 @@
       "commit": "0645a180f5f6536fb00d7982be8a6aedd6131952"
     },
     "data/ppacks/manifest.json": {
-      "sha": "7bfb777a9ee8efafe99d2e051c4e7de072ddb099",
+      "sha": "066c11d5fde0d3cbcbf47546aee2bb35ceb0f292",
       "size": 3290,
       "metrics": {
         "size": 3290,
         "packs": 32,
         "total": 44604.0
       },
-      "at": "2026-12-31T22:55:12Z",
-      "commit": "e36dae07874c97dcd6995ed833e2e13ec0ad3700"
+      "at": "2026-12-31T22:56:43Z",
+      "commit": "227756f3f71cd29a9775d9823129dd952900ecc9"
     },
     "data/hpacks/manifest.json": {
       "sha": "bd1acd18813e70d6ab95313c8c8b1c8a1460b26d",
@@ -138,8 +138,8 @@
         "size": 890743,
         "packages": 41
       },
-      "at": "2026-12-31T11:59:30Z",
-      "commit": "aec8ae3d55ac0846187aba97178419518762261e"
+      "at": "2026-12-31T22:56:43Z",
+      "commit": "227756f3f71cd29a9775d9823129dd952900ecc9"
     },
     "framework.json": {
       "sha": "63b866f4046c7edb4bfcf2a3535aee94677dc824",
@@ -241,13 +241,13 @@
       "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
     },
     ".github/workflows/build-watchdog.yml": {
-      "sha": "5db037727c775b28e1e4d0bc7b38d20c8e8283e0",
-      "size": 17969,
+      "sha": "e30eac5ed184be4fd1d75e97f7b2f7027ecf7960",
+      "size": 18413,
       "metrics": {
-        "size": 17969
+        "size": 18413
       },
-      "at": "2026-12-31T21:27:47Z",
-      "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
+      "at": "2026-12-31T22:56:43Z",
+      "commit": "227756f3f71cd29a9775d9823129dd952900ecc9"
     },
     ".github/workflows/prov-commit-worker.yml": {
       "sha": "4c44a6ccec721469b973838dc7934a46eb29c2b0",
@@ -259,40 +259,40 @@
       "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
     },
     ".github/workflows/mobile-build.yml": {
-      "sha": "ec2b1519b74b905bc0bbba50bb134dfa31533d6e",
-      "size": 28498,
+      "sha": "53ac12e785e360ece1f46fd58905009c3935398a",
+      "size": 28833,
       "metrics": {
-        "size": 28498
+        "size": 28833
       },
-      "at": "2026-12-31T21:27:47Z",
-      "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
+      "at": "2026-12-31T22:56:43Z",
+      "commit": "227756f3f71cd29a9775d9823129dd952900ecc9"
     },
     ".github/workflows/unicom-build.yml": {
-      "sha": "70fcf047906a891b58abb395d5f901d88596ae4b",
-      "size": 12668,
+      "sha": "b99b7cd6f5d0f4b17822e2c06093c50307211c88",
+      "size": 12784,
       "metrics": {
-        "size": 12668
+        "size": 12784
       },
-      "at": "2026-12-31T21:27:47Z",
-      "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
+      "at": "2026-12-31T22:56:43Z",
+      "commit": "227756f3f71cd29a9775d9823129dd952900ecc9"
     },
     ".github/workflows/telecom-build.yml": {
-      "sha": "fd2f414984c3e90b2ecffcedddd06bb0eec6e65d",
-      "size": 9047,
+      "sha": "a38e21fa3656ad542c8c04ae0d0b921e70f67666",
+      "size": 9260,
       "metrics": {
-        "size": 9047
+        "size": 9260
       },
-      "at": "2026-12-31T21:27:47Z",
-      "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
+      "at": "2026-12-31T22:56:43Z",
+      "commit": "227756f3f71cd29a9775d9823129dd952900ecc9"
     },
     ".github/workflows/gb-build.yml": {
-      "sha": "51201523e6f7bf7ef50d515397380d79be14466e",
-      "size": 8478,
+      "sha": "d24fd548a07872f39ce0ae1cf9d9d799b26e5920",
+      "size": 8691,
       "metrics": {
-        "size": 8478
+        "size": 8691
       },
-      "at": "2026-12-31T21:27:47Z",
-      "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
+      "at": "2026-12-31T22:56:43Z",
+      "commit": "227756f3f71cd29a9775d9823129dd952900ecc9"
     },
     ".github/workflows/hist-full-watchdog.yml": {
       "sha": "06da1a7634475f8bbf710952b58f098b6201fef1",
@@ -304,5 +304,5 @@
       "commit": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a"
     }
   },
-  "head": "e36dae07874c97dcd6995ed833e2e13ec0ad3700"
+  "head": "227756f3f71cd29a9775d9823129dd952900ecc9"
 }
