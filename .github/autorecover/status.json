@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "last_run": "2026-12-31T21:27:47Z",
-  "last_run_epoch": 1798752467.0080097,
+  "last_run": "2026-12-31T22:22:29Z",
+  "last_run_epoch": 1798755749.3192368,
   "last_deep": 1798752467.0080097,
-  "head": "4be505f6b05a0ba8eb8e2356f0b795270b5a1f2a",
+  "head": "3c8cbfa8826cd8448108257c411f7f5015ca9520",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798752467.0080097,
-    "repair:data/hpacks/manifest.json": 1798752467.0080097,
-    "repair:data/updates/manifest.json": 1798752467.0080097,
+    "repair:data/hpacks/manifest.json": 1798755749.3192368,
+    "repair:data/updates/manifest.json": 1798755749.3192368,
     "repair:data/history.json": 1798752467.0080097,
     "rebuild_pages:pages": 1798735122.2644558,
     "dispatch:telecom-build.yml": 1798677989.694623,
@@ -16,65 +16,37 @@
   },
   "actions": [
     {
-      "key": "repair:data/history.json",
-      "kind": "repair",
-      "target": "data/history.json",
-      "level": "critical",
-      "why": "items 由 522 骤降至 240（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit 09052e75d2）"
-    },
-    {
       "key": "repair:data/hpacks/manifest.json",
       "kind": "repair",
       "target": "data/hpacks/manifest.json",
       "level": "critical",
       "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 09052e75d2）"
+      "detail": "已还原（commit 04a63a9269）"
     },
     {
       "key": "repair:data/updates/manifest.json",
       "kind": "repair",
       "target": "data/updates/manifest.json",
       "level": "critical",
-      "why": "size 由 890743 骤降至 1246（相对已知良好基线）",
+      "why": "size 由 890743 骤降至 1283（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit 09052e75d2）"
-    },
-    {
-      "key": "dispatch:unicom-build.yml",
-      "kind": "dispatch",
-      "target": "unicom-build.yml",
-      "level": "critical",
-      "why": "数据停更 17.8 小时且分省链路失效",
-      "ok": true,
-      "detail": "已派发"
-    },
-    {
-      "key": "dispatch:build-watchdog.yml",
-      "kind": "dispatch",
-      "target": "build-watchdog.yml",
-      "level": "warn",
-      "why": "看门狗长时间无运行",
-      "ok": true,
-      "detail": "已派发"
+      "detail": "已还原（commit 04a63a9269）"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "3",
+      "target": "2",
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit 09052e75d2"
+      "detail": "commit 04a63a9269"
     }
   ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
     "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
-    "data/updates/manifest.json": "size 由 890743 骤降至 1246（相对已知良好基线）"
+    "data/updates/manifest.json": "size 由 890743 骤降至 1283（相对已知良好基线）"
   }
 }
