@@ -1,23 +1,43 @@
 {
   "version": 1,
-  "last_run": "2026-12-31T17:38:11Z",
-  "last_run_epoch": 1798738691.3640943,
-  "last_deep": 1798735122.2644558,
-  "head": "f613080d276454f02927e367834466a6988d06c7",
+  "last_run": "2026-12-31T17:39:09Z",
+  "last_run_epoch": 1798738749.1525815,
+  "last_deep": 1798738749.1525815,
+  "head": "443d8298ec732ee50a4ca7b4a919babdc2a9e3c0",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798735122.2644558,
     "repair:data/hpacks/manifest.json": 1798738587.3192542,
     "repair:data/updates/manifest.json": 1798738587.3192542,
-    "repair:data/history.json": 1798735122.2644558,
+    "repair:data/history.json": 1798738749.1525815,
     "rebuild_pages:pages": 1798735122.2644558,
     "dispatch:telecom-build.yml": 1798677989.694623,
     "dispatch:unicom-build.yml": 1798735122.2644558
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
+      "level": "critical",
+      "why": "items 由 522 骤降至 240（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit ea47337860）"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "1",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit ea47337860"
+    }
+  ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
+    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
     "data/updates/manifest.json": "size 由 890743 骤降至 1183（相对已知良好基线）"
   }
 }
