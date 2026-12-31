@@ -1,40 +1,10 @@
 {
  "version": 1,
  "scope": "henan",
- "pending": {},
+ "pending": {
+  "mobile": "pending"
+ },
  "events": [
-  {
-   "site": "mobile",
-   "status": "pending",
-   "detected_at": "2026-12-31 06:49:57",
-   "ts": "2026-12-31 05:02:44",
-   "round": 249818,
-   "eval": {
-    "scope": "henan",
-    "triggered": true,
-    "reasons": [
-     "on>=100"
-    ],
-    "added": 4,
-    "removed": 86,
-    "restored": 131,
-    "modified": 678,
-    "off": 86,
-    "on": 135,
-    "total": 221,
-    "baseline_count": 7021,
-    "ratio": 0.0315
-   },
-   "baseline_count": 7021,
-   "suspect_counts": {
-    "removed": 86,
-    "added": 135
-   },
-   "suspect_digest": {
-    "removed": "14223c9f8f648215",
-    "added": "c3c6fc2600861d10"
-   }
-  },
   {
    "site": "mobile",
    "status": "confirmed",
@@ -438,6 +408,40 @@
    "completeness": 1.0048,
    "off_match": 0.1148,
    "on_match": 0.8797
+  },
+  {
+   "site": "mobile",
+   "status": "pending",
+   "detected_at": "2026-12-31 23:12:37",
+   "ts": "2026-12-31 21:47:16",
+   "round": 249826,
+   "eval": {
+    "scope": "henan",
+    "triggered": true,
+    "reasons": [
+     "off>=100",
+     "on>=100",
+     "total>=150&ratio>=6%"
+    ],
+    "added": 4,
+    "removed": 361,
+    "restored": 120,
+    "modified": 669,
+    "off": 361,
+    "on": 124,
+    "total": 485,
+    "baseline_count": 6716,
+    "ratio": 0.0722
+   },
+   "baseline_count": 6716,
+   "suspect_counts": {
+    "removed": 361,
+    "added": 124
+   },
+   "suspect_digest": {
+    "removed": "47ecdc367b9010d8",
+    "added": "aeb16ab03ea99996"
+   }
   }
  ]
 }
