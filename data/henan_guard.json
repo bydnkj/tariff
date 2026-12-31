@@ -1,48 +1,8 @@
 {
  "version": 1,
  "scope": "henan",
- "pending": {
-  "mobile": "pending"
- },
+ "pending": {},
  "events": [
-  {
-   "site": "mobile",
-   "status": "confirmed",
-   "detected_at": "2026-12-31 06:49:57",
-   "ts": "2026-12-31 05:02:44",
-   "round": 249818,
-   "eval": {
-    "scope": "henan",
-    "triggered": true,
-    "reasons": [
-     "on>=100"
-    ],
-    "added": 4,
-    "removed": 86,
-    "restored": 131,
-    "modified": 678,
-    "off": 86,
-    "on": 135,
-    "total": 221,
-    "baseline_count": 7021,
-    "ratio": 0.0315
-   },
-   "baseline_count": 7021,
-   "suspect_counts": {
-    "removed": 86,
-    "added": 135
-   },
-   "suspect_digest": {
-    "removed": "14223c9f8f648215",
-    "added": "c3c6fc2600861d10"
-   },
-   "reason": "二次抓取确认为真实上下线，允许应用",
-   "checked_at": "2026-12-31 06:50:49",
-   "verify_items": 7021,
-   "completeness": 1.0,
-   "off_match": 0.0,
-   "on_match": 1.0
-  },
   {
    "site": "mobile",
    "status": "pending",
@@ -442,6 +402,46 @@
     "removed": "47ecdc367b9010d8",
     "added": "aeb16ab03ea99996"
    }
+  },
+  {
+   "site": "mobile",
+   "status": "confirmed",
+   "detected_at": "2026-12-31 23:12:37",
+   "ts": "2026-12-31 21:47:16",
+   "round": 249826,
+   "eval": {
+    "scope": "henan",
+    "triggered": true,
+    "reasons": [
+     "off>=100",
+     "on>=100",
+     "total>=150&ratio>=6%"
+    ],
+    "added": 4,
+    "removed": 361,
+    "restored": 120,
+    "modified": 669,
+    "off": 361,
+    "on": 124,
+    "total": 485,
+    "baseline_count": 6716,
+    "ratio": 0.0722
+   },
+   "baseline_count": 6716,
+   "suspect_counts": {
+    "removed": 361,
+    "added": 124
+   },
+   "suspect_digest": {
+    "removed": "47ecdc367b9010d8",
+    "added": "aeb16ab03ea99996"
+   },
+   "reason": "二次抓取确认为真实上下线，允许应用",
+   "checked_at": "2026-12-31 23:13:29",
+   "verify_items": 6716,
+   "completeness": 1.0,
+   "off_match": 0.0083,
+   "on_match": 1.0
   }
  ]
 }
