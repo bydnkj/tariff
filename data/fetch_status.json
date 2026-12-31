@@ -8,18 +8,14 @@
    "show": "2026-12-31 06:50:50",
    "done_hms": "06:50:50",
    "today": "2026-12-31",
-   "today_rounds": 2,
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 250,
-   "del": 783,
-   "mod": 7931,
-   "rst": 853,
-   "samples": [
-    "全网(全国)：跨省300M宽带产品（2025版）",
-    "山西：10G流量7天包",
-    "河北：0元提速至1000M（华油专属）"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
@@ -76,7 +72,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 11,
+ "hist_pending_count": 32,
  "henan_verify": false,
  "henan_sites": []
 }
