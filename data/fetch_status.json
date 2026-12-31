@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-31 16:44:11",
-   "utc": 1798706651,
-   "show": "2026-12-31 16:44:11",
-   "done_hms": "16:44:11",
+   "fetch": "2026-12-31 19:59:37",
+   "utc": 1798718377,
+   "show": "2026-12-31 19:59:37",
+   "done_hms": "19:59:37",
    "today": "2026-12-31",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "changed": true,
+   "add": 4,
+   "del": 284,
+   "mod": 1043,
+   "rst": 124,
+   "samples": [
+    "河南：高清电视TY优惠包",
+    "河南：80元无忧行卡（7天版）",
+    "河南：中超会员9.9元优惠享"
+   ]
   },
   {
    "key": "unicom",
@@ -62,10 +66,10 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2026-12-31 08:43:34",
-   "utc": 1798706614,
-   "show": "2026-12-31 16:43:34",
-   "done_hms": "16:43:34",
+   "fetch": "2026-12-31 11:59:40",
+   "utc": 1798718380,
+   "show": "2026-12-31 19:59:40",
+   "done_hms": "19:59:40",
    "today": "2026-12-31",
    "today_rounds": 2,
    "scope": "today",
@@ -83,8 +87,6 @@
  ],
  "hist_pending": true,
  "hist_pending_count": 2,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "henan_verify": false,
+ "henan_sites": []
 }
