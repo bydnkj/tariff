@@ -1,8 +1,8 @@
 {
  "site": "mobile",
- "ts": "2026-12-31 08:06:18",
+ "ts": "2026-12-31 09:39:44",
  "round": 249820,
- "baseline_count": 7021,
+ "baseline_count": 6684,
  "suspect": {
   "removed": [
    "(25Q1)全球通5GA尊享套餐219元档入网",
@@ -537,8 +537,8 @@
  "event": {
   "site": "mobile",
   "status": "pending",
-  "detected_at": "2026-12-31 08:13:38",
-  "ts": "2026-12-31 08:06:18",
+  "detected_at": "2026-12-31 10:13:42",
+  "ts": "2026-12-31 09:39:44",
   "round": 249820,
   "eval": {
    "scope": "henan",
@@ -555,10 +555,10 @@
    "off": 392,
    "on": 133,
    "total": 525,
-   "baseline_count": 7021,
-   "ratio": 0.0748
+   "baseline_count": 6684,
+   "ratio": 0.0785
   },
-  "baseline_count": 7021,
+  "baseline_count": 6684,
   "suspect_counts": {
    "removed": 392,
    "added": 133
