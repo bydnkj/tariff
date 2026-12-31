@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2026-12-31T00:45:16Z",
-  "last_run_epoch": 1798677916.9492514,
+  "last_run": "2026-12-31T00:46:29Z",
+  "last_run_epoch": 1798677989.694623,
   "last_deep": 1798675895.7288918,
-  "head": "1c791719bb9f805c114614b367505b4e9c492202",
+  "head": "cf7bd5b1f881fa2690fa02d337467ca090c03aed",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798642265.204472,
@@ -11,9 +11,19 @@
     "repair:data/updates/manifest.json": 1798677836.2304912,
     "repair:data/history.json": 1798675895.7288918,
     "rebuild_pages:pages": 1798644146.1931846,
-    "dispatch:telecom-build.yml": 1798675895.7288918
+    "dispatch:telecom-build.yml": 1798677989.694623
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "dispatch:telecom-build.yml",
+      "kind": "dispatch",
+      "target": "telecom-build.yml",
+      "level": "critical",
+      "why": "数据停更 7.4 小时且分省链路失效",
+      "ok": true,
+      "detail": "已派发"
+    }
+  ],
   "unresolved": [],
   "errors": [],
   "files_bad": {}
