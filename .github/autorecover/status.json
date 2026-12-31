@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "last_run": "2026-12-31T23:00:37Z",
-  "last_run_epoch": 1798758037.178093,
+  "last_run": "2026-12-31T23:41:45Z",
+  "last_run_epoch": 1798760505.218958,
   "last_deep": 1798757712.855463,
-  "head": "",
+  "head": "a595153a1f4ce6d588641a321e4ea6423faa070d",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798752467.0080097,
-    "repair:data/hpacks/manifest.json": 1798757712.855463,
-    "repair:data/updates/manifest.json": 1798757712.855463,
+    "repair:data/hpacks/manifest.json": 1798760505.218958,
+    "repair:data/updates/manifest.json": 1798760505.218958,
     "repair:data/history.json": 1798757712.855463,
     "rebuild_pages:pages": 1798757712.855463,
     "dispatch:telecom-build.yml": 1798677989.694623,
@@ -22,92 +22,37 @@
   },
   "actions": [
     {
-      "key": "repair:.github/workflows/auto-recover.yml",
+      "key": "repair:data/hpacks/manifest.json",
       "kind": "repair",
-      "target": ".github/workflows/auto-recover.yml",
+      "target": "data/hpacks/manifest.json",
       "level": "critical",
-      "why": "读取异常",
+      "why": "count 由 522.0 骤降至 158.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit c2a0a6539c）"
+      "detail": "已还原（commit b1ab0a4ba6）"
     },
     {
-      "key": "repair:data/new_online.json",
+      "key": "repair:data/updates/manifest.json",
       "kind": "repair",
-      "target": "data/new_online.json",
+      "target": "data/updates/manifest.json",
       "level": "critical",
-      "why": "读取异常",
+      "why": "size 由 890743 骤降至 1357（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit c2a0a6539c）"
-    },
-    {
-      "key": "repair:.github/workflows/build-watchdog.yml",
-      "kind": "repair",
-      "target": ".github/workflows/build-watchdog.yml",
-      "level": "critical",
-      "why": "工作流定义缺失",
-      "ok": true,
-      "detail": "已还原（commit c2a0a6539c）"
-    },
-    {
-      "key": "repair:.github/workflows/prov-commit-worker.yml",
-      "kind": "repair",
-      "target": ".github/workflows/prov-commit-worker.yml",
-      "level": "critical",
-      "why": "工作流定义缺失",
-      "ok": true,
-      "detail": "已还原（commit c2a0a6539c）"
-    },
-    {
-      "key": "repair:.github/workflows/mobile-build.yml",
-      "kind": "repair",
-      "target": ".github/workflows/mobile-build.yml",
-      "level": "critical",
-      "why": "工作流定义缺失",
-      "ok": true,
-      "detail": "已还原（commit c2a0a6539c）"
-    },
-    {
-      "key": "repair:.github/workflows/unicom-build.yml",
-      "kind": "repair",
-      "target": ".github/workflows/unicom-build.yml",
-      "level": "critical",
-      "why": "工作流定义缺失",
-      "ok": true,
-      "detail": "已还原（commit c2a0a6539c）"
+      "detail": "已还原（commit b1ab0a4ba6）"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "6",
+      "target": "2",
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit c2a0a6539c"
+      "detail": "commit b1ab0a4ba6"
     }
   ],
-  "unresolved": [
-    "核心工作流缺失且无可恢复基线: telecom-build.yml",
-    "核心工作流缺失且无可恢复基线: gb-build.yml",
-    "核心工作流缺失且无可恢复基线: fetch-status.yml",
-    "核心工作流缺失且无可恢复基线: history-pack-sync.yml",
-    "核心工作流缺失且无可恢复基线: prov-pack-sync.yml",
-    "核心工作流缺失且无可恢复基线: bundle-sync.yml",
-    "核心工作流缺失且无可恢复基线: mobile-heartbeat.yml",
-    "核心工作流缺失且无可恢复基线: ops-heartbeat.yml",
-    "核心工作流缺失且无可恢复基线: hist-full-watchdog.yml",
-    "核心工作流缺失且无可恢复基线: parallel-mirror-sync.yml"
-  ],
-  "errors": [
-    "HEAD: HTTP Error 403: Forbidden",
-    "file:data/new_online.json: HTTP Error 403: Forbidden",
-    "file:.github/workflows/auto-recover.yml: HTTP Error 403: Forbidden",
-    "workflows: HTTP Error 403: Forbidden",
-    "runs: HTTP Error 403: Forbidden"
-  ],
+  "unresolved": [],
+  "errors": [],
   "files_bad": {
-    "data/new_online.json": "读取异常",
     "data/hpacks/manifest.json": "count 由 522.0 骤降至 158.0（相对已知良好基线）",
-    "data/updates/manifest.json": "size 由 890743 骤降至 1320（相对已知良好基线）",
-    ".github/workflows/auto-recover.yml": "读取异常"
+    "data/updates/manifest.json": "size 由 890743 骤降至 1357（相对已知良好基线）"
   }
 }
