@@ -8,18 +8,14 @@
    "show": "2026-12-31 11:41:30",
    "done_hms": "11:41:30",
    "today": "2026-12-31",
-   "today_rounds": 1,
+   "today_rounds": 0,
    "scope": "today",
-   "changed": true,
-   "add": 4,
-   "del": 303,
-   "mod": 996,
-   "rst": 133,
-   "samples": [
-    "河南：高清电视TY优惠包",
-    "河南：80元无忧行卡（7天版）",
-    "河南：中超会员9.9元优惠享"
-   ]
+   "changed": false,
+   "add": 0,
+   "del": 0,
+   "mod": 0,
+   "rst": 0,
+   "samples": []
   },
   {
    "key": "unicom",
@@ -86,7 +82,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 138,
+ "hist_pending_count": 151,
  "henan_verify": false,
  "henan_sites": []
 }
