@@ -1,8 +1,8 @@
 {
  "site": "mobile",
- "ts": "2027-01-01 01:48:47",
- "round": 249828,
- "baseline_count": 6716,
+ "ts": "2027-01-01 05:24:42",
+ "round": 249830,
+ "baseline_count": 6736,
  "suspect": {
   "removed": [
    "(26Q2)低消119元-全家享入网",
@@ -517,9 +517,9 @@
  "event": {
   "site": "mobile",
   "status": "pending",
-  "detected_at": "2027-01-01 02:14:45",
-  "ts": "2027-01-01 01:48:47",
-  "round": 249828,
+  "detected_at": "2027-01-01 05:41:22",
+  "ts": "2027-01-01 05:24:42",
+  "round": 249830,
   "eval": {
    "scope": "henan",
    "triggered": true,
@@ -535,10 +535,10 @@
    "off": 361,
    "on": 144,
    "total": 505,
-   "baseline_count": 6716,
-   "ratio": 0.0752
+   "baseline_count": 6736,
+   "ratio": 0.075
   },
-  "baseline_count": 6716,
+  "baseline_count": 6736,
   "suspect_counts": {
    "removed": 361,
    "added": 144
