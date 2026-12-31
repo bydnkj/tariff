@@ -1,33 +1,80 @@
 {
   "version": 1,
-  "last_run": "2026-12-31T12:01:25Z",
-  "last_run_epoch": 1798718485.9706178,
-  "last_deep": 1798718300.905337,
-  "head": "70ab3b784eb04b0d1f414e53983cb602f40d44dc",
+  "last_run": "2026-12-31T15:10:53Z",
+  "last_run_epoch": 1798729853.3278227,
+  "last_deep": 1798729853.3278227,
+  "head": "c6652cddfef7756299f6a6e05b35bdc40e0cbdc7",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
-    "dispatch:build-watchdog.yml": 1798705362.081836,
-    "repair:data/hpacks/manifest.json": 1798714068.7839963,
-    "repair:data/updates/manifest.json": 1798718300.905337,
-    "repair:data/history.json": 1798714068.7839963,
+    "dispatch:build-watchdog.yml": 1798729853.3278227,
+    "repair:data/hpacks/manifest.json": 1798729853.3278227,
+    "repair:data/updates/manifest.json": 1798729853.3278227,
+    "repair:data/history.json": 1798729853.3278227,
     "rebuild_pages:pages": 1798706791.6637087,
     "dispatch:telecom-build.yml": 1798677989.694623,
-    "dispatch:unicom-build.yml": 1798718485.9706178
+    "dispatch:unicom-build.yml": 1798729853.3278227
   },
   "actions": [
+    {
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
+      "level": "critical",
+      "why": "items 由 522 骤降至 240（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit beca38a775）"
+    },
+    {
+      "key": "repair:data/hpacks/manifest.json",
+      "kind": "repair",
+      "target": "data/hpacks/manifest.json",
+      "level": "critical",
+      "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit beca38a775）"
+    },
+    {
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 1617（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit beca38a775）"
+    },
     {
       "key": "dispatch:unicom-build.yml",
       "kind": "dispatch",
       "target": "unicom-build.yml",
       "level": "critical",
-      "why": "数据停更 8.3 小时且分省链路失效",
+      "why": "数据停更 11.5 小时且分省链路失效",
       "ok": true,
       "detail": "已派发"
+    },
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "3",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit beca38a775"
     }
   ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
+    "data/history.json": "items 由 522 骤降至 240（相对已知良好基线）",
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
     "data/updates/manifest.json": "size 由 890743 骤降至 1617（相对已知良好基线）"
   }
 }
