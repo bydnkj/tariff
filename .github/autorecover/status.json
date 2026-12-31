@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "last_run": "2026-12-30T23:01:46Z",
-  "last_run_epoch": 1798671706.0850475,
-  "last_deep": 1798671706.0850475,
-  "head": "f910fb903e5c1c1a656142468fcfc2d5ea06c0c8",
+  "last_run": "2026-12-31T00:11:35Z",
+  "last_run_epoch": 1798675895.7288918,
+  "last_deep": 1798675895.7288918,
+  "head": "ed57b8c790d1ce1e6b071c75ff87989791ed9a89",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798642265.204472,
-    "repair:data/hpacks/manifest.json": 1798671706.0850475,
-    "repair:data/updates/manifest.json": 1798671706.0850475,
-    "repair:data/history.json": 1798671706.0850475,
+    "repair:data/hpacks/manifest.json": 1798675895.7288918,
+    "repair:data/updates/manifest.json": 1798675895.7288918,
+    "repair:data/history.json": 1798675895.7288918,
     "rebuild_pages:pages": 1798644146.1931846,
-    "dispatch:telecom-build.yml": 1798642265.204472
+    "dispatch:telecom-build.yml": 1798675895.7288918
   },
   "actions": [
     {
@@ -21,7 +21,7 @@
       "level": "critical",
       "why": "items 由 522 骤降至 240（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit e2296f42b4）"
+      "detail": "已还原（commit c86a9e9466）"
     },
     {
       "key": "repair:data/hpacks/manifest.json",
@@ -30,7 +30,7 @@
       "level": "critical",
       "why": "count 由 522.0 骤降至 240.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit e2296f42b4）"
+      "detail": "已还原（commit c86a9e9466）"
     },
     {
       "key": "repair:data/updates/manifest.json",
@@ -39,7 +39,16 @@
       "level": "critical",
       "why": "size 由 890743 骤降至 1357（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit e2296f42b4）"
+      "detail": "已还原（commit c86a9e9466）"
+    },
+    {
+      "key": "dispatch:telecom-build.yml",
+      "kind": "dispatch",
+      "target": "telecom-build.yml",
+      "level": "critical",
+      "why": "数据停更 6.8 小时且分省链路失效",
+      "ok": true,
+      "detail": "已派发"
     },
     {
       "key": "repair:commit",
@@ -48,7 +57,7 @@
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit e2296f42b4"
+      "detail": "commit c86a9e9466"
     }
   ],
   "unresolved": [],
