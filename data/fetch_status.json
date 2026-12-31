@@ -3,24 +3,44 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "fetch": "2026-12-31 16:44:11",
+   "utc": 1798706651,
+   "show": "2026-12-31 16:44:11",
+   "done_hms": "16:44:11",
+   "today": "2026-12-31",
+   "today_rounds": 1,
+   "scope": "today",
+   "changed": true,
+   "add": 238,
+   "del": 5459,
+   "mod": 7165,
+   "rst": 627,
+   "samples": [
+    "西藏：西藏天气预报（语音）",
+    "西藏：移动看家普通安防包返豆活动",
+    "西藏：西藏-咪咕NBA联盟通年包"
+   ]
   },
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "",
-   "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "fetch": "2026-12-31 03:41:34",
+   "utc": 1798688494,
+   "show": "2026-12-31 11:41:34",
+   "done_hms": "11:41:34",
+   "today": "2026-12-31",
+   "today_rounds": 3,
+   "scope": "today",
+   "changed": true,
+   "add": 58,
+   "del": 55,
+   "mod": 910,
+   "rst": 33,
+   "samples": [
+    "全网(全国)：夜间时段2夜修服务300元/次（22:00-次日8:30）",
+    "全网(全国)：联通助理做任务赚积分活动",
+    "全网(全国)：联通魔方家庭版79元档"
+   ]
   },
   {
    "key": "telecom",
@@ -66,7 +86,7 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 34,
+ "hist_pending_count": 64,
  "henan_verify": true,
  "henan_sites": [
   "mobile"
