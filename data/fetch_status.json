@@ -3,19 +3,23 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2026-12-31 11:41:30",
-   "utc": 1798688490,
-   "show": "2026-12-31 11:41:30",
-   "done_hms": "11:41:30",
+   "fetch": "2026-12-31 14:55:03",
+   "utc": 1798700103,
+   "show": "2026-12-31 14:55:03",
+   "done_hms": "14:55:03",
    "today": "2026-12-31",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
    "changed": false,
-   "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "add": 224,
+   "del": 5471,
+   "mod": 6693,
+   "rst": 593,
+   "samples": [
+    "贵州：云闪付代金券（价值50元券包）",
+    "贵州：AI家套餐·239元档",
+    "贵州：宽带客户优惠享路由器"
+   ]
   },
   {
    "key": "unicom",
@@ -41,22 +45,22 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2026-12-31 03:23:23",
-   "utc": 1798687403,
-   "show": "2026-12-31 11:23:23",
-   "done_hms": "11:23:23",
+   "fetch": "2026-12-31 06:55:10",
+   "utc": 1798700110,
+   "show": "2026-12-31 14:55:10",
+   "done_hms": "14:55:10",
    "today": "2026-12-31",
-   "today_rounds": 2,
+   "today_rounds": 3,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 8,
-   "del": 59,
-   "mod": 4388,
-   "rst": 230,
+   "del": 239,
+   "mod": 4677,
+   "rst": 282,
    "samples": [
-    "安徽：29元5G升级10GB包",
-    "全国：天翼云盘黄金会员月卡",
-    "重庆：5G畅享融合套餐专用副卡"
+    "全国：直连卫星月包-30元",
+    "全国：音频彩铃制作基础包",
+    "江西：5G畅享融合129元套餐（双智家）"
    ]
   },
   {
@@ -82,7 +86,9 @@
   }
  ],
  "hist_pending": true,
- "hist_pending_count": 151,
- "henan_verify": false,
- "henan_sites": []
+ "hist_pending_count": 156,
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
