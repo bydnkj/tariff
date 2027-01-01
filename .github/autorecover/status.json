@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2027-01-01T05:01:21Z",
-  "last_run_epoch": 1798779681.0832608,
+  "last_run": "2027-01-01T05:03:22Z",
+  "last_run_epoch": 1798779802.890299,
   "last_deep": 1798776386.497789,
-  "head": "5e83fdab486f5ffde3493fc920996209975e90c6",
+  "head": "",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798769047.0933058,
@@ -12,36 +12,107 @@
     "repair:data/history.json": 1798776386.497789,
     "rebuild_pages:pages": 1798757712.855463,
     "dispatch:unicom-build.yml": 1798752467.0080097,
-    "repair:.github/workflows/auto-recover.yml": 1798758037.178093,
-    "repair:data/new_online.json": 1798758037.178093,
-    "repair:.github/workflows/build-watchdog.yml": 1798758037.178093,
+    "repair:.github/workflows/auto-recover.yml": 1798779802.890299,
+    "repair:data/new_online.json": 1798779802.890299,
+    "repair:.github/workflows/build-watchdog.yml": 1798779802.890299,
     "repair:.github/workflows/prov-commit-worker.yml": 1798758037.178093,
     "repair:.github/workflows/mobile-build.yml": 1798758037.178093,
-    "repair:.github/workflows/unicom-build.yml": 1798758037.178093
+    "repair:.github/workflows/unicom-build.yml": 1798779802.890299,
+    "repair:gd/data/latest.json": 1798779802.890299,
+    "repair:gd/index.html": 1798779802.890299
   },
   "actions": [
     {
-      "key": "repair:data/updates/manifest.json",
+      "key": "repair:.github/workflows/unicom-build.yml",
       "kind": "repair",
-      "target": "data/updates/manifest.json",
+      "target": ".github/workflows/unicom-build.yml",
       "level": "critical",
-      "why": "size 由 890743 骤降至 1468（相对已知良好基线）",
+      "why": "读取异常",
       "ok": true,
-      "detail": "已还原（commit 5abc5c6ee4）"
+      "detail": "已还原（commit 6870e3dcf0）"
+    },
+    {
+      "key": "repair:data/new_online.json",
+      "kind": "repair",
+      "target": "data/new_online.json",
+      "level": "critical",
+      "why": "读取异常",
+      "ok": true,
+      "detail": "已还原（commit 6870e3dcf0）"
+    },
+    {
+      "key": "repair:gd/data/latest.json",
+      "kind": "repair",
+      "target": "gd/data/latest.json",
+      "level": "critical",
+      "why": "读取异常",
+      "ok": true,
+      "detail": "已还原（commit 6870e3dcf0）"
+    },
+    {
+      "key": "repair:gd/index.html",
+      "kind": "repair",
+      "target": "gd/index.html",
+      "level": "critical",
+      "why": "读取异常",
+      "ok": true,
+      "detail": "已还原（commit 6870e3dcf0）"
+    },
+    {
+      "key": "repair:.github/workflows/auto-recover.yml",
+      "kind": "repair",
+      "target": ".github/workflows/auto-recover.yml",
+      "level": "critical",
+      "why": "工作流定义缺失",
+      "ok": true,
+      "detail": "已还原（commit 6870e3dcf0）"
+    },
+    {
+      "key": "repair:.github/workflows/build-watchdog.yml",
+      "kind": "repair",
+      "target": ".github/workflows/build-watchdog.yml",
+      "level": "critical",
+      "why": "工作流定义缺失",
+      "ok": true,
+      "detail": "已还原（commit 6870e3dcf0）"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "1",
+      "target": "6",
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit 5abc5c6ee4"
+      "detail": "commit 6870e3dcf0"
     }
   ],
-  "unresolved": [],
-  "errors": [],
+  "unresolved": [
+    "核心工作流缺失且无可恢复基线: prov-commit-worker.yml",
+    "核心工作流缺失且无可恢复基线: mobile-build.yml",
+    "核心工作流缺失且无可恢复基线: telecom-build.yml",
+    "核心工作流缺失且无可恢复基线: gb-build.yml",
+    "核心工作流缺失且无可恢复基线: fetch-status.yml",
+    "核心工作流缺失且无可恢复基线: history-pack-sync.yml",
+    "核心工作流缺失且无可恢复基线: prov-pack-sync.yml",
+    "核心工作流缺失且无可恢复基线: bundle-sync.yml",
+    "核心工作流缺失且无可恢复基线: mobile-heartbeat.yml",
+    "核心工作流缺失且无可恢复基线: ops-heartbeat.yml",
+    "核心工作流缺失且无可恢复基线: hist-full-watchdog.yml",
+    "核心工作流缺失且无可恢复基线: parallel-mirror-sync.yml"
+  ],
+  "errors": [
+    "HEAD: HTTP Error 403: Forbidden",
+    "file:gd/data/latest.json: HTTP Error 403: Forbidden",
+    "file:data/new_online.json: HTTP Error 403: Forbidden",
+    "file:gd/index.html: HTTP Error 403: Forbidden",
+    "file:.github/workflows/unicom-build.yml: HTTP Error 403: Forbidden",
+    "workflows: HTTP Error 403: Forbidden",
+    "runs: HTTP Error 403: Forbidden"
+  ],
   "files_bad": {
-    "data/updates/manifest.json": "size 由 890743 骤降至 1468（相对已知良好基线）"
+    "gd/data/latest.json": "读取异常",
+    "data/new_online.json": "读取异常",
+    "gd/index.html": "读取异常",
+    ".github/workflows/unicom-build.yml": "读取异常"
   }
 }
