@@ -1,16 +1,16 @@
 {
-  "latest": "94682724",
+  "latest": "40004404",
   "day": "20270101",
-  "updated": "2027-01-01 14:28:40",
+  "updated": "2027-01-01 14:50:35",
   "days": [
     {
       "day": "20270101",
-      "hash": "94682724",
-      "ver": "20270101T062840",
+      "hash": "40004404",
+      "ver": "20270101T065035",
       "packs": {
         "mobile": {
           "file": "data/hpacks/day-20270101.json.gz",
-          "hash": "904c7f85"
+          "hash": "ff25f9fa"
         },
         "unicom": {
           "file": "lt/data/hpacks/day-20270101.json.gz",
@@ -18,7 +18,7 @@
         },
         "telecom": {
           "file": "dx/data/hpacks/day-20270101.json.gz",
-          "hash": "2e622e1f"
+          "hash": "0153405b"
         }
       }
     },
