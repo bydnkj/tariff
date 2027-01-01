@@ -1,17 +1,16 @@
 {
   "version": 1,
-  "last_run": "2026-12-31T23:41:45Z",
-  "last_run_epoch": 1798760505.218958,
-  "last_deep": 1798757712.855463,
-  "head": "a595153a1f4ce6d588641a321e4ea6423faa070d",
+  "last_run": "2027-01-01T01:17:37Z",
+  "last_run_epoch": 1798766257.0553138,
+  "last_deep": 1798766257.0553138,
+  "head": "a216b7d3614c953672fe07d3b8f10a469a59fba2",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798752467.0080097,
-    "repair:data/hpacks/manifest.json": 1798760505.218958,
-    "repair:data/updates/manifest.json": 1798760505.218958,
-    "repair:data/history.json": 1798757712.855463,
+    "repair:data/hpacks/manifest.json": 1798766257.0553138,
+    "repair:data/updates/manifest.json": 1798766257.0553138,
+    "repair:data/history.json": 1798766257.0553138,
     "rebuild_pages:pages": 1798757712.855463,
-    "dispatch:telecom-build.yml": 1798677989.694623,
     "dispatch:unicom-build.yml": 1798752467.0080097,
     "repair:.github/workflows/auto-recover.yml": 1798758037.178093,
     "repair:data/new_online.json": 1798758037.178093,
@@ -22,13 +21,22 @@
   },
   "actions": [
     {
+      "key": "repair:data/history.json",
+      "kind": "repair",
+      "target": "data/history.json",
+      "level": "critical",
+      "why": "items 由 522 骤降至 158（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit 43bcc696e6）"
+    },
+    {
       "key": "repair:data/hpacks/manifest.json",
       "kind": "repair",
       "target": "data/hpacks/manifest.json",
       "level": "critical",
       "why": "count 由 522.0 骤降至 158.0（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit b1ab0a4ba6）"
+      "detail": "已还原（commit 43bcc696e6）"
     },
     {
       "key": "repair:data/updates/manifest.json",
@@ -37,21 +45,22 @@
       "level": "critical",
       "why": "size 由 890743 骤降至 1357（相对已知良好基线）",
       "ok": true,
-      "detail": "已还原（commit b1ab0a4ba6）"
+      "detail": "已还原（commit 43bcc696e6）"
     },
     {
       "key": "repair:commit",
       "kind": "repair_commit",
-      "target": "2",
+      "target": "3",
       "level": "critical",
       "why": "",
       "ok": true,
-      "detail": "commit b1ab0a4ba6"
+      "detail": "commit 43bcc696e6"
     }
   ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
+    "data/history.json": "items 由 522 骤降至 158（相对已知良好基线）",
     "data/hpacks/manifest.json": "count 由 522.0 骤降至 158.0（相对已知良好基线）",
     "data/updates/manifest.json": "size 由 890743 骤降至 1357（相对已知良好基线）"
   }
