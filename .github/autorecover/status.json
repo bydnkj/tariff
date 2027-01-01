@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2027-01-01T02:57:09Z",
-  "last_run_epoch": 1798772229.001539,
+  "last_run": "2027-01-01T03:03:33Z",
+  "last_run_epoch": 1798772613.3120842,
   "last_deep": 1798772229.001539,
-  "head": "cb5691dc8406f73a06c15cfa55218cc33e429a5b",
+  "head": "86b0e846da11a031622d2b2d83b448e289fb0155",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798769047.0933058,
@@ -19,49 +19,11 @@
     "repair:.github/workflows/mobile-build.yml": 1798758037.178093,
     "repair:.github/workflows/unicom-build.yml": 1798758037.178093
   },
-  "actions": [
-    {
-      "key": "repair:data/history.json",
-      "kind": "repair",
-      "target": "data/history.json",
-      "level": "critical",
-      "why": "items 由 522 骤降至 159（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit 6764b1e60a）"
-    },
-    {
-      "key": "repair:data/hpacks/manifest.json",
-      "kind": "repair",
-      "target": "data/hpacks/manifest.json",
-      "level": "critical",
-      "why": "count 由 522.0 骤降至 159.0（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit 6764b1e60a）"
-    },
-    {
-      "key": "repair:data/updates/manifest.json",
-      "kind": "repair",
-      "target": "data/updates/manifest.json",
-      "level": "critical",
-      "why": "size 由 890743 骤降至 1431（相对已知良好基线）",
-      "ok": true,
-      "detail": "已还原（commit 6764b1e60a）"
-    },
-    {
-      "key": "repair:commit",
-      "kind": "repair_commit",
-      "target": "3",
-      "level": "critical",
-      "why": "",
-      "ok": true,
-      "detail": "commit 6764b1e60a"
-    }
-  ],
+  "actions": [],
   "unresolved": [],
   "errors": [],
   "files_bad": {
-    "data/history.json": "items 由 522 骤降至 159（相对已知良好基线）",
-    "data/hpacks/manifest.json": "count 由 522.0 骤降至 159.0（相对已知良好基线）",
-    "data/updates/manifest.json": "size 由 890743 骤降至 1431（相对已知良好基线）"
+    "data/hpacks/manifest.json": "count 由 522.0 骤降至 158.0（相对已知良好基线）",
+    "data/updates/manifest.json": "size 由 890743 骤降至 1468（相对已知良好基线）"
   }
 }
