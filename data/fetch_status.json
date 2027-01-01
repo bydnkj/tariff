@@ -8,14 +8,18 @@
    "show": "2027-01-01 12:00:33",
    "done_hms": "12:00:33",
    "today": "2027-01-01",
-   "today_rounds": 0,
+   "today_rounds": 1,
    "scope": "today",
-   "changed": false,
+   "changed": true,
    "add": 0,
-   "del": 0,
-   "mod": 0,
-   "rst": 0,
-   "samples": []
+   "del": 46,
+   "mod": 389,
+   "rst": 7,
+   "samples": [
+    "全网(全国)：亲情防诈宝升级包",
+    "全网(全国)：咪咕影之刃零游戏升级包",
+    "全网(全国)：全球通卓越钻石卡套餐合约（24个月）"
+   ]
   },
   {
    "key": "unicom",
@@ -41,14 +45,14 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2027-01-01 02:07:24",
-   "utc": 1798769244,
-   "show": "2027-01-01 10:07:24",
-   "done_hms": "10:07:24",
+   "fetch": "2027-01-01 06:21:47",
+   "utc": 1798784507,
+   "show": "2027-01-01 14:21:47",
+   "done_hms": "14:21:47",
    "today": "2027-01-01",
    "today_rounds": 3,
    "scope": "today",
-   "changed": true,
+   "changed": false,
    "add": 2,
    "del": 385,
    "mod": 3680,
@@ -79,6 +83,8 @@
  ],
  "hist_pending": true,
  "hist_pending_count": 2,
- "henan_verify": false,
- "henan_sites": []
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
