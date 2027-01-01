@@ -1,17 +1,16 @@
 # tariff stream package hash ledger (v1)
 # CURRENT: 主站点 + 四个加速仓库当前分发的流式压缩包哈希（sha256 前 12 位）
 # MESH:    四仓互认回执；HISTORY: 追加式分发历史（仅哈希变化时新增）
-# ledger_rev=750dacddb009
-CURRENT|rdtscx/tariff|mobile|site-bundle.zip|04a653d4142b|c3537ddd|2027-01-01 19:00:45|primary
+# ledger_rev=3d6d878bb160
+CURRENT|rdtscx/tariff|mobile|site-bundle.zip|767d0e5c96bd|49a4ea50|2027-01-01 19:00:45|primary
 CURRENT|rdtscx/tariff-yidong|mobile|data/updates/day-20270101.json.gz|86b4f1cf791c|86b4f1cf791c|2027-01-01 19:00:46|mirror
 CURRENT|rdtscx/tariff-liantong|unicom|lt/data/updates/day-20270101.json.gz|0953b7fc2db4|0953b7fc2db4|2027-01-01 09:32:29|mirror
 CURRENT|rdtscx/tariff-dianxin|telecom|dx/data/updates/day-20270101.json.gz|b53f9866df77|b53f9866df77|2027-01-01 09:32:43|mirror
 CURRENT|rdtscx/tariff-guangdian|gb|gd/data/updates/day-20270101.json.gz|3e3d3f753d17|3e3d3f753d17|2027-01-01 09:32:51|mirror
 MESH|rdtscx/tariff-yidong|327a4c9cce58|58e162d076b6|58e162d076b6
-MESH|rdtscx/tariff-liantong|327a4c9cce58|5dcdc6506302|5dcdc6506302
-MESH|rdtscx/tariff-dianxin|327a4c9cce58|aecda740ce62|aecda740ce62
-MESH|rdtscx/tariff-guangdian|327a4c9cce58|19938630bcff|19938630bcff
-HIST|rdtscx/tariff-guangdian|gb|gd/data/hpacks/day-20261224.json.gz|d63196999d9c|d6319699|2026-12-24 12:42:37|hpacks
+MESH|rdtscx/tariff-liantong|7539fa68e2d5|5dcdc6506302|5dcdc6506302
+MESH|rdtscx/tariff-dianxin|7539fa68e2d5|aecda740ce62|aecda740ce62
+MESH|rdtscx/tariff-guangdian|7539fa68e2d5|19938630bcff|19938630bcff
 HIST|rdtscx/tariff|mobile|site-bundle.zip|7ff2a2f66fcd|867ffab0|2026-12-24 20:55:32|primary
 HIST|rdtscx/tariff|mobile|site-bundle.zip|31db68f23f98|730aba8d|2026-12-24 20:55:32|primary
 HIST|rdtscx/tariff-liantong|unicom|lt/data/hpacks/day-20261224.json.gz|039918dd661d|039918dd|2026-12-24 12:40:55|hpacks
@@ -611,3 +610,4 @@ HIST|rdtscx/tariff-yidong|mobile|data/updates/day-20270101.json.gz|86b4f1cf791c|
 HIST|rdtscx/tariff-liantong|unicom|lt/data/updates/day-20270101.json.gz|0953b7fc2db4|0953b7fc2db4|2027-01-01 09:32:29|mirror
 HIST|rdtscx/tariff-dianxin|telecom|dx/data/updates/day-20270101.json.gz|b53f9866df77|b53f9866df77|2027-01-01 09:32:43|mirror
 HIST|rdtscx/tariff-guangdian|gb|gd/data/updates/day-20270101.json.gz|3e3d3f753d17|3e3d3f753d17|2027-01-01 09:32:51|mirror
+HIST|rdtscx/tariff|mobile|site-bundle.zip|767d0e5c96bd|49a4ea50|2027-01-01 19:00:45|primary
