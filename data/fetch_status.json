@@ -8,17 +8,17 @@
    "show": "2027-01-01 20:17:59",
    "done_hms": "20:17:59",
    "today": "2027-01-01",
-   "today_rounds": 2,
+   "today_rounds": 3,
    "scope": "today",
-   "changed": false,
+   "changed": true,
    "add": 18,
-   "del": 283,
+   "del": 288,
    "mod": 1058,
    "rst": 127,
    "samples": [
+    "全网(全国)：移动云盘会员包",
     "河南：2026年Q2全家WiFi后置-绿色上网版-承诺15元-24个月",
-    "河南：80元无忧行卡（7天版）",
-    "河南：中超会员9.9元优惠享"
+    "河南：80元无忧行卡（7天版）"
    ]
   },
   {
@@ -66,10 +66,10 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2027-01-01 09:32:48",
-   "utc": 1798795968,
-   "show": "2027-01-01 17:32:48",
-   "done_hms": "17:32:48",
+   "fetch": "2027-01-01 14:03:42",
+   "utc": 1798812222,
+   "show": "2027-01-01 22:03:42",
+   "done_hms": "22:03:42",
    "today": "2027-01-01",
    "today_rounds": 0,
    "scope": "today",
@@ -81,8 +81,10 @@
    "samples": []
   }
  ],
- "hist_pending": false,
- "hist_pending_count": 0,
- "henan_verify": false,
- "henan_sites": []
+ "hist_pending": true,
+ "hist_pending_count": 4,
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
