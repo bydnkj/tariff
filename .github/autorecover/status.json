@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "last_run": "2027-01-02T04:38:53Z",
-  "last_run_epoch": 1798864733.3451443,
+  "last_run": "2027-01-02T04:40:20Z",
+  "last_run_epoch": 1798864820.1810186,
   "last_deep": 1798862463.1302137,
-  "head": "8a312180745c01e05dc33ded36612ef81401a4ed",
+  "head": "6dad3ad609cd1a4e649a32e812a70cd411b33c4a",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
     "dispatch:build-watchdog.yml": 1798846185.1088538,
@@ -19,18 +19,10 @@
     "repair:dx/sw.js": 1798852405.9374738,
     "repair:framework.json": 1798852405.9374738
   },
-  "actions": [
-    {
-      "key": "dispatch:telecom-build.yml",
-      "kind": "dispatch",
-      "target": "telecom-build.yml",
-      "level": "critical",
-      "why": "数据停更 19.1 小时且分省链路失效",
-      "ok": true,
-      "detail": "已派发"
-    }
-  ],
+  "actions": [],
   "unresolved": [],
   "errors": [],
-  "files_bad": {}
+  "files_bad": {
+    "data/updates/manifest.json": "size 由 890743 骤降至 738（相对已知良好基线）"
+  }
 }
