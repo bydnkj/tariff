@@ -3,10 +3,10 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2027-01-02 14:57:35",
-   "utc": 1798873055,
-   "show": "2027-01-02 14:57:35",
-   "done_hms": "14:57:35",
+   "fetch": "2027-01-02 15:49:34",
+   "utc": 1798876174,
+   "show": "2027-01-02 15:49:34",
+   "done_hms": "15:49:34",
    "today": "2027-01-02",
    "today_rounds": 4,
    "scope": "today",
@@ -54,13 +54,13 @@
    "scope": "today",
    "changed": false,
    "add": 0,
-   "del": 123,
+   "del": 8,
    "mod": 816,
-   "rst": 42,
+   "rst": 0,
    "samples": [
-    "浙江：5G-A融合199元套餐202509",
-    "浙江：台州有线宽带包三年1800元",
-    "浙江：202003共享版客户经营专用10G流量包（三个月）"
+    "浙江：202003共享版客户经营专用10G流量包（三个月）",
+    "河北：20G权益流量畅享包（翼生活）",
+    "河北：促销-套餐优惠（199元套餐优惠至139元）（立即生效）"
    ]
   },
   {
@@ -81,10 +81,8 @@
    "samples": []
   }
  ],
- "hist_pending": false,
- "hist_pending_count": 0,
- "henan_verify": true,
- "henan_sites": [
-  "mobile"
- ]
+ "hist_pending": true,
+ "hist_pending_count": 1,
+ "henan_verify": false,
+ "henan_sites": []
 }
