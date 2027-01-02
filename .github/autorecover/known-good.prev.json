@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2027-01-02T03:18:07Z",
+  "updated": "2027-01-02T04:01:03Z",
   "files": {
     "data/latest.json": {
       "sha": "2e346985a99368b0361c48dce908094b1c4f7efe",
@@ -51,14 +51,14 @@
       "commit": "e5b4ddf3afc50ae3795db42c780e93a1348e0ed8"
     },
     "data/history.json": {
-      "sha": "259bfb365736dac44d3cae43d21fb7df495f0032",
-      "size": 7342857,
+      "sha": "36ed903d8fe9447c3787fb4ca5792a24936664e1",
+      "size": 7295174,
       "metrics": {
-        "size": 7342857,
+        "size": 7295174,
         "items": 240
       },
-      "at": "2027-01-02T00:24:50Z",
-      "commit": "7e71a4277d2644bfade2552e18d70256c4300fe0"
+      "at": "2027-01-02T04:01:03Z",
+      "commit": "34f723aef8cf5dcfc3983280c853a30331324cd0"
     },
     "lt/data/history.json": {
       "sha": "c186238cef97f11ed78d4b5b7b3f7ab4b238cb8c",
@@ -110,15 +110,15 @@
       "commit": "5f2d659d1118b515acb04a5b6efe76a1df8071f5"
     },
     "data/ppacks/manifest.json": {
-      "sha": "411b1e016e215cd8d8faed5896bcb7b2f8e4756a",
+      "sha": "983ec3cd83cea3a2c993dc7f260dc47db10f0e04",
       "size": 3290,
       "metrics": {
         "size": 3290,
         "packs": 32,
         "total": 44518.0
       },
-      "at": "2027-01-02T02:19:07Z",
-      "commit": "b118865b222e4515752621901eb6f611517b0cbb"
+      "at": "2027-01-02T04:01:03Z",
+      "commit": "34f723aef8cf5dcfc3983280c853a30331324cd0"
     },
     "data/hpacks/manifest.json": {
       "sha": "844c71a7187556cbe5cb958adee922cbb1f75f4d",
@@ -142,13 +142,13 @@
       "commit": "8a94d73ec4625c0954831583edc32ae703a1cb66"
     },
     "framework.json": {
-      "sha": "9ee55b5747e87362b2085ea84af3e99cdea13589",
+      "sha": "11e7eeadc30efdaf4dbcc4c919c45b458f592c05",
       "size": 356,
       "metrics": {
         "size": 356
       },
-      "at": "2027-01-02T03:18:07Z",
-      "commit": "8a94d73ec4625c0954831583edc32ae703a1cb66"
+      "at": "2027-01-02T04:01:03Z",
+      "commit": "34f723aef8cf5dcfc3983280c853a30331324cd0"
     },
     "version.json": {
       "sha": "90db797bb3344f1327850e17e9f34eb22f126da6",
@@ -160,40 +160,40 @@
       "commit": "5f2d659d1118b515acb04a5b6efe76a1df8071f5"
     },
     "index.html": {
-      "sha": "ce6e174b5586dbe209a3fa58a9137b14880f26c8",
+      "sha": "ad520dc7736bdc9d1c68f253258ed5a0f2f81b8d",
       "size": 440700,
       "metrics": {
         "size": 440700
       },
-      "at": "2027-01-02T03:18:07Z",
-      "commit": "8a94d73ec4625c0954831583edc32ae703a1cb66"
+      "at": "2027-01-02T04:01:03Z",
+      "commit": "34f723aef8cf5dcfc3983280c853a30331324cd0"
     },
     "lt/index.html": {
-      "sha": "7bab0339aee979e328eb9e5c0c77dac82ee91dc6",
+      "sha": "8f321004a66512f0e5855bb59d5d7018249fcdfb",
       "size": 333285,
       "metrics": {
         "size": 333285
       },
-      "at": "2027-01-02T03:18:07Z",
-      "commit": "8a94d73ec4625c0954831583edc32ae703a1cb66"
+      "at": "2027-01-02T04:01:03Z",
+      "commit": "34f723aef8cf5dcfc3983280c853a30331324cd0"
     },
     "dx/index.html": {
-      "sha": "c222d01db21ddcd0814e2efce96f7cafa5bdb28a",
+      "sha": "da3373c7b45c7a0667b8d0432524be834b8f4130",
       "size": 333205,
       "metrics": {
         "size": 333205
       },
-      "at": "2027-01-02T03:18:07Z",
-      "commit": "8a94d73ec4625c0954831583edc32ae703a1cb66"
+      "at": "2027-01-02T04:01:03Z",
+      "commit": "34f723aef8cf5dcfc3983280c853a30331324cd0"
     },
     "gd/index.html": {
-      "sha": "400d5ab1f900241c8bd0fb15b1c76b209a3a7bf3",
+      "sha": "ef266b9ac4cfe6862fc7b5b0ecfb13f82af5075e",
       "size": 333192,
       "metrics": {
         "size": 333192
       },
-      "at": "2027-01-02T03:18:07Z",
-      "commit": "8a94d73ec4625c0954831583edc32ae703a1cb66"
+      "at": "2027-01-02T04:01:03Z",
+      "commit": "34f723aef8cf5dcfc3983280c853a30331324cd0"
     },
     "sw.js": {
       "sha": "dd0e18765bc48b99e6e56a37dc22e53607c1bbc6",
@@ -304,5 +304,5 @@
       "commit": "5f2d659d1118b515acb04a5b6efe76a1df8071f5"
     }
   },
-  "head": "8a94d73ec4625c0954831583edc32ae703a1cb66"
+  "head": "34f723aef8cf5dcfc3983280c853a30331324cd0"
 }
