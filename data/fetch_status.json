@@ -3,10 +3,10 @@
   {
    "key": "mobile",
    "name": "中国移动",
-   "fetch": "2027-01-02 18:40:53",
-   "utc": 1798886453,
-   "show": "2027-01-02 18:40:53",
-   "done_hms": "18:40:53",
+   "fetch": "2027-01-02 18:58:31",
+   "utc": 1798887511,
+   "show": "2027-01-02 18:58:31",
+   "done_hms": "18:58:31",
    "today": "2027-01-02",
    "today_rounds": 5,
    "scope": "today",
@@ -24,10 +24,10 @@
   {
    "key": "unicom",
    "name": "中国联通",
-   "fetch": "2027-01-02 10:40:59",
-   "utc": 1798886459,
-   "show": "2027-01-02 18:40:59",
-   "done_hms": "18:40:59",
+   "fetch": "2027-01-02 10:58:35",
+   "utc": 1798887515,
+   "show": "2027-01-02 18:58:35",
+   "done_hms": "18:58:35",
    "today": "2027-01-02",
    "today_rounds": 2,
    "scope": "today",
@@ -45,10 +45,10 @@
   {
    "key": "telecom",
    "name": "中国电信",
-   "fetch": "2027-01-02 10:41:11",
-   "utc": 1798886471,
-   "show": "2027-01-02 18:41:11",
-   "done_hms": "18:41:11",
+   "fetch": "2027-01-02 10:58:40",
+   "utc": 1798887520,
+   "show": "2027-01-02 18:58:40",
+   "done_hms": "18:58:40",
    "today": "2027-01-02",
    "today_rounds": 2,
    "scope": "today",
@@ -66,10 +66,10 @@
   {
    "key": "gb",
    "name": "中国广电",
-   "fetch": "2027-01-02 10:41:16",
-   "utc": 1798886476,
-   "show": "2027-01-02 18:41:16",
-   "done_hms": "18:41:16",
+   "fetch": "2027-01-02 10:58:43",
+   "utc": 1798887523,
+   "show": "2027-01-02 18:58:43",
+   "done_hms": "18:58:43",
    "today": "2027-01-02",
    "today_rounds": 0,
    "scope": "today",
@@ -81,8 +81,10 @@
    "samples": []
   }
  ],
- "hist_pending": true,
- "hist_pending_count": 61,
- "henan_verify": false,
- "henan_sites": []
+ "hist_pending": false,
+ "hist_pending_count": 0,
+ "henan_verify": true,
+ "henan_sites": [
+  "mobile"
+ ]
 }
