@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2027-01-02T11:09:31Z",
+  "updated": "2027-01-02T11:10:47Z",
   "files": {
     "data/latest.json": {
       "sha": "aa2edf24f26878525304978615eaa2c051e25666",
@@ -138,8 +138,8 @@
         "size": 890743,
         "packages": 41
       },
-      "at": "2027-01-02T03:18:07Z",
-      "commit": "8a94d73ec4625c0954831583edc32ae703a1cb66"
+      "at": "2027-01-02T11:10:47Z",
+      "commit": "283b95f4523fe30466a31262b6f2bcdfda5c1b87"
     },
     "framework.json": {
       "sha": "a8d77efaead936c622cb5b6fff922ac72eacc730",
@@ -304,5 +304,5 @@
       "commit": "3efb55a364c73d4845f249a13c661180a438e51f"
     }
   },
-  "head": "682f39179cbb1f49728d975fce0f43a9b30d072a"
+  "head": "283b95f4523fe30466a31262b6f2bcdfda5c1b87"
 }
