@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updated": "2027-01-02T04:01:03Z",
+  "updated": "2027-01-02T04:02:54Z",
   "files": {
     "data/latest.json": {
-      "sha": "2e346985a99368b0361c48dce908094b1c4f7efe",
+      "sha": "1e80edb8992302f4ce3b3f8b41e3465e77c7a746",
       "size": 9668,
       "metrics": {
         "size": 9668,
@@ -11,8 +11,8 @@
         "prov_total": 46171.0,
         "quanguo_total": 2862.0
       },
-      "at": "2027-01-02T01:13:25Z",
-      "commit": "871cdd763a6803219c230b2a3c980277ed8cb3e3"
+      "at": "2027-01-02T04:02:54Z",
+      "commit": "942f663588c9ed8046c6b8c2659b7f030039d3b2"
     },
     "lt/data/latest.json": {
       "sha": "8e0a1a579e691fe9325fd475c9bcb0d91658382a",
@@ -304,5 +304,5 @@
       "commit": "5f2d659d1118b515acb04a5b6efe76a1df8071f5"
     }
   },
-  "head": "34f723aef8cf5dcfc3983280c853a30331324cd0"
+  "head": "942f663588c9ed8046c6b8c2659b7f030039d3b2"
 }
