@@ -1,19 +1,47 @@
 {
   "version": 1,
-  "last_run": "2027-01-02T05:47:52Z",
-  "last_run_epoch": 1798868872.6686287,
-  "last_deep": 1798867447.7605608,
-  "head": "265a175d9bb9ac3d65044843cdc8517f05079b27",
+  "last_run": "2027-01-02T06:56:01Z",
+  "last_run_epoch": 1798872961.0086057,
+  "last_deep": 1798872961.0086057,
+  "head": "3efb55a364c73d4845f249a13c661180a438e51f",
   "ledger_source": ".github/autorecover/known-good.json",
   "cooldowns": {
-    "dispatch:build-watchdog.yml": 1798846185.1088538,
-    "repair:data/updates/manifest.json": 1798868750.8563442,
+    "dispatch:build-watchdog.yml": 1798872961.0086057,
+    "repair:data/updates/manifest.json": 1798872961.0086057,
     "rebuild_pages:pages": 1798834585.2408092,
     "dispatch:telecom-build.yml": 1798868750.8563442,
     "repair:dx/sw.js": 1798852405.9374738,
     "repair:framework.json": 1798852405.9374738
   },
-  "actions": [],
+  "actions": [
+    {
+      "key": "repair:data/updates/manifest.json",
+      "kind": "repair",
+      "target": "data/updates/manifest.json",
+      "level": "critical",
+      "why": "size 由 890743 骤降至 738（相对已知良好基线）",
+      "ok": true,
+      "detail": "已还原（commit f4127cdfd9）"
+    },
+    {
+      "key": "dispatch:build-watchdog.yml",
+      "kind": "dispatch",
+      "target": "build-watchdog.yml",
+      "level": "warn",
+      "why": "看门狗长时间无运行",
+      "ok": true,
+      "detail": "已派发"
+    },
+    {
+      "key": "repair:commit",
+      "kind": "repair_commit",
+      "target": "1",
+      "level": "critical",
+      "why": "",
+      "ok": true,
+      "detail": "commit f4127cdfd9"
+    }
+  ],
   "unresolved": [],
   "errors": [],
   "files_bad": {
